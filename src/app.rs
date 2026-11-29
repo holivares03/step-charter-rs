@@ -3459,7 +3459,6 @@ impl App {
                     ("Shift+V", "Vista por tiempo / por filas"),
                     ("Shift+G", "Vista de juego: #SCROLLS y #SPEEDS como en XSanity"),
                     ("Shift+R", "Reverse scroll"),
-                    ("Click en las columnas del notefield", "Mover el cursor ahí (click en el fondo: quitar selección)"),
                     ("Click / arrastrar en el minimapa", "Ir a esa parte del chart (rueda: de compás en compás)"),
                     ("Ctrl+rueda en el minimapa", "Zoom del minimapa"),
                     ("Shift+M", "Mostrar / ocultar el minimapa"),

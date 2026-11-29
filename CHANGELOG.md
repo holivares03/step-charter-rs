@@ -6,6 +6,10 @@ Todos los cambios importantes de Step Charter. El formato sigue
 
 ## [Sin publicar]
 
+### Arreglado
+- La ventana de atajos (F1) todavía decía que el clic en las columnas mueve el cursor. Desde
+  la 0.3.0 eso lo hace el clic del medio; el clic izquierdo sólo selecciona.
+
 ## [0.3.0] - 2026-11-28
 
 Tempo de StepMania 5 y cajas de tempo seleccionables: editar compás, ticks, combo, speed,
