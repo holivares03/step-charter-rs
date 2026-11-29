@@ -6,6 +6,12 @@ Todos los cambios importantes de Step Charter. El formato sigue
 
 ## [Sin publicar]
 
+## [0.4.0] - 2026-11-29
+
+Navegación y audio: ir al inicio o al final del stream (Ctrl+↑ ↓), avanzar el cursor al poner
+una nota (Shift+J), snap personalizado y de 1/20 con los diamantes del snap, silenciar la
+música (M), latencia de los ticks y, al deshacer o rehacer, el cursor va al cambio.
+
 ### Agregado
 - Ctrl+↑ / Ctrl+↓: llevar el cursor al inicio o al final del stream en el que está (notas a
   la misma distancia, como en ArrowVortex). Repitiendo la tecla se sigue hacia los streams
@@ -142,7 +148,8 @@ Primera versión pública.
 - Reproducción sincronizada de mp3, ogg, wav y flac con volumen, velocidad y ticks.
 - Verificador de biblioteca (`--check`) y opciones de línea de comandos.
 
-[Sin publicar]: https://github.com/holivares03/step-charter-rs/compare/v0.3.0...HEAD
+[Sin publicar]: https://github.com/holivares03/step-charter-rs/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/holivares03/step-charter-rs/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/holivares03/step-charter-rs/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/holivares03/step-charter-rs/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/holivares03/step-charter-rs/releases/tag/v0.1.0
