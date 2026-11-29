@@ -8,7 +8,7 @@ La lista de ArrowVortex sale de los menús, diálogos, atajos y textos de ArrowV
 tiene la versión actual lo dice en las notas. Al final están los extras propios y las ideas
 nuevas.
 
-**Resumen de paridad con ArrowVortex:** 77 ✅ · 11 🟡 · 36 ❌ (124 funciones)
+**Resumen de paridad con ArrowVortex:** 78 ✅ · 11 🟡 · 36 ❌ (125 funciones)
 
 ---
 
@@ -106,7 +106,8 @@ nuevas.
 | Inicio / fin de un stream (Ctrl+↑ ↓) | ✅ | Stream = notas a la misma distancia; las de una misma fila (saltos, brackets) cuentan como una, así un salto no corta el stream |
 | Inicio / fin de la selección | ✅ | Ctrl+Inicio / Ctrl+Fin |
 | Cambiar el snap (← →) | ✅ | |
-| Snap personalizado (p. ej. 20avos) y fijar/restablecer snap | ❌ | |
+| Snap personalizado (p. ej. 20avos) y fijar/restablecer snap | ✅ | *Vista → Snap*: de 4 a 192 divisiones por compás, con las líneas en las filas redondeadas como en ArrowVortex; ← → lo alcanzan después de 1/192. *Restablecer* vuelve a 1/16 |
+| Sin snap (el cursor se mueve fila por fila y la rueda, libre) | ❌ | En ArrowVortex está en el ciclo de ← → y es a lo que vuelve *Restablecer* |
 | Click para mover el cursor | ✅ | Clic del medio, como en ArrowVortex (el izquierdo sólo selecciona) |
 | Avanzar el cursor un snap al poner una nota (*jump to next note*, Shift+J) | ✅ | Opción en *Editar* que se guarda entre sesiones: con la música en pausa, al soltar las teclas de las notas el cursor baja un snap (una vez por salto, desde el final del hold) |
 
@@ -207,7 +208,7 @@ nuevas.
 - ✅ Charts co-op nuevos con número de jugadores (`#PLAYERS`), y deshacer para propiedades, charts nuevos y borrados.
 - ✅ Guardado sin pérdidas: conserva tags desconocidos (`#QUESTMODS`, `#HEARTS`…) y el texto exacto de los charts sin editar.
 - ✅ Verificador de biblioteca: `--check <carpeta>` carga, guarda y vuelve a leer cada simfile.
-- ✅ Opciones de línea de comandos: `--chart`, `--beat`, `--view`, `--select`, `--mirror`, `--tempo`, `--select-tempo`, `--minimap`, `--noteskin`, `--dialog`.
+- ✅ Opciones de línea de comandos: `--chart`, `--beat`, `--view`, `--select`, `--mirror`, `--tempo`, `--select-tempo`, `--minimap`, `--noteskin`, `--dialog`, `--snap`.
 - ✅ Fuentes del sistema para títulos en coreano, japonés y chino.
 - ✅ Panel con conteo de pasos, saltos, holds, rolls, minas y fakes, y avisos de lectura (colas sin hold, etc.).
 

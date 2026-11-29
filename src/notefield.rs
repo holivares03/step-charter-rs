@@ -365,18 +365,21 @@ pub fn draw(painter: &Painter, rect: Rect, inp: &FieldInput) -> Layout {
     // --- Líneas de compás / beat / snap --------------------------------------
     if view.show_beat_lines {
         // Líneas de snap (tenues) si hay espacio suficiente.
-        let snap_rows = (ROWS_PER_MEASURE / inp.snap.max(1)).max(1);
+        // Con un snap personalizado (20avos…) las líneas no son equidistantes: se recorren
+        // con `snap::step`. `approx` es la distancia media, para ver si caben.
+        let div = inp.snap.clamp(1, ROWS_PER_MEASURE);
+        let approx = (ROWS_PER_MEASURE / div).max(1);
         let cur_row = crate::simfile::timing::beat_to_row(inp.cursor_beat);
-        let spacing = (lay.y_of_row(table, cur_row + snap_rows) - lay.y_of_row(table, cur_row)).abs();
+        let spacing = (lay.y_of_row(table, cur_row + approx) - lay.y_of_row(table, cur_row)).abs();
         let r0 = row_min.max(0);
-        if snap_rows < ROWS_PER_BEAT && spacing > 7.0 {
-            let mut r = (r0 / snap_rows) * snap_rows;
+        if div > 4 && spacing > 7.0 {
+            let mut r = crate::snap::step(r0, div, false).max(0);
             while r <= row_max {
                 if r % ROWS_PER_BEAT != 0 {
                     let y = lay.y_of_row(table, r);
                     painter.line_segment([pos2(lay.left, y), pos2(lay.right(), y)], Stroke::new(1.0f32, Color32::from_white_alpha(18)));
                 }
-                r += snap_rows;
+                r = crate::snap::step(r, div, true);
             }
         }
 

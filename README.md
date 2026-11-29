@@ -87,7 +87,7 @@ cargo build --release
 target\release\step-charter.exe [archivo.ssc | audio.ogg] [--chart N] [--beat B] [--view time|rows|game]
     [--select A:B] [--mirror h|v|hv] [--tempo] [--select-tempo tipo|todos]
     [--minimap notas|densidad] [--noteskin nombre]
-    [--dialog cancion|chart|nuevo|importar]
+    [--dialog cancion|chart|nuevo|importar] [--snap N]
 ```
 
 También puedes abrir archivos con Ctrl+O, desde *Archivo → Recientes* o arrastrándolos a la
@@ -100,7 +100,7 @@ ventana.
 | Ctrl+O / Ctrl+S / Ctrl+Shift+S | Abrir / Guardar / Guardar como |
 | Espacio | Reproducir / pausa |
 | ↑ ↓ / rueda | Mover el cursor según el snap |
-| ← → | Cambiar el snap |
+| ← → | Cambiar el snap (después de 1/192 viene el personalizado de *Vista → Snap*) |
 | Re Pág / Av Pág (Shift: beat) | Compás anterior / siguiente |
 | Inicio / Fin | Inicio / final del chart |
 | Ctrl+↑ / Ctrl+↓ | Inicio / final del stream |

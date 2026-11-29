@@ -14,6 +14,12 @@ Todos los cambios importantes de Step Charter. El formato sigue
   ArrowVortex: con la música en pausa, al soltar las teclas de las notas el cursor baja un
   snap, para escribir streams sin tocar las flechas. Un salto avanza una sola vez y un hold
   avanza desde su final. Viene desactivado y se recuerda entre sesiones.
+- *Vista → Snap*: elegir el snap de una lista, un snap personalizado de 4 a 192 divisiones
+  por compás (20avos, 28avos…, como el *Set Snap* de ArrowVortex) y *Restablecer* (vuelve a
+  1/16). Con ← →, después de 1/192 viene el personalizado. El cursor, el mouse y las líneas
+  del snap respetan las divisiones que no caen justo en una fila (se redondean, como en
+  ArrowVortex). El snap personalizado se recuerda entre sesiones.
+- Opción `--snap N` para abrir con un snap de N divisiones por compás.
 
 ### Arreglado
 - La ventana de atajos (F1) todavía decía que el clic en las columnas mueve el cursor. Desde
