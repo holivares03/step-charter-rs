@@ -167,7 +167,8 @@ leen sus noteskins. Esa carpeta no se sube al repositorio.
 ## Lista de funciones
 
 La comparación completa con ArrowVortex (qué está hecho, parcial o pendiente), los extras
-propios y las ideas por añadir están en [FUNCIONES.md](FUNCIONES.md).
+propios, las ideas por añadir y la hoja de ruta de las próximas versiones están en
+[FUNCIONES.md](FUNCIONES.md).
 
 ## Cambios y cómo contribuir
 

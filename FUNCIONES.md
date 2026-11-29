@@ -6,7 +6,7 @@ La lista de ArrowVortex sale de los menús, diálogos, atajos y textos de ArrowV
 (`D:\ArrowVortex-1.0.1-Windows`) y del código de la versión actual
 ([uvcat7/ArrowVortex](https://github.com/uvcat7/ArrowVortex), rama `beta`); lo que sólo
 tiene la versión actual lo dice en las notas. Al final están los extras propios y las ideas
-nuevas.
+nuevas, y en la [sección 13](#13-hoja-de-ruta), la hoja de ruta de las próximas versiones.
 
 **Resumen de paridad con ArrowVortex:** 82 ✅ · 10 🟡 · 34 ❌ (126 funciones)
 
@@ -254,3 +254,74 @@ Propuestas iniciales (se pueden quitar o reordenar):
 - [ ] Actualizador: avisar cuando hay una versión nueva y actualizar desde la app (para la 0.5.0, junto con el autoguardado).
 
 _(Se irán agregando aquí a medida que las menciones.)_
+
+---
+
+## 13. Hoja de ruta
+
+Orden acordado el 2026-11-29, después de publicar la 0.4.0. Cada versión se arma con PRs
+pequeños; al terminar una función se marca arriba y también aquí.
+
+### 0.5.0 — No perder trabajo y actualizarse
+
+- [ ] Autoguardado cada pocos minutos y, al abrir, ofrecer recuperar lo que no se guardó.
+- [ ] Guardado seguro: escribir primero a un archivo temporal y después reemplazar el `.ssc`
+  (si se corta la luz a mitad, el archivo no queda cortado).
+- [ ] Si la app falla, guardar una copia de recuperación y un registro del error.
+- [ ] Actualizador: revisar las Releases de GitHub, avisar, descargar el `.zip`, comprobar su
+  SHA-256 (que `release.yml` lo publique) y reemplazar el `.exe`.
+- [ ] Ventana *Acerca de* (versión, créditos, licencia, buscar actualizaciones) e historial de
+  mensajes (F2).
+- [ ] Detalles de ArrowVortex: limpiar recientes, restablecer el zoom, restablecer volumen y
+  velocidad, mostrar u ocultar las notas, opción para no abrir el editor al seleccionar una
+  caja de tempo y la posición del mouse en la barra de estado.
+
+### 0.6.0 — Edición para pump
+
+- [ ] Antes de empezar: partir `src/app.rs` en módulos (menús, teclado y mouse, ventana de
+  tempo, paneles), sin cambios visibles.
+- [ ] Poner, mover y estirar notas con el mouse.
+- [ ] Editar los atributos StepF2 de cada nota (fake, hidden, sudden, vanish, jugador) y ver
+  las notas especiales de StepP1 con su ícono.
+- [ ] Pegar sin borrar lo que hay (*Insert Paste*, Ctrl+Shift+V), cursor sin snap y recuantizar.
+- [ ] Co-op: ver un solo jugador y avisar cuando dos jugadores chocan.
+- [ ] Convertir entre single, double y half-double.
+
+### 0.7.0 — Sincronía
+
+- [ ] Visual sync (B / Alt+B) y editar el tempo en la fila del mouse.
+- [ ] Repetir una región en bucle.
+- [ ] Ajustes del waveform y filtro de frecuencias.
+- [ ] Detección automática de BPM y offset.
+- [ ] Lista de labels y *sync mode*.
+
+### 0.8.0 — Analizar el chart
+
+- [ ] Validador con lista navegable (holds sin cola, notas en warps, saltos imposibles…).
+- [ ] NPS, gráfico de densidad, stream breakdown estilo pump y tempo breakdown (copiar al
+  portapapeles).
+- [ ] Estimar el nivel y comparar dos charts.
+
+### 0.9.0 — Formatos
+
+- [ ] Importar y exportar UCS (Andamiro).
+- [ ] Guardar `.sm` y *Guardar como* `.sm`.
+- [ ] Simfile anterior / siguiente de la carpeta (Shift+F5/F6).
+
+### Después, hacia la 1.0
+
+Dancing Bot adaptado a pump (crossovers, brackets, twists), atajos configurables (útil con
+teclados en español), interfaz en inglés, modo práctica, plantillas de patrones y navegador
+de la biblioteca.
+
+### Al final o descartadas (poco valor para pump)
+
+Abrir `.dwi` y `.osu`, exportar notas como Lua, convertir ITG couples ↔ routine, noteskins
+propios de ArrowVortex y clásico por cuantización, estilos configurables, convertir la
+música a otros formatos, notefield de vista previa al lado y diálogos fijables.
+
+### En paralelo (PRs `chore:`)
+
+- [ ] CI con `cargo clippy` (hoy da 18 avisos menores).
+- [ ] Simfiles de prueba propios (sin canciones con derechos) para correr el `--check` en el CI.
+- [ ] Decidir si se adopta `rustfmt` (un PR sólo de formato).
