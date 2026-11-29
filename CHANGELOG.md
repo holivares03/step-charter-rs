@@ -21,8 +21,9 @@ Todos los cambios importantes de Step Charter. El formato sigue
   mouse y las líneas del snap respetan las divisiones que no caen justo en una fila (se
   redondean, como en ArrowVortex). El snap y el personalizado se recuerdan entre sesiones.
 - Diamantes del snap a los dos lados de los receptores, como en ArrowVortex: el color y el
-  número del snap actual. Las cajas de tempo de la derecha (speeds, scrolls, labels…) se
-  corren hacia afuera para no taparlos.
+  número del snap actual. Van en un margen propio junto al chart, como en ArrowVortex: las
+  franjas de scrolls y speeds quedan por dentro, y los números de compás y las cajas de tempo
+  de los dos lados se corren hacia afuera, así nada se tapa.
 - Opción `--snap N` para abrir con un snap de N divisiones por compás.
 
 ### Arreglado
