@@ -10,6 +10,7 @@ use egui::{Color32, Event, Key, Modifiers, RichText};
 
 use crate::audio::{self, AudioData, AudioPlayer, Waveform};
 use crate::autosave;
+use crate::crash;
 use crate::edit::{self, Clip, Convert, NoteFilter, SegKind, SegRef, SegValue, Selection, TempoClip};
 use crate::minimap::{self, MinimapInput};
 use crate::notefield::{self, FieldInput, Layout, ViewSettings};
@@ -75,6 +76,17 @@ enum TempoAction {
     DropOwn,
     /// Insertar (filas > 0) o borrar (filas < 0) en el cursor; `true` = en todos los charts.
     InsertRows(i32, bool),
+}
+
+/// Error inesperado capturado (ver `crash`): qué pasó y si se guardó la copia de los cambios.
+struct CrashInfo {
+    message: String,
+    /// Había cambios sin guardar.
+    unsaved: bool,
+    /// Se escribió la copia automática con esos cambios.
+    saved: bool,
+    /// Veces que falló desde el aviso.
+    count: u32,
 }
 
 /// Rectángulo de selección con el mouse: dónde empezó (beat y x en pantalla) y las cajas de
@@ -209,6 +221,8 @@ pub struct StartOptions {
     pub dialog: Option<String>,
     /// `--snap N`: snap de N divisiones por compás (16 = 1/16, 20 = personalizado de 20avos).
     pub snap: Option<i32>,
+    /// `--simular-error`: falla a propósito en el primer cuadro, para probar el aviso de errores.
+    pub simulate_crash: bool,
 }
 
 impl StartOptions {
@@ -263,6 +277,7 @@ impl StartOptions {
                     o.snap = next.and_then(|v| v.parse().ok());
                     i += 1;
                 }
+                "--simular-error" => o.simulate_crash = true,
                 _ if !a.starts_with("--") && o.file.is_none() => o.file = Some(PathBuf::from(a)),
                 _ => {}
             }
@@ -373,6 +388,10 @@ pub struct App {
     /// Copias de ventanas que se cerraron mal, para ofrecer recuperarlas.
     orphans: Vec<autosave::Orphan>,
     show_recovery: bool,
+    /// Error inesperado pendiente de aviso; mientras esté, la copia automática no se borra.
+    crash: Option<CrashInfo>,
+    /// `--simular-error`.
+    simulate_crash: bool,
 }
 
 fn setup_fonts(ctx: &egui::Context) {
@@ -550,6 +569,8 @@ impl App {
             autosave_last: None,
             show_recovery: !orphans.is_empty(),
             orphans,
+            crash: None,
+            simulate_crash: start.simulate_crash,
         };
         if let Some(e) = autosave_error {
             app.msg(e);
@@ -784,6 +805,10 @@ impl App {
     /// Llamado en cada cuadro: con cambios sin guardar, escribe la copia cada `autosave_min`
     /// minutos; sin cambios (se guardó, se descartó o se cerró), la borra.
     fn autosave_tick(&mut self, ctx: &egui::Context) {
+        // Después de un error, la copia que se hizo se deja como está.
+        if self.crash.is_some() {
+            return;
+        }
         if !self.dirty || self.song.is_none() || self.autosave_min == 0 {
             self.autosave_due = None;
             self.autosave_last = None;
@@ -3901,9 +3926,13 @@ impl App {
     }
 }
 
-impl eframe::App for App {
-    fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+impl App {
+    /// Un cuadro de la app: entrada, reproducción, paneles y ventanas.
+    fn frame(&mut self, ctx: &egui::Context) {
         self.poll_loaders(ctx);
+        if std::mem::take(&mut self.simulate_crash) {
+            panic!("error simulado con --simular-error");
+        }
 
         // Archivos arrastrados a la ventana.
         let dropped: Vec<PathBuf> = ctx.input(|i| i.raw.dropped_files.iter().filter_map(|f| f.path.clone()).collect());
@@ -3970,6 +3999,97 @@ impl eframe::App for App {
         self.meta_end_frame(ctx);
     }
 
+    /// Después de un error en un cuadro: guarda la copia de los cambios sin guardar (aunque
+    /// el autoguardado esté desactivado) y prepara el aviso.
+    fn after_crash(&mut self) {
+        let message = crash::take_last().unwrap_or_else(|| "error desconocido".to_string());
+        self.audio.stop();
+        self.placing.clear();
+        self.drag_start = None;
+        let unsaved = self.dirty && self.song.is_some();
+        let saved = unsaved && self.autosave_now();
+        let (count, was_saved) = self.crash.as_ref().map(|c| (c.count + 1, c.saved)).unwrap_or((1, false));
+        self.crash = Some(CrashInfo { message, unsaved, saved: saved || was_saved, count });
+    }
+
+    /// Aviso de error inesperado: cerrar (la copia queda para recuperarla) o seguir.
+    fn crash_window(&mut self, ctx: &egui::Context) {
+        let Some(c) = &self.crash else { return };
+        let (mut close, mut keep) = (false, false);
+        egui::Window::new("Error inesperado")
+            .collapsible(false)
+            .resizable(false)
+            .order(egui::Order::Foreground)
+            .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
+            .show(ctx, |ui| {
+                ui.set_max_width(560.0);
+                ui.label("Step Charter encontró un error y puede que no siga funcionando bien.");
+                ui.add_space(4.0);
+                match (c.unsaved, c.saved) {
+                    (true, true) => {
+                        ui.label("Se guardó una copia de tus cambios sin guardar: al volver a abrir Step Charter podrás recuperarlos.");
+                    }
+                    (true, false) => {
+                        ui.colored_label(Color32::from_rgb(240, 110, 90), "No se pudo guardar una copia de tus cambios sin guardar.");
+                    }
+                    _ => {
+                        ui.label("No había cambios sin guardar.");
+                    }
+                }
+                ui.add_space(4.0);
+                ui.label(RichText::new(&c.message).monospace().small());
+                if c.count > 1 {
+                    ui.small(format!("Volvió a fallar {} veces.", c.count - 1));
+                }
+                if let Some(p) = crash::log_path() {
+                    ui.small(format!("El detalle quedó en {}", p.display()));
+                }
+                ui.add_space(6.0);
+                ui.horizontal(|ui| {
+                    if ui.button("Cerrar Step Charter").clicked() {
+                        close = true;
+                    }
+                    if ui.button("Seguir de todos modos").on_hover_text("Puede volver a fallar: si sigues, guarda tu trabajo cuanto antes").clicked() {
+                        keep = true;
+                    }
+                    if let Some(dir) = crash::log_path().and_then(|p| p.parent().map(|d| d.to_path_buf())) {
+                        if ui.button("Abrir la carpeta del registro").clicked() {
+                            open_folder(&dir);
+                        }
+                    }
+                });
+            });
+        if close {
+            self.allow_close = true;
+            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+        }
+        if keep {
+            self.crash = None;
+        }
+    }
+}
+
+/// Abre una carpeta en el explorador de archivos.
+fn open_folder(dir: &Path) {
+    #[cfg(windows)]
+    let cmd = "explorer";
+    #[cfg(target_os = "macos")]
+    let cmd = "open";
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let cmd = "xdg-open";
+    let _ = std::process::Command::new(cmd).arg(dir).spawn();
+}
+
+impl eframe::App for App {
+    fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        // Un error en el cuadro no cierra la app sin más: se guarda la copia y se avisa.
+        let ok = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.frame(ctx))).is_ok();
+        if !ok {
+            self.after_crash();
+        }
+        self.crash_window(ctx);
+    }
+
     /// Tab se intercepta antes de que egui lo use para mover el foco entre widgets
     /// (eso dejaría los atajos sin efecto).
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
@@ -4012,7 +4132,10 @@ impl eframe::App for App {
     /// automática. Si la app se cae, esto no se llama y la copia queda para recuperarla.
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
         if let Some(s) = self.autosave.take() {
-            s.finish();
+            // Después de un error se cierra sin borrar la copia, para recuperarla al abrir.
+            if self.crash.is_none() {
+                s.finish();
+            }
         }
     }
 }
