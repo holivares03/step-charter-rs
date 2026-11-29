@@ -25,6 +25,9 @@ Todos los cambios importantes de Step Charter. El formato sigue
   franjas de scrolls y speeds quedan por dentro, y los números de compás y las cajas de tempo
   de los dos lados se corren hacia afuera, así nada se tapa.
 - Opción `--snap N` para abrir con un snap de N divisiones por compás.
+- Silenciar la música con la tecla M o *Audio → Silenciar la música*. Como en ArrowVortex,
+  los ticks siguen sonando (sirve para revisar la sincronía sólo con los ticks) y cambiar el
+  volumen quita el silencio. La barra de estado lo avisa.
 
 ### Arreglado
 - La ventana de atajos (F1) todavía decía que el clic en las columnas mueve el cursor. Desde
