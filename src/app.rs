@@ -425,7 +425,7 @@ impl App {
         cc.egui_ctx.options_mut(|o| o.zoom_with_keyboard = false);
         cc.egui_ctx.set_visuals(egui::Visuals::dark());
 
-        let (view, recent, snap_div, custom_snap, volume, jump_next) = match cc.storage {
+        let (view, recent, snap_div, custom_snap, volume, jump_next, tick_offset_ms) = match cc.storage {
             Some(st) => (
                 eframe::get_value::<ViewSettings>(st, "view").unwrap_or_default(),
                 eframe::get_value::<Vec<PathBuf>>(st, "recent").unwrap_or_default(),
@@ -435,12 +435,14 @@ impl App {
                 eframe::get_value::<Option<i32>>(st, "snap_custom").flatten().filter(|d| (5..=191).contains(d) && !SNAPS.contains(d)),
                 eframe::get_value::<f32>(st, "volume").unwrap_or(0.8),
                 eframe::get_value::<bool>(st, "jump_next").unwrap_or(false),
+                eframe::get_value::<i32>(st, "tick_offset_ms").unwrap_or(0),
             ),
-            None => (ViewSettings::default(), Vec::new(), None, None, 0.8, false),
+            None => (ViewSettings::default(), Vec::new(), None, None, 0.8, false, 0),
         };
 
         let audio = AudioPlayer::new();
         audio.set_volume(volume);
+        audio.set_tick_offset_ms(tick_offset_ms);
         let (tx, rx) = channel();
         let mut app = App {
             song: None,
@@ -3088,6 +3090,19 @@ impl App {
                     if (b, n) != (b0, n0) {
                         self.audio.set_ticks_enabled(b, n);
                     }
+                    ui.horizontal(|ui| {
+                        let mut ms = self.audio.tick_offset_ms();
+                        ui.label("Latencia de los ticks:");
+                        let r = ui
+                            .add(egui::DragValue::new(&mut ms).range(-audio::TICK_OFFSET_MAX_MS..=audio::TICK_OFFSET_MAX_MS).suffix(" ms"))
+                            .on_hover_text("Corre los ticks respecto a la música (tickOffsetMs de ArrowVortex): positivo = suenan más tarde, negativo = antes. Ajústalo si en tu equipo los ticks se oyen corridos.");
+                        if r.changed() {
+                            self.audio.set_tick_offset_ms(ms);
+                        }
+                        if ms != 0 && ui.small_button("0").on_hover_text("Volver a 0 ms").clicked() {
+                            self.audio.set_tick_offset_ms(0);
+                        }
+                    });
                     let mut vol = self.audio.volume() * 100.0;
                     if ui.add(egui::Slider::new(&mut vol, 0.0..=100.0).text("Volumen %")).changed() {
                         self.audio.set_volume(vol / 100.0);
@@ -3750,6 +3765,7 @@ impl eframe::App for App {
         eframe::set_value(storage, "snap_custom", &self.custom_snap);
         eframe::set_value(storage, "volume", &self.audio.volume());
         eframe::set_value(storage, "jump_next", &self.jump_next);
+        eframe::set_value(storage, "tick_offset_ms", &self.audio.tick_offset_ms());
     }
 }
 

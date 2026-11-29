@@ -143,6 +143,9 @@ impl Waveform {
     }
 }
 
+/// Límite del ajuste de latencia de los ticks, en milisegundos.
+pub const TICK_OFFSET_MAX_MS: i32 = 500;
+
 #[derive(Clone, Copy, PartialEq)]
 enum TickKind {
     Beat,
@@ -169,6 +172,9 @@ struct State {
     beat_ticks: Vec<f64>,
     note_tick_on: bool,
     beat_tick_on: bool,
+    /// Corrimiento de los ticks en segundos de audio (`tickOffsetMs` de ArrowVortex):
+    /// positivo = más tarde.
+    tick_offset: f64,
     voices: Vec<Voice>,
     /// Último callback: (instante, posición al inicio del bloque, posición al final).
     clock: Option<(Instant, f64, f64)>,
@@ -193,14 +199,16 @@ fn render(state: &Mutex<State>, out: &mut [f32], channels: usize) {
         let t0 = st.pos;
         let t1 = t0 + dt * frames as f64;
 
-        // Ticks que caen en este bloque.
+        // Ticks que caen en este bloque (con su corrimiento de latencia).
+        let ofs = st.tick_offset;
         let mut new_voices = Vec::new();
         for (on, list, kind) in [(st.note_tick_on, &st.note_ticks, TickKind::Note), (st.beat_tick_on, &st.beat_ticks, TickKind::Beat)] {
             if !on {
                 continue;
             }
-            let start = list.partition_point(|&t| t < t0);
+            let start = list.partition_point(|&t| t + ofs < t0);
             for &t in &list[start..] {
+                let t = t + ofs;
                 if t >= t1 {
                     break;
                 }
@@ -278,6 +286,7 @@ impl State {
             beat_ticks: Vec::new(),
             note_tick_on: false,
             beat_tick_on: false,
+            tick_offset: 0.0,
             voices: Vec::new(),
             clock: None,
             device_rate: 44100,
@@ -425,6 +434,13 @@ impl AudioPlayer {
         let st = self.state.lock().unwrap();
         (st.beat_tick_on, st.note_tick_on)
     }
+    /// Latencia de los ticks en milisegundos (positivo = suenan más tarde).
+    pub fn tick_offset_ms(&self) -> i32 {
+        (self.state.lock().unwrap().tick_offset * 1000.0).round() as i32
+    }
+    pub fn set_tick_offset_ms(&self, ms: i32) {
+        self.state.lock().unwrap().tick_offset = ms.clamp(-TICK_OFFSET_MAX_MS, TICK_OFFSET_MAX_MS) as f64 / 1000.0;
+    }
     pub fn set_ticks_enabled(&self, beat: bool, note: bool) {
         let mut st = self.state.lock().unwrap();
         st.beat_tick_on = beat;
@@ -467,5 +483,28 @@ mod tests {
         assert!(out[2 * 2048..].iter().all(|&s| s == 0.0));
         // El reloj sigue avanzando aunque no suene.
         assert!(state.lock().unwrap().pos > 0.0);
+    }
+
+    /// Primer frame con sonido de un tick en t = 0 (sin música).
+    fn first_tick_frame(offset: f64) -> Option<usize> {
+        let mut st = playing_state();
+        st.music = None;
+        st.tick_offset = offset;
+        let state = Mutex::new(st);
+        let mut out = vec![0.0f32; 2 * 4096];
+        render(&state, &mut out, 2);
+        out.chunks(2).position(|f| f[0] != 0.0)
+    }
+
+    /// Con latencia, el tick suena tantos milisegundos más tarde (o más temprano).
+    #[test]
+    fn tick_offset_delays_ticks() {
+        // Sin corrimiento, el tick empieza en el frame 0 (el primer sample del seno es 0).
+        assert!(first_tick_frame(0.0).unwrap() <= 2);
+        // +20 ms a 44 100 Hz = 882 frames más tarde.
+        let f = first_tick_frame(0.020).unwrap();
+        assert!((881..=884).contains(&f), "frame {}", f);
+        // −20 ms: el tick ya pasó antes de t = 0 y no se oye en este bloque.
+        assert_eq!(first_tick_frame(-0.020), None);
     }
 }
