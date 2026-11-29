@@ -8,7 +8,7 @@ La lista de ArrowVortex sale de los menús, diálogos, atajos y textos de ArrowV
 tiene la versión actual lo dice en las notas. Al final están los extras propios y las ideas
 nuevas.
 
-**Resumen de paridad con ArrowVortex:** 80 ✅ · 11 🟡 · 35 ❌ (126 funciones)
+**Resumen de paridad con ArrowVortex:** 81 ✅ · 11 🟡 · 34 ❌ (126 funciones)
 
 ---
 
@@ -172,7 +172,7 @@ nuevas.
 | Velocidad de reproducción | ✅ | |
 | Restablecer volumen y velocidad (al 100 %) | ❌ | Hay deslizadores en *Audio* y Shift+flechas (±5 %), pero no un comando para volver al 100 % |
 | Tick de beat / tick de notas | ✅ | Sonidos sintetizados |
-| Ajuste de latencia de los ticks (tickOffsetMs) | ❌ | |
+| Ajuste de latencia de los ticks (tickOffsetMs) | ✅ | *Audio → Latencia de los ticks*, de −500 a 500 ms, se oye al momento y se guarda (en ArrowVortex sólo se cambia en `settings.txt`) |
 
 ## 10. Herramientas y configuración
 

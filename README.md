@@ -37,8 +37,8 @@ escrito en Rust y **basado profundamente en [ArrowVortex](https://github.com/uvc
   leen los noteskins del simulador de la canción abierta (la carpeta `NoteSkins` junto a
   `Songs`). En co-op, cada jugador usa el noteskin de `#PRELOADNOTESKIN`. Notas, holds y
   receptores se animan con el beat.
-- **Audio**: mp3/ogg/wav/flac, reproducción sincronizada, velocidad, volumen y ticks de beat y
-  de notas.
+- **Audio**: mp3/ogg/wav/flac, reproducción sincronizada, velocidad, volumen, silenciar la
+  música (M) y ticks de beat y de notas con ajuste de latencia.
 - **Edición**: poner y quitar notas con 1..0 (si mantienes la tecla y mueves el cursor se
   crea un hold; con Shift, un roll), minas con Alt, jugador activo en co-op (`/`),
   deshacer/rehacer, selección por región (Tab, mouse, Ctrl+A) y por tipo de nota

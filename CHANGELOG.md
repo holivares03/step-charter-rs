@@ -28,6 +28,9 @@ Todos los cambios importantes de Step Charter. El formato sigue
 - Silenciar la música con la tecla M o *Audio → Silenciar la música*. Como en ArrowVortex,
   los ticks siguen sonando (sirve para revisar la sincronía sólo con los ticks) y cambiar el
   volumen quita el silencio. La barra de estado lo avisa.
+- *Audio → Latencia de los ticks*: corre los ticks de beat y de notas de −500 a 500 ms
+  respecto a la música (el `tickOffsetMs` de ArrowVortex, que allí sólo se cambia en
+  `settings.txt`). El cambio se oye al momento y se recuerda entre sesiones.
 
 ### Arreglado
 - La ventana de atajos (F1) todavía decía que el clic en las columnas mueve el cursor. Desde
