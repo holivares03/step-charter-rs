@@ -427,5 +427,50 @@ pub fn save_ssc(song: &Song, path: &Path) -> Result<(), String> {
             std::fs::copy(path, &bak).map_err(|e| format!("No se pudo crear la copia {}: {}", bak.display(), e))?;
         }
     }
-    std::fs::write(path, text).map_err(|e| format!("No se pudo guardar {}: {}", path.display(), e))
+    write_atomic(path, text.as_bytes()).map_err(|e| format!("No se pudo guardar {}: {}", path.display(), e))
+}
+
+/// Escribe un archivo sin dejarlo a medias: primero en `<archivo>.tmp` (hasta el disco) y
+/// después lo pone en lugar del original. Si se corta la luz o la app se cae mientras
+/// escribe, el original queda como estaba.
+///
+/// Si no se puede reemplazar (otro programa tiene el archivo abierto sin permitirlo), se
+/// escribe directamente, como antes.
+pub fn write_atomic(path: &Path, data: &[u8]) -> std::io::Result<()> {
+    use std::io::Write;
+    let mut tmp = path.as_os_str().to_owned();
+    tmp.push(".tmp");
+    let tmp = PathBuf::from(tmp);
+    let written = (|| {
+        let mut f = std::fs::File::create(&tmp)?;
+        f.write_all(data)?;
+        f.sync_all()
+    })();
+    if let Err(e) = written {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(e);
+    }
+    if std::fs::rename(&tmp, path).is_err() {
+        let _ = std::fs::remove_file(&tmp);
+        std::fs::write(path, data)?;
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn write_atomic_crea_y_reemplaza_sin_dejar_temporal() {
+        let dir = std::env::temp_dir().join(format!("step-charter-atomic-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("cancion.ssc");
+        write_atomic(&file, b"uno").unwrap();
+        assert_eq!(std::fs::read(&file).unwrap(), b"uno");
+        write_atomic(&file, b"dos, mas largo").unwrap();
+        assert_eq!(std::fs::read(&file).unwrap(), b"dos, mas largo");
+        assert!(!dir.join("cancion.ssc.tmp").exists());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 }

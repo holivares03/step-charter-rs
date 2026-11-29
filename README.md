@@ -65,7 +65,11 @@ escrito en Rust y **basado profundamente en [ArrowVortex](https://github.com/uvc
   las selecciona por tipo. Al pasar el mouse por una caja se ve su ayuda.
 - **Guardado seguro**: se conservan los tags desconocidos (`#QUESTMODS`, `#HEARTS`, …) y
   el texto exacto de los charts que no editaste. La primera vez que se sobrescribe un
-  archivo se crea un `.bak` con el original.
+  archivo se crea un `.bak` con el original, y cada guardado pasa por un archivo temporal,
+  así un corte de luz no deja el `.ssc` a medias.
+- **Autoguardado**: mientras haya cambios sin guardar, cada 2 minutos se guarda una copia
+  aparte (*Archivo → Autoguardado* cambia el intervalo). Si Step Charter se cierra mal, al
+  abrirlo ofrece recuperar esos cambios.
 
 ### Extras que no tiene ArrowVortex
 

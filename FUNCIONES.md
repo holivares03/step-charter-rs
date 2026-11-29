@@ -185,7 +185,7 @@ nuevas, y en la [sección 13](#13-hoja-de-ruta), la hoja de ruta de las próxima
 | Ventana de atajos (F1) | ✅ | |
 | Acerca de (versión, créditos y licencia) | ❌ | |
 | Atajos configurables (`shortcuts.txt`) | ❌ | |
-| Ajustes guardados entre sesiones | ✅ | Vista, recientes, snap, volumen, latencia de los ticks, noteskin, minimapa, avanzar al poner una nota e ir al cambio al deshacer |
+| Ajustes guardados entre sesiones | ✅ | Vista, recientes, snap, volumen, latencia de los ticks, noteskin, minimapa, avanzar al poner una nota, ir al cambio al deshacer e intervalo del autoguardado |
 | Diálogos fijables (pin) y su posición guardada | ❌ | |
 
 ---
@@ -207,7 +207,8 @@ nuevas, y en la [sección 13](#13-hoja-de-ruta), la hoja de ruta de las próxima
 - ✅ Editor junto a la caja de tempo seleccionada: valor, ×2 / ÷2, borrar, ir al beat y **mover la caja a otro beat** (ArrowVortex no permite moverla).
 - ✅ Propiedades de la canción con editor de los demás tags (los de XSanity/StepF2: `#CATEGORY`, `#SONGTYPE`…).
 - ✅ Charts co-op nuevos con número de jugadores (`#PLAYERS`), y deshacer para propiedades, charts nuevos y borrados.
-- ✅ Guardado sin pérdidas: conserva tags desconocidos (`#QUESTMODS`, `#HEARTS`…) y el texto exacto de los charts sin editar.
+- ✅ Guardado sin pérdidas: conserva tags desconocidos (`#QUESTMODS`, `#HEARTS`…) y el texto exacto de los charts sin editar; cada guardado pasa por un archivo temporal, así un corte de luz no deja el archivo a medias.
+- ✅ Autoguardado y recuperación: con cambios sin guardar, una copia aparte cada 2 minutos (*Archivo → Autoguardado*: 1, 2, 5, 10 o desactivado); si la app se cierra mal, al abrirla ofrece recuperar o descartar esos cambios. Cada ventana tiene su copia.
 - ✅ Verificador de biblioteca: `--check <carpeta>` carga, guarda y vuelve a leer cada simfile.
 - ✅ Opciones de línea de comandos: `--chart`, `--beat`, `--view`, `--select`, `--mirror`, `--tempo`, `--select-tempo`, `--minimap`, `--noteskin`, `--dialog`, `--snap`.
 - ✅ Fuentes del sistema para títulos en coreano, japonés y chino.
@@ -229,7 +230,7 @@ Propuestas iniciales (se pueden quitar o reordenar):
 - [ ] Comparar dos charts (diff visual).
 - [ ] Modo práctica: jugar el chart con el teclado, con juicios, o autoplay.
 - [ ] Repetir una región en bucle para afinar la sincronía.
-- [ ] Autoguardado y recuperación tras un cierre inesperado (para la 0.5.0).
+- [x] Autoguardado y recuperación tras un cierre inesperado (0.5.0).
 - [ ] Plantillas de patrones pump (drills, runs, brackets, twists).
 - [ ] Navegador de la biblioteca de canciones con búsqueda.
 - [ ] Vista previa del video de fondo (`#PREVIEWVID` / BGCHANGES).
