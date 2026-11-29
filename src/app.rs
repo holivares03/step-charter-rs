@@ -1,6 +1,6 @@
 //! Aplicación principal: estado del editor, entrada de teclado/mouse y paneles.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::Arc;
@@ -275,6 +275,10 @@ pub struct App {
     redo: Vec<UndoEntry>,
     /// Teclas de columna mantenidas: columna -> (fila inicial, bloque, roll).
     placing: HashMap<usize, (i32, u8, bool)>,
+    /// Teclas de columna apretadas que pusieron o quitaron una nota.
+    held_keys: HeldKeys,
+    /// *Jump to next note* de ArrowVortex: al soltar las teclas de nota, el cursor baja un snap.
+    jump_next: bool,
     current_player: u8,
     show_shortcuts: bool,
     show_side: bool,
@@ -398,14 +402,15 @@ impl App {
         cc.egui_ctx.options_mut(|o| o.zoom_with_keyboard = false);
         cc.egui_ctx.set_visuals(egui::Visuals::dark());
 
-        let (view, recent, snap_idx, volume) = match cc.storage {
+        let (view, recent, snap_idx, volume, jump_next) = match cc.storage {
             Some(st) => (
                 eframe::get_value::<ViewSettings>(st, "view").unwrap_or_default(),
                 eframe::get_value::<Vec<PathBuf>>(st, "recent").unwrap_or_default(),
                 eframe::get_value::<usize>(st, "snap").unwrap_or(3).min(SNAPS.len() - 1),
                 eframe::get_value::<f32>(st, "volume").unwrap_or(0.8),
+                eframe::get_value::<bool>(st, "jump_next").unwrap_or(false),
             ),
-            None => (ViewSettings::default(), Vec::new(), 3, 0.8),
+            None => (ViewSettings::default(), Vec::new(), 3, 0.8, false),
         };
 
         let audio = AudioPlayer::new();
@@ -434,6 +439,8 @@ impl App {
             undo: Vec::new(),
             redo: Vec::new(),
             placing: HashMap::new(),
+            held_keys: HeldKeys::default(),
+            jump_next,
             current_player: 1,
             show_shortcuts: false,
             show_side: true,
@@ -790,6 +797,7 @@ impl App {
         let beat = self.cursor_beat;
         self.chart_idx = idx;
         self.placing.clear();
+        self.held_keys.clear();
         self.clear_selection();
         self.refresh_player_skins();
         let max_p = self.chart().map(|c| c.players).unwrap_or(1).max(1);
@@ -807,6 +815,7 @@ impl App {
         let n = self.song.as_ref().map(|s| s.charts.len()).unwrap_or(0);
         self.chart_idx = idx.min(n.saturating_sub(1));
         self.placing.clear();
+        self.held_keys.clear();
         self.clear_selection();
         let max_p = self.chart().map(|c| c.players).unwrap_or(1).max(1);
         self.current_player = self.current_player.clamp(1, max_p);
@@ -929,6 +938,7 @@ impl App {
             self.set_cursor_beat(row_to_beat(r));
         } else if self.song.is_some() {
             self.placing.clear();
+            self.held_keys.clear();
             self.audio.play(self.cursor_time);
         }
     }
@@ -2060,13 +2070,15 @@ impl App {
         }
     }
 
-    fn toggle_note(&mut self, col: usize, kind: NoteKind, roll: bool) {
+    /// Pone o quita una nota en el cursor. Devuelve `false` si no hizo nada (música
+    /// sonando, sin chart o columna fuera del estilo).
+    fn toggle_note(&mut self, col: usize, kind: NoteKind, roll: bool) -> bool {
         if self.audio.is_playing() {
-            return;
+            return false;
         }
-        let Some(chart) = self.chart() else { return };
+        let Some(chart) = self.chart() else { return false };
         if col >= chart.num_cols {
-            return;
+            return false;
         }
         let row = self.cursor_row();
         let (player, block, tokens) = self.new_note_target(chart);
@@ -2079,7 +2091,7 @@ impl App {
             if same_kind {
                 self.dirty = true;
                 self.update_ticks();
-                return;
+                return true;
             }
         }
         let mut n = Note::new(row, col as u8, kind);
@@ -2099,6 +2111,22 @@ impl App {
         }
         self.dirty = true;
         self.update_ticks();
+        true
+    }
+
+    /// Se soltó la tecla de una columna: termina el hold y, con *jump to next note*, al
+    /// soltar la última tecla el cursor baja un snap (como en ArrowVortex: con la música en
+    /// pausa, una vez por salto y desde el final del hold).
+    fn release_note_key(&mut self, col: usize) {
+        self.placing.remove(&col);
+        if self.held_keys.release(col) && self.jump_next && !self.audio.is_playing() {
+            self.move_snap(1);
+        }
+    }
+
+    fn toggle_jump_next(&mut self) {
+        self.jump_next = !self.jump_next;
+        self.msg(if self.jump_next { "Avanzar al poner una nota: activado" } else { "Avanzar al poner una nota: desactivado" });
     }
 
     /// Mientras se mantiene una tecla de columna y se mueve el cursor, la nota se convierte en hold/roll.
@@ -2227,6 +2255,7 @@ impl App {
             on!(shift, Key::R, |a: &mut App| a.view.reverse = !a.view.reverse);
             on!(shift, Key::V, |a: &mut App| a.view.time_based = !a.view.time_based);
             on!(shift, Key::M, |a: &mut App| a.view.show_minimap = !a.view.show_minimap);
+            on!(shift, Key::J, |a: &mut App| a.toggle_jump_next());
             on!(shift, Key::T, |a: &mut App| a.show_tempo = !a.show_tempo);
             on!(shift, Key::P, |a: &mut App| a.show_song_props = !a.show_song_props);
             on!(shift, Key::C, |a: &mut App| a.show_chart_props = !a.show_chart_props);
@@ -2309,17 +2338,18 @@ impl App {
             });
             for (col, m) in presses {
                 actions.push(Box::new(move |a: &mut App| {
-                    if m.alt {
-                        a.toggle_note(col, NoteKind::Mine, false);
-                    } else {
-                        a.toggle_note(col, NoteKind::Tap, m.shift);
+                    let acted = if m.alt { a.toggle_note(col, NoteKind::Mine, false) } else { a.toggle_note(col, NoteKind::Tap, m.shift) };
+                    if acted {
+                        a.held_keys.press(col);
                     }
                 }));
             }
             for col in releases {
-                actions.push(Box::new(move |a: &mut App| {
-                    a.placing.remove(&col);
-                }));
+                actions.push(Box::new(move |a: &mut App| a.release_note_key(col)));
+            }
+            // Si la ventana pierde el foco con una tecla apretada, su "soltar" no llega.
+            if i.events.iter().any(|e| matches!(e, Event::WindowFocused(false))) {
+                actions.push(Box::new(|a: &mut App| a.held_keys.clear()));
             }
             let _ = alt;
         });
@@ -2708,6 +2738,10 @@ impl App {
                         ui.close_menu();
                         self.clear_selection();
                     }
+                    ui.separator();
+                    ui.checkbox(&mut self.jump_next, "Avanzar el cursor al poner una nota (Shift+J)").on_hover_text(
+                        "Con la música en pausa, al soltar las teclas de las notas el cursor baja un snap (jump to next note de ArrowVortex)",
+                    );
                     ui.separator();
                     if ui.add_enabled(has_sel, egui::Button::new("Espejo horizontal").shortcut_text("Y")).clicked() {
                         ui.close_menu();
@@ -3443,6 +3477,7 @@ impl App {
                     ("1..9, 0", "Poner/quitar nota en la columna (mantener + mover = hold)"),
                     ("Shift+1..0", "Igual, pero mantener + mover crea un roll"),
                     ("Alt+1..0", "Poner/quitar mina"),
+                    ("Shift+J", "Avanzar el cursor un snap al poner una nota (activar / desactivar)"),
                     ("/", "Co-op: jugador de las notas nuevas o, con selección, pasarla al siguiente"),
                     ("Ctrl+Z / Ctrl+Y", "Deshacer / rehacer"),
                     ("Tab", "Empezar / cerrar una región en el cursor"),
@@ -3611,5 +3646,50 @@ impl eframe::App for App {
         eframe::set_value(storage, "recent", &self.recent);
         eframe::set_value(storage, "snap", &self.snap_idx);
         eframe::set_value(storage, "volume", &self.audio.volume());
+        eframe::set_value(storage, "jump_next", &self.jump_next);
+    }
+}
+
+/// Teclas de columna apretadas. Con *jump to next note* el cursor avanza cuando se suelta la
+/// última, así un salto (dos teclas) avanza una sola vez.
+#[derive(Default)]
+struct HeldKeys(HashSet<usize>);
+
+impl HeldKeys {
+    fn press(&mut self, col: usize) {
+        self.0.insert(col);
+    }
+
+    /// Suelta una tecla; `true` si estaba apretada y era la última.
+    fn release(&mut self, col: usize) -> bool {
+        self.0.remove(&col) && self.0.is_empty()
+    }
+
+    fn clear(&mut self) {
+        self.0.clear();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::HeldKeys;
+
+    #[test]
+    fn held_keys_fire_once_per_jump() {
+        let mut k = HeldKeys::default();
+        // Un paso: apretar y soltar.
+        k.press(2);
+        assert!(k.release(2));
+        // Un salto: sólo al soltar la segunda tecla.
+        k.press(0);
+        k.press(4);
+        assert!(!k.release(0));
+        assert!(k.release(4));
+        // Soltar una tecla que no puso nada (columna fuera del estilo, Ctrl+número) no avanza.
+        assert!(!k.release(7));
+        // Tras perder el foco, la tecla que quedó apretada ya no cuenta.
+        k.press(1);
+        k.clear();
+        assert!(!k.release(1));
     }
 }
