@@ -6,6 +6,23 @@ Todos los cambios importantes de Step Charter. El formato sigue
 
 ## [Sin publicar]
 
+### Agregado
+- Autoguardado: mientras haya cambios sin guardar, cada 2 minutos se guarda una copia aparte
+  en la carpeta de datos (`%APPDATA%\Step Charter\data\autosave`), sin tocar el archivo de
+  la canción. Al guardar, cerrar la canción o salir normalmente, la copia se borra. Si Step
+  Charter se cierra mal (se cae, se corta la luz o se cierra a la fuerza), al abrirlo de nuevo
+  ofrece *Recuperar* o *Descartar* esos cambios; al recuperarlos, Ctrl+S los guarda en el
+  archivo original. El intervalo (1, 2, 5 o 10 minutos, o desactivado) se elige en
+  *Archivo → Autoguardado* y se recuerda. Con varias ventanas abiertas, cada una tiene su
+  copia y no se ofrece la de otra ventana que sigue abierta.
+- La barra de estado dice, al pasar el mouse por *sin guardar*, hace cuánto se hizo la última
+  copia automática.
+
+### Cambiado
+- Guardar ya no escribe directamente sobre el `.ssc`: primero escribe un archivo temporal y
+  después lo pone en lugar del original. Si se corta la luz o la app se cae mientras guarda,
+  el archivo queda como estaba en vez de quedar cortado.
+
 ## [0.4.0] - 2026-11-29
 
 Navegación y audio: ir al inicio o al final del stream (Ctrl+↑ ↓), avanzar el cursor al poner

@@ -4,11 +4,12 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use egui::{Color32, Event, Key, Modifiers, RichText};
 
 use crate::audio::{self, AudioData, AudioPlayer, Waveform};
+use crate::autosave;
 use crate::edit::{self, Clip, Convert, NoteFilter, SegKind, SegRef, SegValue, Selection, TempoClip};
 use crate::minimap::{self, MinimapInput};
 use crate::notefield::{self, FieldInput, Layout, ViewSettings};
@@ -32,6 +33,9 @@ const DEFAULT_SNAP: usize = 3;
 /// `snap_idx` del snap personalizado (va después de 1/192, como en ArrowVortex).
 const CUSTOM_SNAP: usize = SNAPS.len();
 const MAX_RECENT: usize = 12;
+/// Intervalos de *Archivo → Autoguardado*, en minutos (0 = desactivado).
+const AUTOSAVE_CHOICES: [u32; 5] = [1, 2, 5, 10, 0];
+const AUTOSAVE_DEFAULT_MIN: u32 = 2;
 
 enum Loaded {
     Audio(u64, Result<(Arc<AudioData>, Arc<Waveform>), String>),
@@ -45,6 +49,8 @@ enum Pending {
     NewFromAudio,
     Close,
     Quit,
+    /// Recuperar la copia automática de esa carpeta (ver `autosave`).
+    Recover(PathBuf),
 }
 
 /// Estado guardado para deshacer: las notas de un chart o un timing completo.
@@ -356,6 +362,17 @@ pub struct App {
     insert_all_charts: bool,
     /// Cambios de tempo copiados (Tempo → Copiar tempo de la selección).
     tempo_clipboard: Option<TempoClip>,
+    /// Autoguardado de esta ventana (`None` si no se pudo crear su carpeta).
+    autosave: Option<autosave::Session>,
+    /// Minutos entre copias automáticas (0 = desactivado).
+    autosave_min: u32,
+    /// Cuándo toca la próxima copia (mientras haya cambios sin guardar).
+    autosave_due: Option<Instant>,
+    /// Cuándo se escribió la última copia (para la barra de estado).
+    autosave_last: Option<Instant>,
+    /// Copias de ventanas que se cerraron mal, para ofrecer recuperarlas.
+    orphans: Vec<autosave::Orphan>,
+    show_recovery: bool,
 }
 
 fn setup_fonts(ctx: &egui::Context) {
@@ -444,6 +461,19 @@ impl App {
             None => (ViewSettings::default(), Vec::new(), None, None, 0.8, false, 0, true),
         };
 
+        let autosave_min = cc.storage.and_then(|st| eframe::get_value::<u32>(st, "autosave_min")).unwrap_or(AUTOSAVE_DEFAULT_MIN);
+        // Primero las copias de otras sesiones; después la de esta ventana.
+        let (orphans, autosave_session, autosave_error) = match autosave::base_dir() {
+            Some(base) => {
+                let orphans = autosave::find_orphans(&base);
+                match autosave::Session::start(&base) {
+                    Ok(s) => (orphans, Some(s), None),
+                    Err(e) => (orphans, None, Some(format!("Autoguardado no disponible: {}", e))),
+                }
+            }
+            None => (Vec::new(), None, Some("Autoguardado no disponible: no se encontró la carpeta de datos".to_string())),
+        };
+
         let audio = AudioPlayer::new();
         audio.set_volume(volume);
         audio.set_tick_offset_ms(tick_offset_ms);
@@ -514,7 +544,16 @@ impl App {
             insert_beats: 1.0,
             insert_all_charts: false,
             tempo_clipboard: None,
+            autosave: autosave_session,
+            autosave_min,
+            autosave_due: None,
+            autosave_last: None,
+            show_recovery: !orphans.is_empty(),
+            orphans,
         };
+        if let Some(e) = autosave_error {
+            app.msg(e);
+        }
         if let Some(n) = start.noteskin.clone() {
             app.view.noteskin = n;
             app.view.vector_skin = false;
@@ -629,6 +668,7 @@ impl App {
                 self.allow_close = true;
                 ctx.send_viewport_cmd(egui::ViewportCommand::Close);
             }
+            Pending::Recover(dir) => self.recover(&dir),
         }
     }
 
@@ -667,31 +707,171 @@ impl App {
                 return;
             }
         };
+        let n_charts = song.charts.len();
+        self.install_song(song);
+        self.add_recent(path);
+        self.msg(format!("Abierto: {} ({} charts)", path.file_name().and_then(|n| n.to_str()).unwrap_or(""), n_charts));
+    }
+
+    /// Cierra la canción actual y pone esta en su lugar (al abrir un archivo o recuperar una
+    /// copia automática).
+    fn install_song(&mut self, song: Song) {
         self.close_song();
         for w in &song.warnings {
             self.messages.push((Instant::now(), w.clone()));
         }
         let first_pump = song.charts.iter().position(|c| c.style.game == Game::Pump).unwrap_or(0);
-        let n_charts = song.charts.len();
+        let path = song.path.clone();
         self.song = Some(song);
         self.chart_idx = first_pump;
         self.current_player = 1;
         self.rebuild_timing();
         // La canción puede estar en otro simulador con más noteskins.
-        let dirs = self.compute_skin_dirs(Some(path));
+        let dirs = self.compute_skin_dirs(path.as_deref());
         if dirs != self.skin_dirs {
             self.set_skin_dirs(dirs);
         } else {
             self.refresh_player_skins();
         }
         self.set_cursor_beat(0.0);
-
-        self.add_recent(path);
-
-        self.msg(format!("Abierto: {} ({} charts)", path.file_name().and_then(|n| n.to_str()).unwrap_or(""), n_charts));
-
         // Audio y fondo en segundo plano.
         self.load_media(true, true);
+    }
+
+    /// Recupera la copia automática de una ventana que se cerró mal: queda abierta con
+    /// cambios sin guardar y, al guardar, va a su archivo original.
+    fn recover(&mut self, dir: &Path) {
+        let Some(i) = self.orphans.iter().position(|o| o.dir == dir) else { return };
+        let orphan = self.orphans.remove(i);
+        match orphan.load() {
+            Ok(song) => {
+                self.install_song(song);
+                self.dirty = true;
+                // Se copia a la sesión de esta ventana antes de borrar la vieja; si no se pudo,
+                // la vieja se conserva para no quedarse sin ninguna.
+                if self.autosave_now() {
+                    orphan.discard();
+                }
+                let target = match &orphan.path {
+                    Some(p) => format!("Ctrl+S lo guarda en {}", p.display()),
+                    None => "guárdalo con Ctrl+S".to_string(),
+                };
+                self.msg(format!("Recuperado: {} ({}).", orphan.name(), target));
+            }
+            Err(e) => {
+                self.msg(e);
+                self.orphans.insert(i, orphan);
+            }
+        }
+    }
+
+    /// Escribe la copia automática de la canción (si cambió desde la última). `true` si la
+    /// copia quedó al día.
+    fn autosave_now(&mut self) -> bool {
+        let (Some(session), Some(song)) = (self.autosave.as_mut(), self.song.as_ref()) else { return false };
+        match session.write(song) {
+            Ok(_) => {
+                self.autosave_last = Some(Instant::now());
+                true
+            }
+            Err(e) => {
+                self.msg(format!("Autoguardado: {}", e));
+                false
+            }
+        }
+    }
+
+    /// Llamado en cada cuadro: con cambios sin guardar, escribe la copia cada `autosave_min`
+    /// minutos; sin cambios (se guardó, se descartó o se cerró), la borra.
+    fn autosave_tick(&mut self, ctx: &egui::Context) {
+        if !self.dirty || self.song.is_none() || self.autosave_min == 0 {
+            self.autosave_due = None;
+            self.autosave_last = None;
+            if let Some(s) = self.autosave.as_mut() {
+                s.clear();
+            }
+            return;
+        }
+        if self.autosave.is_none() {
+            return;
+        }
+        let now = Instant::now();
+        let interval = Duration::from_secs(u64::from(self.autosave_min) * 60);
+        let due = *self.autosave_due.get_or_insert(now + interval);
+        if now >= due {
+            self.autosave_now();
+            self.autosave_due = Some(now + interval);
+        }
+        // Que el cuadro siguiente llegue a tiempo aunque no se toque nada.
+        if let Some(due) = self.autosave_due {
+            ctx.request_repaint_after(due.saturating_duration_since(now));
+        }
+    }
+
+    fn set_autosave_min(&mut self, min: u32) {
+        self.autosave_min = min;
+        self.autosave_due = None;
+        self.msg(match min {
+            0 => "Autoguardado desactivado".to_string(),
+            1 => "Autoguardado cada minuto".to_string(),
+            m => format!("Autoguardado cada {} minutos", m),
+        });
+    }
+
+    /// Ventana para recuperar las copias que dejaron ventanas que se cerraron mal.
+    fn recovery_window(&mut self, ctx: &egui::Context) {
+        if !self.show_recovery || self.orphans.is_empty() || self.confirm.is_some() {
+            return;
+        }
+        let mut chosen: Option<(PathBuf, bool)> = None;
+        let mut later = false;
+        egui::Window::new("Recuperar cambios sin guardar")
+            .collapsible(false)
+            .resizable(false)
+            .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
+            .show(ctx, |ui| {
+                ui.label("Step Charter no se cerró bien la última vez y quedaron copias automáticas de cambios que no se guardaron:");
+                ui.add_space(6.0);
+                for o in &self.orphans {
+                    ui.group(|ui| {
+                        ui.set_width(540.0);
+                        ui.horizontal(|ui| {
+                            ui.strong(o.name());
+                            ui.label(RichText::new(o.age_text()).weak());
+                            // De derecha a izquierda: el primero queda en el extremo.
+                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                if ui.button("Descartar").on_hover_text("Borra esta copia").clicked() {
+                                    chosen = Some((o.dir.clone(), false));
+                                }
+                                if ui.button("Recuperar").on_hover_text("Abre la copia con sus cambios; Ctrl+S la guarda en el archivo original").clicked() {
+                                    chosen = Some((o.dir.clone(), true));
+                                }
+                            });
+                        });
+                        let file = match &o.path {
+                            Some(p) => p.display().to_string(),
+                            None => "Simfile nuevo, sin archivo".to_string(),
+                        };
+                        ui.label(RichText::new(file).small().weak());
+                    });
+                }
+                ui.add_space(6.0);
+                if ui.button("Decidir después").on_hover_text("Las copias se conservan: están en Archivo → Recuperar cambios sin guardar y se vuelven a ofrecer al abrir Step Charter").clicked() {
+                    later = true;
+                }
+            });
+        match chosen {
+            Some((dir, true)) => self.request(Pending::Recover(dir)),
+            Some((dir, false)) => {
+                if let Some(i) = self.orphans.iter().position(|o| o.dir == dir) {
+                    self.orphans.remove(i).discard();
+                }
+            }
+            None => {}
+        }
+        if later {
+            self.show_recovery = false;
+        }
     }
 
     /// Carga en segundo plano el audio (#MUSIC) y/o el fondo (#BACKGROUND) de la canción.
@@ -2721,6 +2901,30 @@ impl App {
                         self.request(Pending::Close);
                     }
                     ui.separator();
+                    ui.menu_button("Autoguardado", |ui| {
+                        ui.label("Mientras haya cambios sin guardar, guarda una copia aparte para recuperarla si la app se cierra mal (no toca el archivo de la canción).");
+                        ui.separator();
+                        let mut pick = None;
+                        for m in AUTOSAVE_CHOICES {
+                            let label = match m {
+                                0 => "Desactivado".to_string(),
+                                1 => "Cada minuto".to_string(),
+                                m => format!("Cada {} minutos", m),
+                            };
+                            if ui.radio(self.autosave_min == m, label).clicked() {
+                                pick = Some(m);
+                            }
+                        }
+                        if let Some(m) = pick {
+                            ui.close_menu();
+                            self.set_autosave_min(m);
+                        }
+                    });
+                    if !self.orphans.is_empty() && ui.button(format!("Recuperar cambios sin guardar ({})...", self.orphans.len())).clicked() {
+                        ui.close_menu();
+                        self.show_recovery = true;
+                    }
+                    ui.separator();
                     if ui.button("Salir").clicked() {
                         ui.close_menu();
                         self.request(Pending::Quit);
@@ -3414,7 +3618,15 @@ impl App {
                 }
                 if self.dirty {
                     sep(ui);
-                    ui.colored_label(Color32::from_rgb(240, 180, 80), "● sin guardar");
+                    let hint = match (self.autosave_min, self.autosave_last) {
+                        (0, _) => "Autoguardado desactivado (Archivo → Autoguardado)".to_string(),
+                        (_, Some(t)) => match t.elapsed().as_secs() / 60 {
+                            0 => "Copia automática: hace menos de un minuto".to_string(),
+                            m => format!("Copia automática: hace {} min", m),
+                        },
+                        (m, None) => format!("La primera copia automática se hace a los {} min de cambiar algo", m),
+                    };
+                    ui.colored_label(Color32::from_rgb(240, 180, 80), "● sin guardar").on_hover_text(hint);
                 }
             });
         });
@@ -3714,6 +3926,7 @@ impl eframe::App for App {
             self.handle_input(ctx);
         }
         self.run_pending(ctx);
+        self.autosave_tick(ctx);
 
         // Reproducción: el cursor sigue al audio.
         if self.audio.is_playing() {
@@ -3752,6 +3965,7 @@ impl eframe::App for App {
         self.delete_chart_window(ctx);
         self.import_skins_window(ctx);
         self.shortcuts_window(ctx);
+        self.recovery_window(ctx);
         self.confirm_window(ctx);
         self.meta_end_frame(ctx);
     }
@@ -3791,6 +4005,15 @@ impl eframe::App for App {
         eframe::set_value(storage, "jump_next", &self.jump_next);
         eframe::set_value(storage, "tick_offset_ms", &self.audio.tick_offset_ms());
         eframe::set_value(storage, "undo_jump", &self.undo_jump);
+        eframe::set_value(storage, "autosave_min", &self.autosave_min);
+    }
+
+    /// Cierre normal (después de guardar o descartar los cambios): se borra la copia
+    /// automática. Si la app se cae, esto no se llama y la copia queda para recuperarla.
+    fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        if let Some(s) = self.autosave.take() {
+            s.finish();
+        }
     }
 }
 

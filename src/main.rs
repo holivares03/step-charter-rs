@@ -3,6 +3,7 @@
 
 mod app;
 mod audio;
+mod autosave;
 mod check;
 mod edit;
 mod minimap;
