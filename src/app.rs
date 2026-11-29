@@ -17,11 +17,20 @@ use crate::simfile::notes::{self, Note, NoteKind};
 use crate::simfile::style::{Game, PlayerMode};
 use crate::simfile::timing::{self, beat_to_row, row_to_beat, ScrollMap, TimingData, TimingTable, ROWS_PER_BEAT, ROWS_PER_MEASURE};
 use crate::simfile::{self, Chart, SimFormat, Song, Tag};
+use crate::snap;
 
 mod dialogs;
 mod skins_import;
 
-const SNAPS: [i32; 10] = [4, 8, 12, 16, 24, 32, 48, 64, 96, 192];
+/// Snaps de ← →, de más grueso a más fino. 1/20 no está en ArrowVortex (allí sería un snap
+/// personalizado), pero se usa en pump.
+const SNAPS: [i32; 11] = [4, 8, 12, 16, 20, 24, 32, 48, 64, 96, 192];
+/// Tabla de la 0.3.0: allí se guardaba el índice del snap y no sus divisiones.
+const SNAPS_0_3: [i32; 10] = [4, 8, 12, 16, 24, 32, 48, 64, 96, 192];
+/// Snap al empezar y al restablecerlo: 1/16.
+const DEFAULT_SNAP: usize = 3;
+/// `snap_idx` del snap personalizado (va después de 1/192, como en ArrowVortex).
+const CUSTOM_SNAP: usize = SNAPS.len();
 const MAX_RECENT: usize = 12;
 
 enum Loaded {
@@ -192,6 +201,8 @@ pub struct StartOptions {
     pub noteskin: Option<String>,
     /// `--dialog cancion|chart|nuevo|importar`: abre ese diálogo al iniciar.
     pub dialog: Option<String>,
+    /// `--snap N`: snap de N divisiones por compás (16 = 1/16, 20 = personalizado de 20avos).
+    pub snap: Option<i32>,
 }
 
 impl StartOptions {
@@ -242,6 +253,10 @@ impl StartOptions {
                     o.dialog = next.cloned();
                     i += 1;
                 }
+                "--snap" => {
+                    o.snap = next.and_then(|v| v.parse().ok());
+                    i += 1;
+                }
                 _ if !a.starts_with("--") && o.file.is_none() => o.file = Some(PathBuf::from(a)),
                 _ => {}
             }
@@ -259,7 +274,13 @@ pub struct App {
     view: ViewSettings,
     cursor_time: f64,
     cursor_beat: f64,
+    /// Índice en `SNAPS`, o `CUSTOM_SNAP` para el personalizado.
     snap_idx: usize,
+    /// Divisiones por compás del snap personalizado (nunca uno de `SNAPS`); `None` hasta que
+    /// se elige uno, y mientras tanto ← → no pasan de 1/192.
+    custom_snap: Option<i32>,
+    /// Valor que se está escribiendo en *Vista → Snap → Personalizado*.
+    custom_snap_edit: i32,
     audio: AudioPlayer,
     music: Option<Arc<AudioData>>,
     waveform: Option<Arc<Waveform>>,
@@ -269,6 +290,8 @@ pub struct App {
     rx: Receiver<Loaded>,
     background: Option<egui::TextureHandle>,
     skin: Option<Noteskin>,
+    /// Diamantes del snap de ArrowVortex (`assets/icons snap.png`).
+    snap_icons: Option<noteskin::Tex>,
     messages: Vec<(Instant, String)>,
     dirty: bool,
     undo: Vec<UndoEntry>,
@@ -402,15 +425,18 @@ impl App {
         cc.egui_ctx.options_mut(|o| o.zoom_with_keyboard = false);
         cc.egui_ctx.set_visuals(egui::Visuals::dark());
 
-        let (view, recent, snap_idx, volume, jump_next) = match cc.storage {
+        let (view, recent, snap_div, custom_snap, volume, jump_next) = match cc.storage {
             Some(st) => (
                 eframe::get_value::<ViewSettings>(st, "view").unwrap_or_default(),
                 eframe::get_value::<Vec<PathBuf>>(st, "recent").unwrap_or_default(),
-                eframe::get_value::<usize>(st, "snap").unwrap_or(3).min(SNAPS.len() - 1),
+                // Divisiones del snap; si no están, el índice que guardaba la 0.3.0.
+                eframe::get_value::<i32>(st, "snap_div")
+                    .or_else(|| eframe::get_value::<usize>(st, "snap").and_then(|i| SNAPS_0_3.get(i).copied())),
+                eframe::get_value::<Option<i32>>(st, "snap_custom").flatten().filter(|d| (5..=191).contains(d) && !SNAPS.contains(d)),
                 eframe::get_value::<f32>(st, "volume").unwrap_or(0.8),
                 eframe::get_value::<bool>(st, "jump_next").unwrap_or(false),
             ),
-            None => (ViewSettings::default(), Vec::new(), 3, 0.8, false),
+            None => (ViewSettings::default(), Vec::new(), None, None, 0.8, false),
         };
 
         let audio = AudioPlayer::new();
@@ -424,7 +450,9 @@ impl App {
             view,
             cursor_time: 0.0,
             cursor_beat: 0.0,
-            snap_idx,
+            snap_idx: DEFAULT_SNAP,
+            custom_snap,
+            custom_snap_edit: custom_snap.unwrap_or(SNAPS[DEFAULT_SNAP]),
             audio,
             music: None,
             waveform: None,
@@ -434,6 +462,7 @@ impl App {
             rx,
             background: None,
             skin: Noteskin::load(&cc.egui_ctx),
+            snap_icons: noteskin::load_snap_icons(&cc.egui_ctx),
             messages: Vec::new(),
             dirty: false,
             undo: Vec::new(),
@@ -539,6 +568,13 @@ impl App {
             Some("densidad") | Some("density") => app.view.minimap_density = true,
             Some("notas") | Some("notes") => app.view.minimap_density = false,
             _ => {}
+        }
+        if let Some(div) = snap_div {
+            app.set_snap_div(div);
+        }
+        if let Some(div) = start.snap {
+            app.set_snap_div(div);
+            app.custom_snap_edit = div;
         }
         app
     }
@@ -877,12 +913,36 @@ impl App {
         self.cursor_beat = self.table.beat_at_time(t);
     }
 
+    /// Divisiones por compás del snap actual (16 = 1/16).
     fn snap(&self) -> i32 {
-        SNAPS[self.snap_idx]
+        SNAPS.get(self.snap_idx).copied().or(self.custom_snap).unwrap_or(SNAPS[DEFAULT_SNAP])
     }
 
-    fn snap_rows(&self) -> i32 {
-        (ROWS_PER_MEASURE / self.snap()).max(1)
+    /// Elige el snap de `div` divisiones por compás: uno de la lista o, si no está, el
+    /// personalizado (como el *Set Snap* de ArrowVortex).
+    fn set_snap_div(&mut self, div: i32) {
+        let div = div.clamp(4, ROWS_PER_MEASURE);
+        match SNAPS.iter().position(|&s| s == div) {
+            Some(i) => self.snap_idx = i,
+            None => {
+                self.custom_snap = Some(div);
+                self.snap_idx = CUSTOM_SNAP;
+            }
+        }
+    }
+
+    /// Último snap de ← →: el personalizado si hay uno, si no 1/192.
+    fn last_snap_idx(&self) -> usize {
+        if self.custom_snap.is_some() {
+            CUSTOM_SNAP
+        } else {
+            SNAPS.len() - 1
+        }
+    }
+
+    /// Fila del snap actual más cercana a una posición en beats.
+    fn snap_beat(&self, beat: f64) -> i32 {
+        snap::closest(beat * ROWS_PER_BEAT as f64, self.snap())
     }
 
     fn cursor_row(&self) -> i32 {
@@ -894,10 +954,12 @@ impl App {
         if steps == 0 {
             return;
         }
-        let step = self.snap_rows() as f64;
-        let cur = self.cursor_beat * ROWS_PER_BEAT as f64 / step;
-        let target = if steps > 0 { (cur + 1e-6).floor() + steps as f64 } else { (cur - 1e-6).ceil() + steps as f64 };
-        self.jump_to_row((target * step).round() as i32);
+        let (div, forward) = (self.snap(), steps > 0);
+        let mut row = snap::step_from(self.cursor_beat * ROWS_PER_BEAT as f64, div, forward);
+        for _ in 1..steps.abs() {
+            row = snap::step(row, div, forward);
+        }
+        self.jump_to_row(row);
     }
 
     /// Mueve el cursor al siguiente/anterior múltiplo de `rows` filas (beat o compás).
@@ -933,8 +995,7 @@ impl App {
         if self.audio.is_playing() {
             self.audio.stop();
             // Al detener, el cursor vuelve a la fila más cercana del snap.
-            let step = self.snap_rows();
-            let r = ((self.cursor_beat * ROWS_PER_BEAT as f64) / step as f64).round() as i32 * step;
+            let r = self.snap_beat(self.cursor_beat);
             self.set_cursor_beat(row_to_beat(r));
         } else if self.song.is_some() {
             self.placing.clear();
@@ -2215,7 +2276,7 @@ impl App {
             on!(ctrl, Key::ArrowUp, |a: &mut App| a.jump_to_stream(true));
             on!(ctrl, Key::ArrowDown, |a: &mut App| a.jump_to_stream(false));
             on!(none, Key::ArrowLeft, |a: &mut App| a.snap_idx = a.snap_idx.saturating_sub(1));
-            on!(none, Key::ArrowRight, |a: &mut App| a.snap_idx = (a.snap_idx + 1).min(SNAPS.len() - 1));
+            on!(none, Key::ArrowRight, |a: &mut App| a.snap_idx = (a.snap_idx + 1).min(a.last_snap_idx()));
             on!(shift, Key::PageUp, |a: &mut App| a.move_rows(-ROWS_PER_BEAT));
             on!(shift, Key::PageDown, |a: &mut App| a.move_rows(ROWS_PER_BEAT));
             on!(none, Key::PageUp, |a: &mut App| a.move_rows(-ROWS_PER_MEASURE));
@@ -2469,11 +2530,7 @@ impl App {
         }
 
         // Fila del snap más cercana a una posición del mouse.
-        let snapped_row = |app: &App, y: f32| {
-            let beat = layout.beat_at_y(&app.table, y);
-            let step = app.snap_rows();
-            ((beat * ROWS_PER_BEAT as f64) / step as f64).round() as i32 * step
-        };
+        let snapped_row = |app: &App, y: f32| app.snap_beat(layout.beat_at_y(&app.table, y));
 
         // Clic del medio: llevar el cursor a esa fila (como en ArrowVortex).
         if response.middle_clicked() {
@@ -2964,6 +3021,29 @@ impl App {
                             self.choose_skin(name, vector);
                         }
                     });
+                    ui.menu_button(format!("Snap: 1/{}", self.snap()), |ui| {
+                        for (i, q) in SNAPS.into_iter().enumerate() {
+                            ui.radio_value(&mut self.snap_idx, i, RichText::new(format!("1/{}  ({})", q, edit::quant_name(q))).color(noteskin::quant_color(q)));
+                        }
+                        if let Some(c) = self.custom_snap {
+                            ui.radio_value(&mut self.snap_idx, CUSTOM_SNAP, format!("1/{}  (personalizado)", c));
+                        }
+                        ui.horizontal(|ui| {
+                            ui.label("Personalizado: 1/");
+                            let r = ui
+                                .add(egui::DragValue::new(&mut self.custom_snap_edit).range(4..=ROWS_PER_MEASURE))
+                                .on_hover_text("Divisiones por compás, de 4 a 192 (p. ej. 20 = 20avos). Si es un snap estándar, se elige ése.");
+                            if r.changed() {
+                                self.set_snap_div(self.custom_snap_edit);
+                            }
+                        });
+                        ui.separator();
+                        if ui.button("Restablecer (1/16)").clicked() {
+                            ui.close_menu();
+                            self.snap_idx = DEFAULT_SNAP;
+                        }
+                        ui.weak("← → cambian el snap; después de 1/192 viene el personalizado, si hay uno");
+                    });
                     ui.checkbox(&mut self.show_side, "Panel lateral");
                     ui.horizontal(|ui| {
                         ui.checkbox(&mut self.view.show_minimap, "Minimapa (Shift+M)");
@@ -3351,8 +3431,7 @@ impl App {
                     if let Some(pos) = response.interact_pointer_pos() {
                         let new_cursor = map.cursor_for_pointer(pos.y, view, cursor);
                         let beat = if time_axis { self.table.beat_at_time(new_cursor) } else { new_cursor };
-                        let step = self.snap_rows();
-                        let row = ((beat * ROWS_PER_BEAT as f64) / step as f64).round() as i32 * step;
+                        let row = self.snap_beat(beat);
                         if row != self.cursor_row() {
                             self.jump_to_row(row);
                         }
@@ -3429,6 +3508,7 @@ impl App {
                 cursor_time: self.cursor_time,
                 cursor_beat: self.cursor_beat,
                 snap: self.snap(),
+                snap_icons: self.snap_icons.as_ref(),
                 view: &self.view,
                 skin: self.skin.as_ref(),
                 waveform: self.waveform.as_deref(),
@@ -3466,7 +3546,7 @@ impl App {
                     ("Ctrl+O / Ctrl+S / Ctrl+Shift+S", "Abrir / Guardar / Guardar como"),
                     ("Espacio", "Reproducir / pausa"),
                     ("↑ ↓ / rueda del mouse", "Mover el cursor según el snap"),
-                    ("← →", "Cambiar snap"),
+                    ("← →", "Cambiar snap (… 1/16, 1/20, 1/24 …; tras 1/192, el personalizado de Vista → Snap)"),
                     ("Re Pág / Av Pág", "Compás anterior / siguiente"),
                     ("Shift+Re Pág / Shift+Av Pág", "Beat anterior / siguiente"),
                     ("Inicio / Fin", "Inicio / final del chart"),
@@ -3644,7 +3724,8 @@ impl eframe::App for App {
     fn save(&mut self, storage: &mut dyn eframe::Storage) {
         eframe::set_value(storage, "view", &self.view);
         eframe::set_value(storage, "recent", &self.recent);
-        eframe::set_value(storage, "snap", &self.snap_idx);
+        eframe::set_value(storage, "snap_div", &self.snap());
+        eframe::set_value(storage, "snap_custom", &self.custom_snap);
         eframe::set_value(storage, "volume", &self.audio.volume());
         eframe::set_value(storage, "jump_next", &self.jump_next);
     }

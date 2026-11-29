@@ -9,6 +9,7 @@ mod minimap;
 mod notefield;
 mod noteskin;
 mod simfile;
+mod snap;
 
 /// Nombre de la app: título de la ventana y carpeta de datos
 /// (`%APPDATA%\Step Charter\data` en Windows).

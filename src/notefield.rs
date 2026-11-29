@@ -133,6 +133,8 @@ pub struct FieldInput<'a> {
     pub cursor_time: f64,
     pub cursor_beat: f64,
     pub snap: i32,
+    /// Textura de los diamantes del snap.
+    pub snap_icons: Option<&'a crate::noteskin::Tex>,
     pub view: &'a ViewSettings,
     pub skin: Option<&'a Noteskin>,
     pub waveform: Option<&'a Waveform>,
@@ -365,18 +367,21 @@ pub fn draw(painter: &Painter, rect: Rect, inp: &FieldInput) -> Layout {
     // --- Líneas de compás / beat / snap --------------------------------------
     if view.show_beat_lines {
         // Líneas de snap (tenues) si hay espacio suficiente.
-        let snap_rows = (ROWS_PER_MEASURE / inp.snap.max(1)).max(1);
+        // Con un snap personalizado (20avos…) las líneas no son equidistantes: se recorren
+        // con `snap::step`. `approx` es la distancia media, para ver si caben.
+        let div = inp.snap.clamp(1, ROWS_PER_MEASURE);
+        let approx = (ROWS_PER_MEASURE / div).max(1);
         let cur_row = crate::simfile::timing::beat_to_row(inp.cursor_beat);
-        let spacing = (lay.y_of_row(table, cur_row + snap_rows) - lay.y_of_row(table, cur_row)).abs();
+        let spacing = (lay.y_of_row(table, cur_row + approx) - lay.y_of_row(table, cur_row)).abs();
         let r0 = row_min.max(0);
-        if snap_rows < ROWS_PER_BEAT && spacing > 7.0 {
-            let mut r = (r0 / snap_rows) * snap_rows;
+        if div > 4 && spacing > 7.0 {
+            let mut r = crate::snap::step(r0, div, false).max(0);
             while r <= row_max {
                 if r % ROWS_PER_BEAT != 0 {
                     let y = lay.y_of_row(table, r);
                     painter.line_segment([pos2(lay.left, y), pos2(lay.right(), y)], Stroke::new(1.0f32, Color32::from_white_alpha(18)));
                 }
-                r += snap_rows;
+                r = crate::snap::step(r, div, true);
             }
         }
 
@@ -415,7 +420,8 @@ pub fn draw(painter: &Painter, rect: Rect, inp: &FieldInput) -> Layout {
         for (r, m) in measure_rows {
             let y = lay.y_of_row(table, r);
             painter.line_segment([pos2(lay.left, y), pos2(lay.right(), y)], Stroke::new(1.5f32, Color32::from_white_alpha(120)));
-            painter.text(pos2(lay.left - 8.0, y), Align2::RIGHT_CENTER, format!("{}", m), small_font.clone(), Color32::from_white_alpha(140));
+            // Por fuera del margen del diamante del snap, para que no lo tape.
+            painter.text(pos2(lay.left - side_gutter(&lay) - 4.0, y), Align2::RIGHT_CENTER, format!("{}", m), small_font.clone(), Color32::from_white_alpha(140));
         }
     }
 
@@ -445,6 +451,12 @@ pub fn draw(painter: &Painter, rect: Rect, inp: &FieldInput) -> Layout {
         let r = Rect::from_min_max(pos2(x0, y0.min(y1) - pad), pos2(x1, y0.max(y1) + pad));
         painter.rect_filled(r, 4.0, Color32::from_rgba_unmultiplied(70, 130, 255, 40));
         painter.rect_stroke(r, 4.0, Stroke::new(1.5f32, Color32::from_rgba_unmultiplied(120, 180, 255, 190)), egui::StrokeKind::Inside);
+    }
+
+    // --- Diamantes del snap ---------------------------------------------------
+    // Antes que las cajas de tempo: si una cae en la fila de los receptores, queda encima.
+    if let Some(tex) = inp.snap_icons {
+        draw_snap_diamonds(painter, &lay, tex, inp.snap);
     }
 
     // --- Segmentos de tempo --------------------------------------------------
@@ -965,13 +977,17 @@ fn draw_tempo(painter: &Painter, lay: &Layout, table: &TimingTable, inp: &FieldI
 
     // Etiquetas en la misma fila se apilan horizontalmente.
     let mut boxes = Vec::new();
+    // Las columnas empiezan fuera del margen del diamante del snap, para no taparlo al pasar
+    // por los receptores. A la izquierda queda además lugar para los números de compás.
+    let gutter = side_gutter(lay);
+    let (left_x, right_x) = (lay.left - gutter - MEASURE_LABEL_WIDTH - 4.0, lay.right() + gutter + 6.0);
     let mut place = |items: Vec<(i32, SegKind, String)>, is_left: bool| {
         let mut last_row = i32::MIN;
         let mut x = 0.0;
         for (row, kind, text) in items {
             let y = lay.y_of_row(table, row);
             if row != last_row {
-                x = if is_left { lay.left - 34.0 } else { lay.right() + 12.0 };
+                x = if is_left { left_x } else { right_x };
                 last_row = row;
             }
             let align = if is_left { Align2::RIGHT_CENTER } else { Align2::LEFT_CENTER };
@@ -986,6 +1002,42 @@ fn draw_tempo(painter: &Painter, lay: &Layout, table: &TimingTable, inp: &FieldI
     place(left, true);
     place(right, false);
     boxes
+}
+
+/// Separación entre el borde del chart y los diamantes del snap: más allá de las franjas de
+/// #SCROLLS / #SPEEDS, de las líneas de stops y de la marca de cada speed, que llegan a 8 px.
+const SNAP_DIAMOND_MARGIN: f32 = 10.0;
+
+/// Espacio para los números de compás, entre el margen del diamante y las cajas de tempo.
+const MEASURE_LABEL_WIDTH: f32 = 26.0;
+
+/// Lado de los diamantes del snap: media nota, como en ArrowVortex (32 px para notas de 64).
+fn snap_diamond_size(lay: &Layout) -> f32 {
+    (lay.col_w * 0.53).max(16.0)
+}
+
+/// Ancho que ocupan a cada lado del chart las franjas de gimmicks y el diamante del snap;
+/// los números de compás y las cajas de tempo van por fuera (como en ArrowVortex, que deja un
+/// margen de 32 px junto a los receptores).
+fn side_gutter(lay: &Layout) -> f32 {
+    SNAP_DIAMOND_MARGIN + snap_diamond_size(lay)
+}
+
+/// Diamantes del snap a los dos lados de los receptores, con el número del snap encima,
+/// como `drawSnapDiamonds` de ArrowVortex.
+fn draw_snap_diamonds(painter: &Painter, lay: &Layout, tex: &crate::noteskin::Tex, snap: i32) {
+    let size = snap_diamond_size(lay);
+    let gap = size * 0.5 + SNAP_DIAMOND_MARGIN;
+    let font = FontId::proportional((size * 0.36).max(9.0));
+    let src = crate::noteskin::snap_icon_src(snap);
+    for x in [lay.left - gap, lay.right() + gap] {
+        let center = pos2(x, lay.base_y);
+        let dst = Rect::from_center_size(center, vec2(size, size));
+        crate::noteskin::draw_sprite(painter, tex, src, dst, false, Color32::WHITE);
+        let text = snap.to_string();
+        painter.text(center + vec2(1.0, 1.0), Align2::CENTER_CENTER, &text, font.clone(), Color32::from_black_alpha(200));
+        painter.text(center, Align2::CENTER_CENTER, &text, font.clone(), Color32::WHITE);
+    }
 }
 
 /// Caja de un cambio de tempo: seleccionada (relleno de su color y borde blanco) o con el
