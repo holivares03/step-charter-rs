@@ -976,13 +976,19 @@ fn draw_tempo(painter: &Painter, lay: &Layout, table: &TimingTable, inp: &FieldI
 
     // Etiquetas en la misma fila se apilan horizontalmente.
     let mut boxes = Vec::new();
+    // La columna derecha (speeds, scrolls…) empieza después del diamante del snap, para que
+    // las cajas no lo tapen al pasar por los receptores.
+    let right_x = match inp.snap_icons {
+        Some(_) => lay.right() + SNAP_DIAMOND_MARGIN + snap_diamond_size(lay) + 6.0,
+        None => lay.right() + 12.0,
+    };
     let mut place = |items: Vec<(i32, SegKind, String)>, is_left: bool| {
         let mut last_row = i32::MIN;
         let mut x = 0.0;
         for (row, kind, text) in items {
             let y = lay.y_of_row(table, row);
             if row != last_row {
-                x = if is_left { lay.left - 34.0 } else { lay.right() + 12.0 };
+                x = if is_left { lay.left - 34.0 } else { right_x };
                 last_row = row;
             }
             let align = if is_left { Align2::RIGHT_CENTER } else { Align2::LEFT_CENTER };
@@ -999,12 +1005,19 @@ fn draw_tempo(painter: &Painter, lay: &Layout, table: &TimingTable, inp: &FieldI
     boxes
 }
 
+/// Separación entre el borde del chart y los diamantes del snap.
+const SNAP_DIAMOND_MARGIN: f32 = 4.0;
+
+/// Lado de los diamantes del snap: media nota, como en ArrowVortex (32 px para notas de 64).
+fn snap_diamond_size(lay: &Layout) -> f32 {
+    (lay.col_w * 0.53).max(16.0)
+}
+
 /// Diamantes del snap a los dos lados de los receptores, con el número del snap encima,
 /// como `drawSnapDiamonds` de ArrowVortex.
 fn draw_snap_diamonds(painter: &Painter, lay: &Layout, tex: &crate::noteskin::Tex, snap: i32) {
-    // Media nota, como en ArrowVortex (diamante de 32 px para notas de 64).
-    let size = (lay.col_w * 0.53).max(16.0);
-    let gap = size * 0.5 + 4.0;
+    let size = snap_diamond_size(lay);
+    let gap = size * 0.5 + SNAP_DIAMOND_MARGIN;
     let font = FontId::proportional((size * 0.36).max(9.0));
     let src = crate::noteskin::snap_icon_src(snap);
     for x in [lay.left - gap, lay.right() + gap] {
