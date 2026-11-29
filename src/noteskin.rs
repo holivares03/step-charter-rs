@@ -8,6 +8,8 @@ use crate::simfile::style::Arrow;
 const NOTES_PNG: &[u8] = include_bytes!("../assets/noteskins/pump/tex notes.png");
 const RECEPTORS_PNG: &[u8] = include_bytes!("../assets/noteskins/pump/tex receptors.png");
 const GLOW_PNG: &[u8] = include_bytes!("../assets/noteskins/pump/tex glow.png");
+/// Diamantes del snap de ArrowVortex 1.0.1: cuadrícula de 4 × 4 de 32 px.
+const SNAP_ICONS_PNG: &[u8] = include_bytes!("../assets/icons snap.png");
 
 pub struct Tex {
     pub handle: TextureHandle,
@@ -38,6 +40,31 @@ pub fn pump_sprite(arrow: Arrow) -> Option<(f32, bool)> {
         Arrow::DownRight => Some((0.0, true)),
         _ => None,
     }
+}
+
+/// Textura de los diamantes del snap que van a los lados de los receptores.
+pub fn load_snap_icons(ctx: &egui::Context) -> Option<Tex> {
+    load_png(ctx, "snap-icons", SNAP_ICONS_PNG)
+}
+
+/// Región del diamante de un snap en la textura de ArrowVortex. Sigue el orden de su
+/// `SnapType` (el 0 es "sin snap", vacío); 1/20 y los personalizados usan el de "Custom".
+pub fn snap_icon_src(div: i32) -> Rect {
+    let i = match div {
+        4 => 1,
+        8 => 2,
+        12 => 3,
+        16 => 4,
+        24 => 5,
+        32 => 6,
+        48 => 7,
+        64 => 8,
+        96 => 9,
+        192 => 10,
+        _ => 11,
+    };
+    let (x, y) = ((i % 4) as f32 * 32.0, (i / 4) as f32 * 32.0);
+    Rect::from_min_size(pos2(x, y), vec2(32.0, 32.0))
 }
 
 impl Noteskin {

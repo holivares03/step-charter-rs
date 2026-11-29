@@ -7,7 +7,7 @@ escrito en Rust y **basado profundamente en [ArrowVortex](https://github.com/uvc
 > enfocada en los modos de pump (5, 6 y 10 flechas, y co-op). Casi todo viene de ArrowVortex:
 > la idea, la interfaz, los menús y diálogos, los atajos de teclado, el comportamiento del
 > editor (vista por tiempo, snaps, selección, espejos, editor de tempo…), los mapeos de
-> estilos, las texturas del noteskin pump y el ícono. Se reescribió en Rust tomando
+> estilos, las texturas del noteskin pump y de los diamantes del snap, y el ícono. Se reescribió en Rust tomando
 > ArrowVortex 1.0.1 como modelo, función por función. Sin ArrowVortex este proyecto no
 > existiría: el mérito del diseño original es de sus autores.
 
@@ -100,7 +100,7 @@ ventana.
 | Ctrl+O / Ctrl+S / Ctrl+Shift+S | Abrir / Guardar / Guardar como |
 | Espacio | Reproducir / pausa |
 | ↑ ↓ / rueda | Mover el cursor según el snap |
-| ← → | Cambiar el snap (después de 1/192 viene el personalizado de *Vista → Snap*) |
+| ← → | Cambiar el snap (1/4 … 1/16, 1/20, 1/24 … 1/192 y el personalizado de *Vista → Snap*) |
 | Re Pág / Av Pág (Shift: beat) | Compás anterior / siguiente |
 | Inicio / Fin | Inicio / final del chart |
 | Ctrl+↑ / Ctrl+↓ | Inicio / final del stream |
@@ -144,6 +144,7 @@ ventana.
 - `src/check.rs`: verificador de biblioteca.
 - `assets/noteskins/pump/`: texturas del noteskin "pump" de ArrowVortex 1.0.1, incrustadas en
   el ejecutable.
+- `assets/icons snap.png`: diamantes del snap de ArrowVortex 1.0.1, también incrustados.
 
 Si pones una carpeta `noteskins/pump` junto al ejecutable (instalación portátil), también se
 leen sus noteskins. Esa carpeta no se sube al repositorio.
@@ -157,7 +158,7 @@ leen sus noteskins. Esa carpeta no se sube al repositorio.
 ## Créditos
 
 - Basado en [ArrowVortex](https://github.com/uvcat7/ArrowVortex) (ver arriba). Las texturas del
-  noteskin pump integrado vienen de ArrowVortex 1.0.1, y el ícono de la app es el de
+  noteskin pump integrado y de los diamantes del snap vienen de ArrowVortex 1.0.1, y el ícono de la app es el de
   ArrowVortex recoloreado en naranja (modificado para Step Charter en noviembre de 2026).
 - Los noteskins de XSanity, StepF2, StepMania y demás simuladores pertenecen a sus autores y
   no se distribuyen con Step Charter: cada usuario los importa desde su propia instalación.

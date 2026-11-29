@@ -51,7 +51,8 @@ pub fn closest(exact: f64, div: i32) -> i32 {
 mod tests {
     use super::*;
 
-    const STANDARD: [i32; 10] = [4, 8, 12, 16, 24, 32, 48, 64, 96, 192];
+    /// Snaps que dividen 192 (todos los de la lista menos 1/20).
+    const DIVISORS: [i32; 10] = [4, 8, 12, 16, 24, 32, 48, 64, 96, 192];
 
     /// Posiciones de prueba: filas exactas y entre filas, también en el compás 0 y cruzando
     /// compases.
@@ -70,7 +71,7 @@ mod tests {
     /// personalizado (múltiplos de 192 / div).
     #[test]
     fn standard_snaps_match_the_old_formula() {
-        for div in STANDARD {
+        for div in DIVISORS {
             let rows = (ROWS_PER_MEASURE / div) as f64;
             for exact in positions() {
                 let cur = exact / rows;

@@ -133,6 +133,8 @@ pub struct FieldInput<'a> {
     pub cursor_time: f64,
     pub cursor_beat: f64,
     pub snap: i32,
+    /// Textura de los diamantes del snap.
+    pub snap_icons: Option<&'a crate::noteskin::Tex>,
     pub view: &'a ViewSettings,
     pub skin: Option<&'a Noteskin>,
     pub waveform: Option<&'a Waveform>,
@@ -448,6 +450,12 @@ pub fn draw(painter: &Painter, rect: Rect, inp: &FieldInput) -> Layout {
         let r = Rect::from_min_max(pos2(x0, y0.min(y1) - pad), pos2(x1, y0.max(y1) + pad));
         painter.rect_filled(r, 4.0, Color32::from_rgba_unmultiplied(70, 130, 255, 40));
         painter.rect_stroke(r, 4.0, Stroke::new(1.5f32, Color32::from_rgba_unmultiplied(120, 180, 255, 190)), egui::StrokeKind::Inside);
+    }
+
+    // --- Diamantes del snap ---------------------------------------------------
+    // Antes que las cajas de tempo: si una cae en la fila de los receptores, queda encima.
+    if let Some(tex) = inp.snap_icons {
+        draw_snap_diamonds(painter, &lay, tex, inp.snap);
     }
 
     // --- Segmentos de tempo --------------------------------------------------
@@ -989,6 +997,24 @@ fn draw_tempo(painter: &Painter, lay: &Layout, table: &TimingTable, inp: &FieldI
     place(left, true);
     place(right, false);
     boxes
+}
+
+/// Diamantes del snap a los dos lados de los receptores, con el número del snap encima,
+/// como `drawSnapDiamonds` de ArrowVortex.
+fn draw_snap_diamonds(painter: &Painter, lay: &Layout, tex: &crate::noteskin::Tex, snap: i32) {
+    // Media nota, como en ArrowVortex (diamante de 32 px para notas de 64).
+    let size = (lay.col_w * 0.53).max(16.0);
+    let gap = size * 0.5 + 4.0;
+    let font = FontId::proportional((size * 0.36).max(9.0));
+    let src = crate::noteskin::snap_icon_src(snap);
+    for x in [lay.left - gap, lay.right() + gap] {
+        let center = pos2(x, lay.base_y);
+        let dst = Rect::from_center_size(center, vec2(size, size));
+        crate::noteskin::draw_sprite(painter, tex, src, dst, false, Color32::WHITE);
+        let text = snap.to_string();
+        painter.text(center + vec2(1.0, 1.0), Align2::CENTER_CENTER, &text, font.clone(), Color32::from_black_alpha(200));
+        painter.text(center, Align2::CENTER_CENTER, &text, font.clone(), Color32::WHITE);
+    }
 }
 
 /// Caja de un cambio de tempo: seleccionada (relleno de su color y borde blanco) o con el
