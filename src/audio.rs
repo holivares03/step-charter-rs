@@ -163,6 +163,8 @@ struct State {
     pos: f64,
     speed: f64,
     volume: f32,
+    /// Música silenciada (como el *Mute* de ArrowVortex: los ticks siguen sonando).
+    muted: bool,
     note_ticks: Vec<f64>,
     beat_ticks: Vec<f64>,
     note_tick_on: bool,
@@ -208,7 +210,7 @@ fn render(state: &Mutex<State>, out: &mut [f32], channels: usize) {
         }
         st.voices.extend(new_voices);
 
-        let vol = st.volume;
+        let vol = if st.muted { 0.0 } else { st.volume };
         if let Some(m) = st.music.clone() {
             let src_rate = m.rate as f64;
             let n = m.frames();
@@ -263,14 +265,15 @@ fn render(state: &Mutex<State>, out: &mut [f32], channels: usize) {
     st.voices.retain(|v| v.age < len);
 }
 
-impl AudioPlayer {
-    pub fn new() -> Self {
-        let state = Arc::new(Mutex::new(State {
+impl State {
+    fn new() -> Self {
+        State {
             music: None,
             playing: false,
             pos: 0.0,
             speed: 1.0,
             volume: 0.8,
+            muted: false,
             note_ticks: Vec::new(),
             beat_ticks: Vec::new(),
             note_tick_on: false,
@@ -278,7 +281,13 @@ impl AudioPlayer {
             voices: Vec::new(),
             clock: None,
             device_rate: 44100,
-        }));
+        }
+    }
+}
+
+impl AudioPlayer {
+    pub fn new() -> Self {
+        let state = Arc::new(Mutex::new(State::new()));
         match Self::open_stream(state.clone()) {
             Ok(stream) => AudioPlayer { state, _stream: Some(stream), error: None },
             Err(e) => AudioPlayer { state, _stream: None, error: Some(e) },
@@ -378,8 +387,21 @@ impl AudioPlayer {
     pub fn volume(&self) -> f32 {
         self.state.lock().unwrap().volume
     }
+    /// Cambia el volumen de la música. Como en ArrowVortex, si el volumen cambia se quita el
+    /// silencio.
     pub fn set_volume(&self, v: f32) {
-        self.state.lock().unwrap().volume = v.clamp(0.0, 1.0);
+        let mut st = self.state.lock().unwrap();
+        let v = v.clamp(0.0, 1.0);
+        if v != st.volume {
+            st.volume = v;
+            st.muted = false;
+        }
+    }
+    pub fn muted(&self) -> bool {
+        self.state.lock().unwrap().muted
+    }
+    pub fn set_muted(&self, muted: bool) {
+        self.state.lock().unwrap().muted = muted;
     }
     pub fn speed(&self) -> f64 {
         self.state.lock().unwrap().speed
@@ -407,5 +429,43 @@ impl AudioPlayer {
         let mut st = self.state.lock().unwrap();
         st.beat_tick_on = beat;
         st.note_tick_on = note;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Música constante (0.5 en los dos canales) con un tick de beat en t = 0.
+    fn playing_state() -> State {
+        let mut st = State::new();
+        st.music = Some(Arc::new(AudioData { samples: vec![0.5; 2 * 44100], rate: 44100 }));
+        st.playing = true;
+        st.volume = 1.0;
+        st.beat_ticks = vec![0.0];
+        st.beat_tick_on = true;
+        st
+    }
+
+    /// Silenciar quita la música pero no los ticks, como en ArrowVortex.
+    #[test]
+    fn mute_silences_music_but_not_ticks() {
+        let state = Mutex::new(playing_state());
+        let mut out = vec![0.0f32; 2 * 512];
+        render(&state, &mut out, 2);
+        // Con sonido: la música (0.5) más el tick.
+        assert!(out.iter().skip(2 * 400).all(|&s| (s - 0.5).abs() < 0.2));
+
+        let mut st = playing_state();
+        st.muted = true;
+        let state = Mutex::new(st);
+        let mut out = vec![0.0f32; 2 * 4096];
+        render(&state, &mut out, 2);
+        // El tick suena al principio…
+        assert!(out[..2 * 512].iter().any(|&s| s.abs() > 0.05));
+        // …y cuando termina (35 ms) no queda nada: la música está en silencio.
+        assert!(out[2 * 2048..].iter().all(|&s| s == 0.0));
+        // El reloj sigue avanzando aunque no suene.
+        assert!(state.lock().unwrap().pos > 0.0);
     }
 }

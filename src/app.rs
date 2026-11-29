@@ -2185,6 +2185,13 @@ impl App {
         }
     }
 
+    /// Silencia o devuelve el sonido de la música (los ticks siguen sonando).
+    fn toggle_mute(&mut self) {
+        let muted = !self.audio.muted();
+        self.audio.set_muted(muted);
+        self.msg(if muted { "Música silenciada (M)" } else { "Música con sonido" });
+    }
+
     fn toggle_jump_next(&mut self) {
         self.jump_next = !self.jump_next;
         self.msg(if self.jump_next { "Avanzar al poner una nota: activado" } else { "Avanzar al poner una nota: desactivado" });
@@ -2316,6 +2323,7 @@ impl App {
             on!(shift, Key::R, |a: &mut App| a.view.reverse = !a.view.reverse);
             on!(shift, Key::V, |a: &mut App| a.view.time_based = !a.view.time_based);
             on!(shift, Key::M, |a: &mut App| a.view.show_minimap = !a.view.show_minimap);
+            on!(none, Key::M, |a: &mut App| a.toggle_mute());
             on!(shift, Key::J, |a: &mut App| a.toggle_jump_next());
             on!(shift, Key::T, |a: &mut App| a.show_tempo = !a.show_tempo);
             on!(shift, Key::P, |a: &mut App| a.show_song_props = !a.show_song_props);
@@ -3084,6 +3092,14 @@ impl App {
                     if ui.add(egui::Slider::new(&mut vol, 0.0..=100.0).text("Volumen %")).changed() {
                         self.audio.set_volume(vol / 100.0);
                     }
+                    let mut muted = self.audio.muted();
+                    if ui
+                        .checkbox(&mut muted, "Silenciar la música (M)")
+                        .on_hover_text("Los ticks siguen sonando. Cambiar el volumen quita el silencio, como en ArrowVortex.")
+                        .changed()
+                    {
+                        self.toggle_mute();
+                    }
                     let mut speed = self.audio.speed() * 100.0;
                     if ui.add(egui::Slider::new(&mut speed, 10.0..=300.0).text("Velocidad %")).changed() {
                         self.audio.set_speed(speed / 100.0);
@@ -3327,7 +3343,12 @@ impl App {
                     ui.label("Vista: filas");
                 }
                 sep(ui);
-                ui.label(format!("Vol {:.0}%  Vel {:.0}%", self.audio.volume() * 100.0, self.audio.speed() * 100.0));
+                if self.audio.muted() {
+                    ui.label(RichText::new(format!("Vol {:.0}% (silencio)", self.audio.volume() * 100.0)).color(Color32::from_rgb(240, 180, 80)));
+                    ui.label(format!("Vel {:.0}%", self.audio.speed() * 100.0));
+                } else {
+                    ui.label(format!("Vol {:.0}%  Vel {:.0}%", self.audio.volume() * 100.0, self.audio.speed() * 100.0));
+                }
                 let (b, n) = self.audio.ticks_enabled();
                 if b || n {
                     sep(ui);
@@ -3580,7 +3601,8 @@ impl App {
                     ("Shift+P / Shift+C", "Propiedades de la canción / del chart"),
                     ("Shift+N / Ctrl+Supr", "Nuevo chart / borrar chart"),
                     ("F3 / F4", "Tick de beat / tick de notas"),
-                    ("Shift+↑ / Shift+↓", "Volumen"),
+                    ("Shift+↑ / Shift+↓", "Volumen (quita el silencio)"),
+                    ("M", "Silenciar la música (los ticks siguen sonando)"),
                     ("Shift+← / Shift+→", "Velocidad de reproducción"),
                     ("Shift+V", "Vista por tiempo / por filas"),
                     ("Shift+G", "Vista de juego: #SCROLLS y #SPEEDS como en XSanity"),

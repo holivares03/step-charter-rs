@@ -127,6 +127,7 @@ ventana.
 | Shift+N / Ctrl+Supr | Nuevo chart / borrar chart |
 | F3 / F4 | Tick de beat / tick de notas |
 | Shift+↑↓ / Shift+←→ | Volumen / velocidad |
+| M | Silenciar la música (los ticks siguen sonando) |
 | Shift+V / Shift+G / Shift+R | Vista por tiempo o filas / vista de juego (SCROLLS + SPEEDS) / reverse |
 | Shift+M | Mostrar / ocultar el minimapa |
 

@@ -8,7 +8,7 @@ La lista de ArrowVortex sale de los menús, diálogos, atajos y textos de ArrowV
 tiene la versión actual lo dice en las notas. Al final están los extras propios y las ideas
 nuevas.
 
-**Resumen de paridad con ArrowVortex:** 79 ✅ · 11 🟡 · 36 ❌ (126 funciones)
+**Resumen de paridad con ArrowVortex:** 80 ✅ · 11 🟡 · 35 ❌ (126 funciones)
 
 ---
 
@@ -168,7 +168,7 @@ nuevas.
 | Reproducir / pausar sincronizado | ✅ | |
 | Formatos ogg, mp3 y wav | ✅ | También flac |
 | Volumen | ✅ | |
-| Silenciar (mute) | ❌ | |
+| Silenciar (mute) | ✅ | Tecla M o *Audio → Silenciar la música*: como en ArrowVortex, calla sólo la música (los ticks siguen sonando) y cambiar el volumen quita el silencio |
 | Velocidad de reproducción | ✅ | |
 | Restablecer volumen y velocidad (al 100 %) | ❌ | Hay deslizadores en *Audio* y Shift+flechas (±5 %), pero no un comando para volver al 100 % |
 | Tick de beat / tick de notas | ✅ | Sonidos sintetizados |
