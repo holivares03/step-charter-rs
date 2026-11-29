@@ -3,9 +3,12 @@
 Estado: ✅ hecho · 🟡 parcial · ❌ pendiente
 
 La lista de ArrowVortex sale de los menús, diálogos, atajos y textos de ArrowVortex 1.0.1
-(`D:\ArrowVortex-1.0.1-Windows`). Al final están los extras propios y las ideas nuevas.
+(`D:\ArrowVortex-1.0.1-Windows`) y del código de la versión actual
+([uvcat7/ArrowVortex](https://github.com/uvcat7/ArrowVortex), rama `beta`); lo que sólo
+tiene la versión actual lo dice en las notas. Al final están los extras propios y las ideas
+nuevas.
 
-**Resumen de paridad con ArrowVortex:** 76 ✅ · 8 🟡 · 27 ❌ (111 funciones)
+**Resumen de paridad con ArrowVortex:** 75 ✅ · 11 🟡 · 38 ❌ (124 funciones)
 
 ---
 
@@ -21,10 +24,11 @@ La lista de ArrowVortex sale de los menús, diálogos, atajos y textos de ArrowV
 | Guardar `.ssc` | ✅ | Sin pérdidas; `.bak` del original la primera vez |
 | Guardar `.sm` | ❌ | |
 | Guardar como | 🟡 | Sólo a `.ssc` |
-| Archivos recientes | ✅ | Falta "Limpiar lista" |
+| Archivos recientes | 🟡 | Falta "Limpiar lista" |
 | Cerrar archivo | ✅ | |
 | Simfile anterior / siguiente de la carpeta (Shift+F5/F6) | ❌ | |
 | Convertir la música a `.ogg` (oggenc2) | ❌ | |
+| Convertir la música a `.mp3` o `.wav` | ❌ | De la versión actual de ArrowVortex |
 | Aviso de cambios sin guardar | ✅ | Al abrir otro, cerrar o salir |
 | Arrastrar y soltar archivos | ✅ | |
 
@@ -32,7 +36,7 @@ La lista de ArrowVortex sale de los menús, diálogos, atajos y textos de ArrowV
 
 | Función | Estado | Notas |
 |---|---|---|
-| Lista de charts | ✅ | Panel lateral y menú *Chart* |
+| Lista de charts | ✅ | Panel lateral y menú *Chart* (en ArrowVortex es un diálogo, Shift+L) |
 | Chart anterior / siguiente (F5/F6) | ✅ | |
 | Nuevo chart | ✅ | Shift+N; puede copiar las notas o el timing propio del chart actual |
 | Borrar chart | ✅ | Ctrl+Supr, con confirmación y deshacer |
@@ -71,9 +75,11 @@ La lista de ArrowVortex sale de los menús, diálogos, atajos y textos de ArrowV
 | Vista por filas (X-mod) | ✅ | |
 | Zoom | ✅ | |
 | Escala de las notas | ✅ | |
+| Restablecer el zoom | ❌ | Zoom y tamaño de las notas se ajustan con deslizadores en *Vista* (como el diálogo de zoom de ArrowVortex), pero no hay un comando para volver al valor inicial |
 | Reverse scroll | ✅ | |
 | Posición de los receptores | 🟡 | Sólo la vertical |
 | Líneas de beat y números de compás | ✅ | Respeta las time signatures |
+| Opciones de las líneas de beat: snap actual, colores del snap y resaltar la fila del mouse | 🟡 | Las líneas del snap actual se ven siempre (tenues); faltan los colores y resaltar la fila del mouse. De la versión actual de ArrowVortex |
 | Cajas de cambios de tempo | ✅ | Todos los tipos de segmento |
 | Ayuda de tempo (tempo help) | ✅ | Al pasar el mouse por una caja: tipo, valor, beat y explicación |
 | Waveform | 🟡 | Básico, sin opciones |
@@ -83,10 +89,12 @@ La lista de ArrowVortex sale de los menús, diálogos, atajos y textos de ArrowV
 | Noteskins intercambiables (Classic, metal, simple, pump, bar) | 🟡 | Pump de ArrowVortex integrado, vectorial y los noteskins pump importados del simulador; no lee el formato propio de ArrowVortex (Classic, metal, simple, bar) |
 | Noteskin clásico por cuantización | ❌ | |
 | Chart preview (vista como en el juego) | ✅ | Vista de juego (Shift+G): `#SCROLLS` y `#SPEEDS` como en StepMania 5; al reproducir, los stops congelan y los warps saltan |
+| Notefield de vista previa al lado (C-mod, X-mod o variable con los speeds) | ❌ | La vista de juego reemplaza al notefield principal; no hay un segundo panel. De la versión actual de ArrowVortex |
 | Minimapa (notas / densidad) | ✅ | Panel derecho a escala fija que se desplaza con el chart; click/arrastre para navegar, rueda por compás, Ctrl+rueda para zoom (Shift+M) |
-| Barra de estado (chart, snap, BPM, fila, beat, compás, tiempo, modo) | 🟡 | Se ve todo, pero no se puede configurar qué mostrar |
+| Barra de estado (chart, snap, BPM, fila, beat, compás, posición del mouse, tiempo, modo, scroll, speed) | 🟡 | Se ve todo menos la posición del mouse (speed y scroll, sólo en la vista de juego) y no se puede elegir qué mostrar. Posición del mouse, scroll y speed son de la versión actual de ArrowVortex |
 | Brillo de receptores al pasar las notas | ✅ | También destellan en cada beat al reproducir |
 | Notas en warps / fakes marcadas | ✅ | Se dibujan atenuadas |
+| Mostrar / ocultar las notas | ❌ | |
 
 ## 6. Cursor y navegación
 
@@ -100,7 +108,7 @@ La lista de ArrowVortex sale de los menús, diálogos, atajos y textos de ArrowV
 | Cambiar el snap (← →) | ✅ | |
 | Snap personalizado (p. ej. 20avos) y fijar/restablecer snap | ❌ | |
 | Click para mover el cursor | ✅ | Clic del medio, como en ArrowVortex (el izquierdo sólo selecciona) |
-| Saltar a la siguiente nota (jump to next note) | ❌ | |
+| Avanzar el cursor un snap al poner una nota (*jump to next note*, Shift+J) | ❌ | En ArrowVortex es una opción: con la música en pausa, al soltar la tecla de la nota el cursor baja un snap |
 
 ## 7. Edición de notas
 
@@ -114,6 +122,7 @@ La lista de ArrowVortex sale de los menús, diálogos, atajos y textos de ArrowV
 | Seleccionar por tipo (pasos, minas, holds, rolls, fakes, lifts, saltos, notas en warp) | ✅ | Dentro de la región actual o en todo el chart (menú *Editar* y panel lateral) |
 | Seleccionar por cuantización (4th … 192nd) | ✅ | |
 | Copiar / cortar / pegar / borrar | ✅ | Pega en el cursor reemplazando la región; sirve entre ventanas; incluye las cajas de tempo seleccionadas |
+| Pegar sin borrar lo que hay en la región (*Insert Paste*, Ctrl+Shift+V) | ❌ | Mezcla lo pegado con las notas que ya están. De la versión actual de ArrowVortex |
 | Copia basada en tiempo (time-based copy) | ❌ | |
 | Notas → minas / fakes / lifts, y al revés | ✅ | *Editar → Convertir*; los tokens de StepF2 se actualizan y de fake a nota se conserva el hold |
 | Holds → pasos / minas | ✅ | *Editar → Convertir* |
@@ -122,6 +131,7 @@ La lista de ArrowVortex sale de los menús, diálogos, atajos y textos de ArrowV
 | Espejo horizontal / vertical / completo | ✅ | Y / T / G, con los mapeos de `styles.txt` |
 | Cambiar de lado (mitad izquierda ↔ derecha) | ✅ | De la versión actual de ArrowVortex; en double pasa las notas de un pad al otro sin espejarlas |
 | Escalar notas (2:1, 3:2, 4:3, 1:2, 2:3, 3:4) | ✅ | *Editar → Escalar*, respecto a la primera nota; lo que sale de la región se elimina |
+| Recuantizar: llevar las notas seleccionadas al snap actual sin desfasarlas | ❌ | Pasa cada nota que no cae en el snap a la fila más cercana del snap y cambia el BPM alrededor para que siga sonando a tiempo. De la versión actual de ArrowVortex |
 | Insertar / borrar beats en el cursor | ✅ | Editor de tempo (Shift+T), en este chart o en todos; mueve notas y cambios de tempo |
 | Exportar notas como tabla Lua | ❌ | |
 | Copiar información de las notas al portapapeles | ❌ | |
@@ -140,10 +150,14 @@ La lista de ArrowVortex sale de los menús, diálogos, atajos y textos de ArrowV
 | Adjust Tempo SM5: time sig., tickcount, combo, speed, scroll, fake, label | ✅ | Editor de tempo (Shift+T), sección *StepMania 5* |
 | Insertar un cambio de BPM que encierre la selección (Ctrl+B) | ✅ | Mismo BPM en los extremos de la selección (o en el cursor): no altera la sincronía |
 | Visual sync (arrastrar beats al audio; ancla en cursor o receptor) | ❌ | En ArrowVortex, B / Alt+B (no destructivo / destructivo) |
+| Ancla de la edición de tempo: fila actual o fila del mouse | ❌ | Aquí el tempo se edita siempre en la fila del cursor. De la versión actual de ArrowVortex |
+| Sync mode: cerrar el chart y sincronizar sólo con la música y el tempo | ❌ | |
 | Convertir la selección en stop / stutter | ✅ | Menú *Tempo* y editor de tempo; el stutter no desfasa lo que sigue |
 | Seleccionar segmentos de tempo por tipo | ✅ | *Editar → Seleccionar cambios de tempo*, dentro de la región o en todo el chart; también con el mouse (clic, Shift+clic, rectángulo) |
+| Abrir el editor al seleccionar una sola caja de tempo, como opción (*Selection Tempo Editor*) | 🟡 | Se abre siempre; no se puede desactivar. De la versión actual de ArrowVortex |
 | Copiar / pegar datos de tempo | ✅ | Ctrl+C / Ctrl+V con cajas de tempo seleccionadas (solas o con notas, también entre ventanas) y menú *Tempo* |
 | Tempo breakdown / stream breakdown (copiar al portapapeles) | ❌ | |
+| Lista de labels: ir a cada uno y copiarlos al portapapeles (*Labels…*) | ❌ | De la versión actual de ArrowVortex |
 
 ## 9. Audio
 
@@ -154,6 +168,7 @@ La lista de ArrowVortex sale de los menús, diálogos, atajos y textos de ArrowV
 | Volumen | ✅ | |
 | Silenciar (mute) | ❌ | |
 | Velocidad de reproducción | ✅ | |
+| Restablecer volumen y velocidad (al 100 %) | ❌ | Hay deslizadores en *Audio* y Shift+flechas (±5 %), pero no un comando para volver al 100 % |
 | Tick de beat / tick de notas | ✅ | Sonidos sintetizados |
 | Ajuste de latencia de los ticks (tickOffsetMs) | ❌ | |
 
@@ -166,6 +181,7 @@ La lista de ArrowVortex sale de los menús, diálogos, atajos y textos de ArrowV
 | Registro de mensajes (F2) | 🟡 | Hay mensajes temporales en pantalla, sin historial |
 | Registro de depuración | ❌ | |
 | Ventana de atajos (F1) | ✅ | |
+| Acerca de (versión, créditos y licencia) | ❌ | |
 | Atajos configurables (`shortcuts.txt`) | ❌ | |
 | Ajustes guardados entre sesiones | ✅ | Vista, recientes, snap, volumen, noteskin y minimapa |
 | Diálogos fijables (pin) y su posición guardada | ❌ | |
@@ -191,7 +207,7 @@ La lista de ArrowVortex sale de los menús, diálogos, atajos y textos de ArrowV
 - ✅ Charts co-op nuevos con número de jugadores (`#PLAYERS`), y deshacer para propiedades, charts nuevos y borrados.
 - ✅ Guardado sin pérdidas: conserva tags desconocidos (`#QUESTMODS`, `#HEARTS`…) y el texto exacto de los charts sin editar.
 - ✅ Verificador de biblioteca: `--check <carpeta>` carga, guarda y vuelve a leer cada simfile.
-- ✅ Opciones de línea de comandos: `--chart`, `--beat`, `--view`, `--select`, `--mirror`, `--tempo`, `--select-tempo`, `--minimap`, `--noteskin`.
+- ✅ Opciones de línea de comandos: `--chart`, `--beat`, `--view`, `--select`, `--mirror`, `--tempo`, `--select-tempo`, `--minimap`, `--noteskin`, `--dialog`.
 - ✅ Fuentes del sistema para títulos en coreano, japonés y chino.
 - ✅ Panel con conteo de pasos, saltos, holds, rolls, minas y fakes, y avisos de lectura (colas sin hold, etc.).
 
@@ -202,7 +218,8 @@ Propuestas iniciales (se pueden quitar o reordenar):
 - [ ] Interpretar las notas especiales de StepP1 (`h`, `p`, `Y`, `v`, `w`…) con icono y descripción.
 - [ ] Editar los atributos StepF2 de cada nota (fake, hidden, sudden, vanish, jugador).
 - [ ] Poner, mover y estirar notas con el mouse.
-- [ ] Co-op: mostrar sólo un jugador, reasignar el jugador de una selección y avisar si dos jugadores chocan.
+- [x] Co-op: reasignar el jugador de una selección (`/` con notas seleccionadas).
+- [ ] Co-op: mostrar sólo un jugador y avisar si dos jugadores chocan.
 - [ ] Importar / exportar formato UCS (Andamiro).
 - [ ] Convertir entre estilos pump: single ↔ double ↔ half-double.
 - [ ] Validador de charts con lista navegable (holds sin cola, notas en warps, saltos imposibles…).
