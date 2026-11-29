@@ -8,7 +8,7 @@ La lista de ArrowVortex sale de los menús, diálogos, atajos y textos de ArrowV
 tiene la versión actual lo dice en las notas. Al final están los extras propios y las ideas
 nuevas.
 
-**Resumen de paridad con ArrowVortex:** 75 ✅ · 11 🟡 · 38 ❌ (124 funciones)
+**Resumen de paridad con ArrowVortex:** 76 ✅ · 11 🟡 · 37 ❌ (124 funciones)
 
 ---
 
@@ -103,7 +103,7 @@ nuevas.
 | Mover el cursor según el snap (↑ ↓, rueda) | ✅ | |
 | Beat / compás anterior y siguiente | ✅ | |
 | Inicio / fin del chart | ✅ | |
-| Inicio / fin de un stream (Ctrl+↑ ↓) | ❌ | |
+| Inicio / fin de un stream (Ctrl+↑ ↓) | ✅ | Stream = notas a la misma distancia; las de una misma fila (saltos, brackets) cuentan como una, así un salto no corta el stream |
 | Inicio / fin de la selección | ✅ | Ctrl+Inicio / Ctrl+Fin |
 | Cambiar el snap (← →) | ✅ | |
 | Snap personalizado (p. ej. 20avos) y fijar/restablecer snap | ❌ | |
@@ -227,7 +227,7 @@ Propuestas iniciales (se pueden quitar o reordenar):
 - [ ] Comparar dos charts (diff visual).
 - [ ] Modo práctica: jugar el chart con el teclado, con juicios, o autoplay.
 - [ ] Repetir una región en bucle para afinar la sincronía.
-- [ ] Autoguardado y recuperación tras un cierre inesperado.
+- [ ] Autoguardado y recuperación tras un cierre inesperado (para la 0.5.0).
 - [ ] Plantillas de patrones pump (drills, runs, brackets, twists).
 - [ ] Navegador de la biblioteca de canciones con búsqueda.
 - [ ] Vista previa del video de fondo (`#PREVIEWVID` / BGCHANGES).
@@ -249,5 +249,6 @@ Propuestas iniciales (se pueden quitar o reordenar):
 - [x] Los holds terminan visualmente en el snap donde se colocan (remate centrado en la fila final).
 - [x] Gimmicks visibles en el chart: vista de juego con speeds y scrolls, y zonas de warps, fakes, stops y delays.
 - [x] Seleccionar las cajas de BPM, scrolls, warps… en el notefield para cambiar su valor y copiarlas sin seleccionar las flechas.
+- [ ] Actualizador: avisar cuando hay una versión nueva y actualizar desde la app (para la 0.5.0, junto con el autoguardado).
 
 _(Se irán agregando aquí a medida que las menciones.)_

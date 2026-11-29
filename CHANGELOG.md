@@ -6,6 +6,11 @@ Todos los cambios importantes de Step Charter. El formato sigue
 
 ## [Sin publicar]
 
+### Agregado
+- Ctrl+↑ / Ctrl+↓: llevar el cursor al inicio o al final del stream en el que está (notas a
+  la misma distancia, como en ArrowVortex). Repitiendo la tecla se sigue hacia los streams
+  anteriores o siguientes. Los saltos y brackets cuentan como una sola nota, así no cortan el stream.
+
 ### Arreglado
 - La ventana de atajos (F1) todavía decía que el clic en las columnas mueve el cursor. Desde
   la 0.3.0 eso lo hace el clic del medio; el clic izquierdo sólo selecciona.

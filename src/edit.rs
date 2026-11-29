@@ -150,6 +150,52 @@ pub fn trim_to_notes(notes: &[Note], sel: &Selection) -> Option<Selection> {
     Some(Selection { r0, r1, ..sel.clone() })
 }
 
+/// Fila del inicio (`start`) o del final del stream en el que está el cursor, para
+/// Ctrl+↑ / Ctrl+↓. Como en ArrowVortex (`setCursorToStream`), un stream es una racha de
+/// notas con la misma distancia entre una y la siguiente:
+///
+/// - inicio: desde la primera nota en el cursor o después, retrocede mientras la distancia a
+///   la nota anterior sea la misma;
+/// - final: desde la última nota en el cursor o antes, avanza mientras la distancia a la
+///   siguiente sea la misma.
+///
+/// Si el cursor ya está en un extremo, la distancia hasta la nota vecina forma la racha, así
+/// que repetir la tecla sigue avanzando. A diferencia de ArrowVortex, que recorre nota por
+/// nota, aquí las notas de una misma fila (saltos, brackets) cuentan como una sola: un salto
+/// en medio del stream no lo corta. Cuenta la cabeza de cada nota, de cualquier tipo.
+/// `None` si el chart tiene menos de dos filas con notas.
+pub fn stream_bound(notes: &[Note], cursor: i32, start: bool) -> Option<i32> {
+    let mut rows: Vec<i32> = notes.iter().map(|n| n.row).collect();
+    rows.sort_unstable();
+    rows.dedup();
+    if rows.len() < 2 {
+        return None;
+    }
+    let last = rows.len() - 1;
+    let mut i;
+    if start {
+        i = rows.iter().position(|&r| r >= cursor).unwrap_or(last);
+        if i > 0 {
+            let gap = rows[i] - rows[i - 1];
+            while i > 0 && rows[i] - rows[i - 1] == gap {
+                i -= 1;
+            }
+        }
+    } else {
+        i = 0;
+        while i != last && rows[i + 1] <= cursor {
+            i += 1;
+        }
+        if i != last {
+            let gap = rows[i + 1] - rows[i];
+            while i != last && rows[i + 1] - rows[i] == gap {
+                i += 1;
+            }
+        }
+    }
+    Some(rows[i])
+}
+
 /// Recorta holds que se solapan con la siguiente nota de su columna (StepMania no
 /// admite solapes) y ordena.
 pub fn normalize(notes: &mut Vec<Note>) {
@@ -1293,6 +1339,57 @@ mod tests {
         let mut n = Note::new(row, col, NoteKind::Hold);
         n.end_row = end;
         n
+    }
+
+    /// Un 16th de 96 a 144 (cada 12 filas) entre notas sueltas en 0 y 240.
+    fn stream_chart() -> Vec<Note> {
+        let mut notes = vec![tap(0, 0)];
+        for (k, row) in (96..=144).step_by(12).enumerate() {
+            notes.push(tap(row, (k % 5) as u8));
+        }
+        notes.push(tap(240, 2));
+        notes
+    }
+
+    #[test]
+    fn stream_bounds_from_inside() {
+        let notes = stream_chart();
+        // Cursor entre notas del stream (114) o sobre una (120).
+        for cursor in [114, 120] {
+            assert_eq!(stream_bound(&notes, cursor, true), Some(96));
+            assert_eq!(stream_bound(&notes, cursor, false), Some(144));
+        }
+    }
+
+    #[test]
+    fn stream_bounds_repeat_from_the_edges() {
+        let notes = stream_chart();
+        // Ya en el inicio, sigue hacia atrás hasta la nota suelta.
+        assert_eq!(stream_bound(&notes, 96, true), Some(0));
+        // Ya en el final, sigue hacia adelante hasta la nota siguiente.
+        assert_eq!(stream_bound(&notes, 144, false), Some(240));
+        // En la última nota no hay a dónde ir.
+        assert_eq!(stream_bound(&notes, 240, false), Some(240));
+        // Antes de la primera nota, el inicio es esa nota; después de la última, el final.
+        assert_eq!(stream_bound(&notes, -48, true), Some(0));
+        assert_eq!(stream_bound(&notes, 500, false), Some(240));
+    }
+
+    /// Un salto o un bracket dentro del stream no lo corta, y los holds cuentan por la cabeza.
+    #[test]
+    fn stream_bounds_ignore_jumps() {
+        let mut notes = stream_chart();
+        notes.push(tap(108, 4));
+        notes.push(hold(132, 180, 0));
+        sort_notes(&mut notes);
+        assert_eq!(stream_bound(&notes, 120, true), Some(96));
+        assert_eq!(stream_bound(&notes, 120, false), Some(144));
+    }
+
+    #[test]
+    fn stream_bounds_need_two_rows() {
+        assert_eq!(stream_bound(&[], 0, true), None);
+        assert_eq!(stream_bound(&[tap(48, 0), tap(48, 1)], 0, false), None);
     }
 
     #[test]

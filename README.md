@@ -103,6 +103,7 @@ ventana.
 | ← → | Cambiar el snap |
 | Re Pág / Av Pág (Shift: beat) | Compás anterior / siguiente |
 | Inicio / Fin | Inicio / final del chart |
+| Ctrl+↑ / Ctrl+↓ | Inicio / final del stream |
 | F5 / F6 | Chart anterior / siguiente |
 | + / − , Ctrl+rueda | Zoom |
 | Ctrl + / Ctrl − | Tamaño de las notas |
