@@ -31,6 +31,9 @@ Todos los cambios importantes de Step Charter. El formato sigue
 - *Audio → Latencia de los ticks*: corre los ticks de beat y de notas de −500 a 500 ms
   respecto a la música (el `tickOffsetMs` de ArrowVortex, que allí sólo se cambia en
   `settings.txt`). El cambio se oye al momento y se recuerda entre sesiones.
+- Al deshacer o rehacer un cambio de notas que no se ve en pantalla, el cursor va a esa fila
+  (el *undo/redo jump* de ArrowVortex). Se puede desactivar en *Editar → Al deshacer o
+  rehacer, ir al cambio*.
 
 ### Arreglado
 - La ventana de atajos (F1) todavía decía que el clic en las columnas mueve el cursor. Desde

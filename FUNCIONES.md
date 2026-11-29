@@ -8,7 +8,7 @@ La lista de ArrowVortex sale de los menús, diálogos, atajos y textos de ArrowV
 tiene la versión actual lo dice en las notas. Al final están los extras propios y las ideas
 nuevas.
 
-**Resumen de paridad con ArrowVortex:** 81 ✅ · 11 🟡 · 34 ❌ (126 funciones)
+**Resumen de paridad con ArrowVortex:** 82 ✅ · 10 🟡 · 34 ❌ (126 funciones)
 
 ---
 
@@ -119,7 +119,7 @@ nuevas.
 | Poner / quitar notas con el teclado | ✅ | Teclas 1–0 |
 | Holds manteniendo la tecla y moviendo el cursor | ✅ | |
 | Rolls y minas | ✅ | Shift / Alt + tecla (atajos propios) |
-| Deshacer / rehacer | 🟡 | Falta que el cursor salte al cambio deshecho |
+| Deshacer / rehacer | ✅ | Si las notas que cambian no se ven, el cursor va a esa fila (opción en *Editar*, activada; como en ArrowVortex, los cambios de tempo no lo mueven) |
 | Seleccionar región (Tab), antes o después del cursor, todo | ✅ | También selección rectangular con el mouse y Shift+click |
 | Seleccionar por tipo (pasos, minas, holds, rolls, fakes, lifts, saltos, notas en warp) | ✅ | Dentro de la región actual o en todo el chart (menú *Editar* y panel lateral) |
 | Seleccionar por cuantización (4th … 192nd) | ✅ | |
@@ -185,7 +185,7 @@ nuevas.
 | Ventana de atajos (F1) | ✅ | |
 | Acerca de (versión, créditos y licencia) | ❌ | |
 | Atajos configurables (`shortcuts.txt`) | ❌ | |
-| Ajustes guardados entre sesiones | ✅ | Vista, recientes, snap, volumen, noteskin, minimapa y avanzar al poner una nota |
+| Ajustes guardados entre sesiones | ✅ | Vista, recientes, snap, volumen, latencia de los ticks, noteskin, minimapa, avanzar al poner una nota e ir al cambio al deshacer |
 | Diálogos fijables (pin) y su posición guardada | ❌ | |
 
 ---

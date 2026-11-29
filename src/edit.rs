@@ -196,6 +196,19 @@ pub fn stream_bound(notes: &[Note], cursor: i32, start: bool) -> Option<i32> {
     Some(rows[i])
 }
 
+/// Primera fila en la que difieren dos listas de notas ordenadas (las de antes y después de
+/// deshacer): ahí salta el cursor, como en ArrowVortex (la menor fila entre las notas quitadas
+/// y las agregadas). Un hold que sólo cambió de largo cuenta por su cabeza. `None` si son
+/// iguales.
+pub fn first_changed_row(a: &[Note], b: &[Note]) -> Option<i32> {
+    let i = a.iter().zip(b).position(|(x, y)| x != y).unwrap_or(a.len().min(b.len()));
+    match (a.get(i), b.get(i)) {
+        (Some(x), Some(y)) => Some(x.row.min(y.row)),
+        (Some(x), None) | (None, Some(x)) => Some(x.row),
+        (None, None) => None,
+    }
+}
+
 /// Recorta holds que se solapan con la siguiente nota de su columna (StepMania no
 /// admite solapes) y ordena.
 pub fn normalize(notes: &mut Vec<Note>) {
@@ -1384,6 +1397,31 @@ mod tests {
         sort_notes(&mut notes);
         assert_eq!(stream_bound(&notes, 120, true), Some(96));
         assert_eq!(stream_bound(&notes, 120, false), Some(144));
+    }
+
+    #[test]
+    fn first_changed_row_finds_the_earliest_change() {
+        let before = vec![tap(0, 0), tap(48, 1), tap(96, 2), tap(144, 3)];
+        // Sin cambios.
+        assert_eq!(first_changed_row(&before, &before), None);
+        // Se borró la nota de 96 (y al deshacer vuelve).
+        let mut after = before.clone();
+        after.remove(2);
+        assert_eq!(first_changed_row(&before, &after), Some(96));
+        assert_eq!(first_changed_row(&after, &before), Some(96));
+        // Se agregó una nota en 72, antes de las demás cambiadas.
+        let mut after = before.clone();
+        after.insert(2, tap(72, 4));
+        after[4] = tap(144, 0);
+        assert_eq!(first_changed_row(&before, &after), Some(72));
+        // Una nota nueva al final.
+        let mut after = before.clone();
+        after.push(tap(300, 1));
+        assert_eq!(first_changed_row(&before, &after), Some(300));
+        // Un hold que sólo cambió de largo cuenta por su cabeza.
+        let a = vec![tap(0, 0), hold(48, 96, 2)];
+        let b = vec![tap(0, 0), hold(48, 144, 2)];
+        assert_eq!(first_changed_row(&a, &b), Some(48));
     }
 
     #[test]
