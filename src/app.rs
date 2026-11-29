@@ -302,6 +302,9 @@ pub struct App {
     held_keys: HeldKeys,
     /// *Jump to next note* de ArrowVortex: al soltar las teclas de nota, el cursor baja un snap.
     jump_next: bool,
+    /// *Undo/redo jump* de ArrowVortex: al deshacer o rehacer notas que no se ven, el cursor
+    /// va a esa fila.
+    undo_jump: bool,
     current_player: u8,
     show_shortcuts: bool,
     show_side: bool,
@@ -425,7 +428,7 @@ impl App {
         cc.egui_ctx.options_mut(|o| o.zoom_with_keyboard = false);
         cc.egui_ctx.set_visuals(egui::Visuals::dark());
 
-        let (view, recent, snap_div, custom_snap, volume, jump_next, tick_offset_ms) = match cc.storage {
+        let (view, recent, snap_div, custom_snap, volume, jump_next, tick_offset_ms, undo_jump) = match cc.storage {
             Some(st) => (
                 eframe::get_value::<ViewSettings>(st, "view").unwrap_or_default(),
                 eframe::get_value::<Vec<PathBuf>>(st, "recent").unwrap_or_default(),
@@ -436,8 +439,9 @@ impl App {
                 eframe::get_value::<f32>(st, "volume").unwrap_or(0.8),
                 eframe::get_value::<bool>(st, "jump_next").unwrap_or(false),
                 eframe::get_value::<i32>(st, "tick_offset_ms").unwrap_or(0),
+                eframe::get_value::<bool>(st, "undo_jump").unwrap_or(true),
             ),
-            None => (ViewSettings::default(), Vec::new(), None, None, 0.8, false, 0),
+            None => (ViewSettings::default(), Vec::new(), None, None, 0.8, false, 0, true),
         };
 
         let audio = AudioPlayer::new();
@@ -472,6 +476,7 @@ impl App {
             placing: HashMap::new(),
             held_keys: HeldKeys::default(),
             jump_next,
+            undo_jump,
             current_player: 1,
             show_shortcuts: false,
             show_side: true,
@@ -1046,10 +1051,13 @@ impl App {
         let entry = if undo { self.undo.pop() } else { self.redo.pop() };
         let Some(entry) = entry else { return };
         let Some(song) = self.song.as_mut() else { return };
+        // Fila del primer cambio de notas, para llevar el cursor ahí si no se ve.
+        let mut changed_row = None;
         let back = match entry {
             UndoEntry::Notes { chart, notes } => {
                 let Some(c) = song.charts.get_mut(chart) else { return };
                 let current = std::mem::replace(&mut c.notes, notes);
+                changed_row = edit::first_changed_row(&current, &c.notes);
                 if self.chart_idx != chart {
                     self.chart_idx = chart;
                     self.clear_selection();
@@ -1092,7 +1100,20 @@ impl App {
         self.chart_idx = self.chart_idx.min(n.saturating_sub(1));
         self.refresh_player_skins();
         self.after_timing_change();
+        // Como en ArrowVortex, el cursor sólo se mueve si el cambio no se ve en pantalla.
+        if let (true, Some(row)) = (self.undo_jump, changed_row) {
+            if !self.row_on_screen(row) {
+                self.jump_to_row(row);
+            }
+        }
         self.msg(if undo { "Deshacer" } else { "Rehacer" });
+    }
+
+    /// ¿La fila se ve en el notefield (con un margen de 16 px, como en ArrowVortex)?
+    fn row_on_screen(&self, row: i32) -> bool {
+        let Some(l) = self.layout.as_ref() else { return false };
+        let y = l.y_of_row(&self.table, row);
+        y >= l.rect.top() + 16.0 && y <= l.rect.bottom() - 16.0
     }
 
     fn chart_mut(&mut self) -> Option<&mut Chart> {
@@ -2809,6 +2830,9 @@ impl App {
                     ui.checkbox(&mut self.jump_next, "Avanzar el cursor al poner una nota (Shift+J)").on_hover_text(
                         "Con la música en pausa, al soltar las teclas de las notas el cursor baja un snap (jump to next note de ArrowVortex)",
                     );
+                    ui.checkbox(&mut self.undo_jump, "Al deshacer o rehacer, ir al cambio").on_hover_text(
+                        "Si las notas que cambian al deshacer o rehacer no se ven en pantalla, el cursor va a esa fila (undo/redo jump de ArrowVortex)",
+                    );
                     ui.separator();
                     if ui.add_enabled(has_sel, egui::Button::new("Espejo horizontal").shortcut_text("Y")).clicked() {
                         ui.close_menu();
@@ -3766,6 +3790,7 @@ impl eframe::App for App {
         eframe::set_value(storage, "volume", &self.audio.volume());
         eframe::set_value(storage, "jump_next", &self.jump_next);
         eframe::set_value(storage, "tick_offset_ms", &self.audio.tick_offset_ms());
+        eframe::set_value(storage, "undo_jump", &self.undo_jump);
     }
 }
 
