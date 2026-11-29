@@ -899,6 +899,14 @@ impl App {
         self.jump_to_row(target);
     }
 
+    /// Ctrl+↑ / Ctrl+↓: al inicio o al final del stream en el que está el cursor.
+    fn jump_to_stream(&mut self, start: bool) {
+        let target = self.chart().and_then(|c| edit::stream_bound(&c.notes, self.cursor_row(), start));
+        if let Some(row) = target {
+            self.jump_to_row(row);
+        }
+    }
+
     fn jump_to_row(&mut self, row: i32) {
         let was_playing = self.audio.is_playing();
         self.set_cursor_beat(row_to_beat(row));
@@ -2176,6 +2184,8 @@ impl App {
             on!(none, Key::Space, |a: &mut App| a.toggle_play());
             on!(none, Key::ArrowUp, |a: &mut App| a.move_snap(-1));
             on!(none, Key::ArrowDown, |a: &mut App| a.move_snap(1));
+            on!(ctrl, Key::ArrowUp, |a: &mut App| a.jump_to_stream(true));
+            on!(ctrl, Key::ArrowDown, |a: &mut App| a.jump_to_stream(false));
             on!(none, Key::ArrowLeft, |a: &mut App| a.snap_idx = a.snap_idx.saturating_sub(1));
             on!(none, Key::ArrowRight, |a: &mut App| a.snap_idx = (a.snap_idx + 1).min(SNAPS.len() - 1));
             on!(shift, Key::PageUp, |a: &mut App| a.move_rows(-ROWS_PER_BEAT));
@@ -3426,6 +3436,7 @@ impl App {
                     ("Re Pág / Av Pág", "Compás anterior / siguiente"),
                     ("Shift+Re Pág / Shift+Av Pág", "Beat anterior / siguiente"),
                     ("Inicio / Fin", "Inicio / final del chart"),
+                    ("Ctrl+↑ / Ctrl+↓", "Inicio / final del stream (notas a la misma distancia)"),
                     ("F5 / F6", "Chart anterior / siguiente"),
                     ("+ / − , Ctrl+rueda", "Zoom"),
                     ("Ctrl + / Ctrl −, Ctrl+Alt+rueda", "Tamaño de las notas"),
