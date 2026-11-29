@@ -10,6 +10,10 @@ Todos los cambios importantes de Step Charter. El formato sigue
 - Ctrl+↑ / Ctrl+↓: llevar el cursor al inicio o al final del stream en el que está (notas a
   la misma distancia, como en ArrowVortex). Repitiendo la tecla se sigue hacia los streams
   anteriores o siguientes. Los saltos y brackets cuentan como una sola nota, así no cortan el stream.
+- *Editar → Avanzar el cursor al poner una nota* (Shift+J), el *jump to next note* de
+  ArrowVortex: con la música en pausa, al soltar las teclas de las notas el cursor baja un
+  snap, para escribir streams sin tocar las flechas. Un salto avanza una sola vez y un hold
+  avanza desde su final. Viene desactivado y se recuerda entre sesiones.
 
 ### Arreglado
 - La ventana de atajos (F1) todavía decía que el clic en las columnas mueve el cursor. Desde

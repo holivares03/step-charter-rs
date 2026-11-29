@@ -8,7 +8,7 @@ La lista de ArrowVortex sale de los menús, diálogos, atajos y textos de ArrowV
 tiene la versión actual lo dice en las notas. Al final están los extras propios y las ideas
 nuevas.
 
-**Resumen de paridad con ArrowVortex:** 76 ✅ · 11 🟡 · 37 ❌ (124 funciones)
+**Resumen de paridad con ArrowVortex:** 77 ✅ · 11 🟡 · 36 ❌ (124 funciones)
 
 ---
 
@@ -108,7 +108,7 @@ nuevas.
 | Cambiar el snap (← →) | ✅ | |
 | Snap personalizado (p. ej. 20avos) y fijar/restablecer snap | ❌ | |
 | Click para mover el cursor | ✅ | Clic del medio, como en ArrowVortex (el izquierdo sólo selecciona) |
-| Avanzar el cursor un snap al poner una nota (*jump to next note*, Shift+J) | ❌ | En ArrowVortex es una opción: con la música en pausa, al soltar la tecla de la nota el cursor baja un snap |
+| Avanzar el cursor un snap al poner una nota (*jump to next note*, Shift+J) | ✅ | Opción en *Editar* que se guarda entre sesiones: con la música en pausa, al soltar las teclas de las notas el cursor baja un snap (una vez por salto, desde el final del hold) |
 
 ## 7. Edición de notas
 
@@ -183,7 +183,7 @@ nuevas.
 | Ventana de atajos (F1) | ✅ | |
 | Acerca de (versión, créditos y licencia) | ❌ | |
 | Atajos configurables (`shortcuts.txt`) | ❌ | |
-| Ajustes guardados entre sesiones | ✅ | Vista, recientes, snap, volumen, noteskin y minimapa |
+| Ajustes guardados entre sesiones | ✅ | Vista, recientes, snap, volumen, noteskin, minimapa y avanzar al poner una nota |
 | Diálogos fijables (pin) y su posición guardada | ❌ | |
 
 ---

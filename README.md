@@ -109,6 +109,7 @@ ventana.
 | Ctrl + / Ctrl − | Tamaño de las notas |
 | 1..9, 0 | Nota en la columna (mantener + mover = hold) |
 | Shift+1..0 / Alt+1..0 | Roll / mina |
+| Shift+J | Avanzar el cursor un snap al poner una nota (activar / desactivar) |
 | / | Co-op: jugador activo o, con selección, pasarla al jugador siguiente |
 | Ctrl+Z / Ctrl+Y | Deshacer / rehacer |
 | Click del medio (rueda) | Llevar el cursor a esa fila |
