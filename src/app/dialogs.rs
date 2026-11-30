@@ -6,7 +6,7 @@ use std::path::Path;
 use egui::{Color32, RichText};
 
 use super::{style_color, text_input_active, App, UndoEntry};
-use crate::edit;
+use crate::edit::{self, Converted};
 use crate::simfile::style::{self, PlayerMode, Style};
 use crate::simfile::{is_timing_key, Chart, Song};
 
@@ -23,6 +23,8 @@ pub struct NewChartForm {
     pub credit: String,
     pub players: u8,
     pub copy_notes: bool,
+    /// Al convertir un single a double o half-double: sus notas van al pad derecho (P2).
+    pub right_pad: bool,
     pub copy_timing: bool,
 }
 
@@ -175,6 +177,7 @@ impl App {
             credit,
             players: st.default_players.max(1),
             copy_notes: false,
+            right_pad: false,
             // Por defecto, el timing de la canción (sin los gimmicks del chart actual).
             copy_timing: false,
         });
@@ -187,6 +190,7 @@ impl App {
         let mut cancel = false;
         let cur = self.song.as_ref().and_then(|s| s.charts.get(self.chart_idx));
         let cur_cols = cur.map(|c| c.num_cols);
+        let cur_pump = cur.map(|c| c.style.game == style::Game::Pump).unwrap_or(false);
         let cur_own_timing = cur.map(|c| c.timing.is_some()).unwrap_or(false);
         let cur_name = cur.map(|c| c.short_name()).unwrap_or_default();
         let pin = self.is_pinned("Nuevo chart");
@@ -225,16 +229,34 @@ impl App {
                     ui.end_row();
                 }
                 let same_cols = cur_cols == Some(st.num_cols());
+                // Entre single, half-double y double las notas se convierten.
+                let convert = cur_pump && cur_cols.map(|c| edit::pump_convertible(c, st.num_cols())).unwrap_or(false);
+                let from = if cur_name.is_empty() { "del chart actual".to_string() } else { format!("de {}", cur_name) };
+                let label = if convert { format!("Copiar las notas {} convertidas a {} col.", from, st.num_cols()) } else { format!("Copiar las notas {}", from) };
                 ui.label("");
-                ui.add_enabled(same_cols, egui::Checkbox::new(&mut form.copy_notes, if cur_name.is_empty() { "Copiar las notas del chart actual".to_string() } else { format!("Copiar las notas de {}", cur_name) }))
-                    .on_disabled_hover_text("El chart actual tiene otro número de columnas");
+                ui.add_enabled(same_cols || convert, egui::Checkbox::new(&mut form.copy_notes, label))
+                    .on_hover_text(if convert {
+                        "Cada nota conserva su flecha: a single se juntan los dos pads; a half-double, las esquinas de afuera pasan a la misma flecha del otro pad. Si dos notas caen juntas queda una."
+                    } else {
+                        "Las notas del chart actual, tal cual"
+                    })
+                    .on_disabled_hover_text("El chart actual tiene otro número de columnas (sólo se convierte entre single, half-double y double de pump)");
                 ui.end_row();
+                if convert && form.copy_notes && cur_cols == Some(5) {
+                    ui.label(if st.num_cols() == 6 { "Centro" } else { "Pad" });
+                    ui.horizontal(|ui| {
+                        let (l, r) = if st.num_cols() == 6 { ("el de P1", "el de P2") } else { ("izquierdo (P1)", "derecho (P2)") };
+                        ui.radio_value(&mut form.right_pad, false, l);
+                        ui.radio_value(&mut form.right_pad, true, r);
+                    });
+                    ui.end_row();
+                }
                 ui.label("");
                 ui.add_enabled(cur_own_timing, egui::Checkbox::new(&mut form.copy_timing, "Copiar el timing del chart actual (con sus gimmicks)"))
                     .on_hover_text("Sin marcar, el chart nuevo empieza con el timing de la canción")
                     .on_disabled_hover_text("El chart actual usa el timing de la canción");
                 ui.end_row();
-                if !same_cols {
+                if !same_cols && !convert {
                     form.copy_notes = false;
                 }
                 if !cur_own_timing {
@@ -271,12 +293,24 @@ impl App {
         if st.mode == PlayerMode::Shared && st.id.ends_with("-p") {
             chart.set_players(form.players);
         }
+        let mut converted: Option<(usize, Converted)> = None;
         if let Some(cur) = self.chart() {
             if form.copy_timing {
                 chart.timing = cur.timing.clone();
             }
-            if form.copy_notes && cur.num_cols == chart.num_cols {
-                let mut notes = cur.notes.clone();
+            let notes = if !form.copy_notes {
+                None
+            } else if cur.num_cols == chart.num_cols {
+                Some(cur.notes.clone())
+            } else if cur.style.game == style::Game::Pump {
+                edit::pump_convert(&cur.notes, cur.num_cols, chart.num_cols, form.right_pad).map(|(notes, rep)| {
+                    converted = Some((cur.num_cols, rep));
+                    notes
+                })
+            } else {
+                None
+            };
+            if let Some(mut notes) = notes {
                 // Ajustar jugadores si el chart nuevo no es co-op (o al revés).
                 let (players, separated) = (chart.players, chart.separated);
                 for n in notes.iter_mut() {
@@ -298,7 +332,20 @@ impl App {
         let idx = song.charts.len() - 1;
         self.dirty = true;
         self.select_chart_force(idx);
-        self.msg(format!("Chart nuevo: {}", name));
+        match converted {
+            Some((from, rep)) => {
+                let mut extra = Vec::new();
+                if rep.merged > 0 {
+                    extra.push(format!("{} notas coincidían en la misma flecha y quedó una", rep.merged));
+                }
+                if rep.trimmed > 0 {
+                    extra.push(format!("{} holds recortados porque pisaban otra nota", rep.trimmed));
+                }
+                let extra = if extra.is_empty() { String::new() } else { format!(": {}", extra.join("; ")) };
+                self.msg(format!("Chart nuevo: {} (notas convertidas de {} a {} col.{})", name, from, self.num_cols(), extra));
+            }
+            None => self.msg(format!("Chart nuevo: {}", name)),
+        }
     }
 
     // ------------------------------------------------------------------

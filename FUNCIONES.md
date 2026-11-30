@@ -38,7 +38,7 @@ nuevas, y en la [sección 13](#13-hoja-de-ruta), la hoja de ruta de las próxima
 |---|---|---|
 | Lista de charts | ✅ | Panel lateral, con *+ Nuevo*, ◀ ▶ (F5/F6), *Propiedades* y *Borrar* (en ArrowVortex es un diálogo, Shift+L, y un menú *Chart*) |
 | Chart anterior / siguiente (F5/F6) | ✅ | |
-| Nuevo chart | ✅ | Shift+N; puede copiar las notas o el timing propio del chart actual |
+| Nuevo chart | ✅ | Shift+N; puede copiar las notas (convertidas entre single, half-double y double) o el timing propio del chart actual |
 | Borrar chart | ✅ | Ctrl+Supr, con confirmación y deshacer |
 | Propiedades del chart (tipo, descripción, dificultad, nivel, autor) | ✅ | Shift+C; el tipo sólo cambia entre estilos con el mismo número de columnas |
 | Estimar la dificultad analizando las notas | ❌ | |
@@ -209,6 +209,7 @@ nuevas, y en la [sección 13](#13-hoja-de-ruta), la hoja de ruta de las próxima
 - ✅ Editor junto a la caja de tempo seleccionada: valor, ×2 / ÷2, borrar, ir al beat y **mover la caja a otro beat** (ArrowVortex no permite moverla).
 - ✅ Propiedades de la canción con editor de los demás tags (los de XSanity/StepF2: `#CATEGORY`, `#SONGTYPE`…).
 - ✅ Charts co-op nuevos con número de jugadores (`#PLAYERS`), y deshacer para propiedades, charts nuevos y borrados.
+- ✅ Convertir entre single, half-double y double al crear un chart (*Nuevo chart → Copiar las notas*): cada nota conserva su flecha; a single se juntan los dos pads, a half-double las esquinas de afuera pasan a la misma flecha del otro pad, y un single va al pad que se elija.
 - ✅ Guardado sin pérdidas: conserva tags desconocidos (`#QUESTMODS`, `#HEARTS`…) y el texto exacto de los charts sin editar; cada guardado pasa por un archivo temporal, así un corte de luz no deja el archivo a medias.
 - ✅ Autoguardado y recuperación: con cambios sin guardar, una copia aparte cada 2 minutos (*Archivo → Autoguardado*: 1, 2, 5, 10 o desactivado); si la app se cierra mal, al abrirla ofrece recuperar o descartar esos cambios. Cada ventana tiene su copia.
 - ✅ Si la app falla por un error inesperado, guarda al momento la copia de los cambios, avisa con el error y lo anota en `errores.log`.
@@ -229,7 +230,7 @@ Propuestas iniciales (se pueden quitar o reordenar):
 - [x] Co-op: reasignar el jugador de una selección (`/` con notas seleccionadas).
 - [x] Co-op: mostrar sólo un jugador y avisar si dos jugadores chocan (0.6.0).
 - [ ] Importar / exportar formato UCS (Andamiro).
-- [ ] Convertir entre estilos pump: single ↔ double ↔ half-double.
+- [x] Convertir entre estilos pump: single ↔ double ↔ half-double (0.6.0).
 - [ ] Validador de charts con lista navegable (holds sin cola, notas en warps, saltos imposibles…).
 - [ ] Estadísticas: NPS, gráfico de densidad, stream breakdown estilo pump.
 - [ ] Comparar dos charts (diff visual).
@@ -295,7 +296,7 @@ pequeños; al terminar una función se marca arriba y también aquí.
 - [x] Cursor sin snap.
 - [x] Recuantizar.
 - [x] Co-op: ver un solo jugador y avisar cuando dos jugadores chocan.
-- [ ] Convertir entre single, double y half-double.
+- [x] Convertir entre single, double y half-double.
 
 ### 0.7.0 — Sincronía
 
