@@ -380,6 +380,46 @@ impl Song {
     pub fn chart_timing(&self, chart: usize) -> &TimingData {
         self.charts.get(chart).and_then(|c| c.timing.as_ref()).unwrap_or(&self.timing)
     }
+
+    /// Timing propio de un chart para editarlo; si usa el de la canción, primero se le crea
+    /// uno (copia del de la canción). Así los gimmicks y los cambios de tempo de un chart no
+    /// llegan a los demás.
+    pub fn own_timing_mut(&mut self, chart: usize) -> Option<&mut TimingData> {
+        let Song { timing, charts, .. } = self;
+        let c = charts.get_mut(chart)?;
+        Some(c.timing.get_or_insert_with(|| timing.clone()))
+    }
+
+    /// Cambia el offset de la canción y corre lo mismo el de los charts con timing propio (la
+    /// música es la misma para todos). `false` si no cambió.
+    pub fn set_offset_all(&mut self, new: f64) -> bool {
+        let delta = new - self.timing.offset;
+        if delta.abs() < 1e-9 {
+            return false;
+        }
+        self.timing.offset = new;
+        for td in self.charts.iter_mut().filter_map(|c| c.timing.as_mut()) {
+            td.offset += delta;
+        }
+        true
+    }
+
+    /// Cambia el BPM inicial de la canción y el de los charts con timing propio que empezaban
+    /// con ese mismo BPM; los que empiezan con otro (un gimmick) no se tocan. `false` si no
+    /// cambió.
+    pub fn set_first_bpm_all(&mut self, new: f64) -> bool {
+        let Some(old) = self.timing.bpms.first().map(|b| b.bpm) else { return false };
+        if new <= 0.0 || (new - old).abs() < 1e-9 {
+            return false;
+        }
+        self.timing.bpms[0].bpm = new;
+        for td in self.charts.iter_mut().filter_map(|c| c.timing.as_mut()) {
+            if let Some(b) = td.bpms.first_mut().filter(|b| (b.bpm - old).abs() < 1e-3) {
+                b.bpm = new;
+            }
+        }
+        true
+    }
 }
 
 pub fn resolve_case_insensitive(dir: &Path, rel: &str) -> Option<PathBuf> {
@@ -460,6 +500,51 @@ pub fn write_atomic(path: &Path, data: &[u8]) -> std::io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn song_with_charts() -> Song {
+        let mut s = Song::default(); // 120 BPM, offset 0
+        let pump = style::find("pump-single").copied().unwrap();
+        for _ in 0..3 {
+            s.charts.push(Chart::new(pump));
+        }
+        // Chart 1: timing propio con el mismo BPM; chart 2: un gimmick a 17,75.
+        s.charts[1].timing = Some(s.timing.clone());
+        let mut gimmick = s.timing.clone();
+        gimmick.bpms[0].bpm = 17.75;
+        gimmick.offset = 0.05;
+        s.charts[2].timing = Some(gimmick);
+        s
+    }
+
+    #[test]
+    fn el_timing_propio_se_crea_al_editar() {
+        let mut s = song_with_charts();
+        assert!(s.charts[0].timing.is_none());
+        s.own_timing_mut(0).unwrap().scrolls.push(timing::ScrollSeg { row: 48, ratio: 2.0 });
+        // El scroll quedó sólo en el chart 0; la canción y los demás no lo tienen.
+        assert_eq!(s.charts[0].timing.as_ref().unwrap().scrolls.len(), 1);
+        assert!(s.timing.scrolls.is_empty());
+        assert!(s.charts[1].timing.as_ref().unwrap().scrolls.is_empty());
+        assert!(s.own_timing_mut(9).is_none());
+    }
+
+    #[test]
+    fn offset_y_bpm_de_la_cancion_para_todos() {
+        let mut s = song_with_charts();
+        assert!(s.set_offset_all(0.1));
+        assert!((s.timing.offset - 0.1).abs() < 1e-9);
+        assert!((s.chart_timing(1).offset - 0.1).abs() < 1e-9);
+        // El chart con otro offset conserva la diferencia.
+        assert!((s.chart_timing(2).offset - 0.15).abs() < 1e-9);
+        assert!(!s.set_offset_all(0.1));
+
+        assert!(s.set_first_bpm_all(142.0));
+        assert_eq!(s.timing.bpms[0].bpm, 142.0);
+        assert_eq!(s.chart_timing(0).bpms[0].bpm, 142.0); // usa el de la canción
+        assert_eq!(s.chart_timing(1).bpms[0].bpm, 142.0);
+        assert_eq!(s.chart_timing(2).bpms[0].bpm, 17.75); // gimmick: no se toca
+        assert!(!s.set_first_bpm_all(0.0));
+    }
 
     #[test]
     fn write_atomic_crea_y_reemplaza_sin_dejar_temporal() {

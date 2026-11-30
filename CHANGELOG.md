@@ -58,10 +58,23 @@ Todos los cambios importantes de Step Charter. El formato sigue
 - Nueva escala del tamaño de las notas: 1 es el tamaño que antes era 1,3, y es el tamaño al
   empezar y al restablecer (antes era 0,75). El tamaño que ya tenías guardado se convierte, así
   las notas se ven igual que antes. Va de 0,25 a 2.
-
 - Sin menú *Chart*: repetía lo que ya está en el panel izquierdo (lista de charts, *+ Nuevo*,
   *Propiedades* y *Borrar*). El panel suma ◀ ▶ para el chart anterior y el siguiente (F5/F6),
   lo único que sólo estaba en el menú. Los atajos siguen igual.
+- El timing de la canción es el de base y los gimmicks son de cada chart. ArrowVortex pone los
+  gimmicks en el timing de la canción, así que llegan a todos los charts; en pump cada chart
+  tiene los suyos:
+  - Los cambios de tempo y gimmicks (editor de tempo, cajas de tempo, Ctrl+B, stop y stutter,
+    pegar tempo, insertar o borrar beats en este chart) van siempre al chart actual. Si ese
+    chart usaba el timing de la canción, se le crea uno propio (copia del de la canción) y el
+    cambio queda sólo en él; Ctrl+Z lo deja como estaba. *Volver al timing de la canción*
+    descarta el de un chart.
+  - El **offset** y el **BPM** de la canción se editan en el panel izquierdo (con ±1 / ±10 ms
+    y mover el primer beat ±½ / ±1) y se aplican a todos los charts: el offset se corre lo
+    mismo en todos, y el BPM inicial cambia en los charts que empezaban con ese mismo BPM (los
+    que usan otro, como un gimmick a 17,75, no se tocan). Ya no están en el editor de tempo.
+  - Un chart nuevo empieza con el timing de la canción; copiar el del chart actual (con sus
+    gimmicks) es una opción del diálogo, desmarcada.
 
 ### Arreglado
 - El cursor y el minimapa podían pasar varios segundos del punto donde termina la reproducción:
