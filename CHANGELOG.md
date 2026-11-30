@@ -6,6 +6,15 @@ Todos los cambios importantes de Step Charter. El formato sigue
 
 ## [Sin publicar]
 
+### Agregado
+- *Editar → Pegar sin borrar* (Ctrl+Shift+V), el *Insert Paste* de ArrowVortex: pega en el
+  cursor sin vaciar la región, así lo pegado se suma a las notas que ya están (por ejemplo,
+  agregar minas o una segunda capa de notas sobre un patrón). Si una nota pegada cae donde ya
+  hay otra, la reemplaza; lo que empieza dentro de un hold pegado se borra, y un hold que llega
+  a una nota pegada se recorta para terminar medio beat antes, igual que al poner notas con las
+  teclas. Quedan seleccionadas sólo las notas pegadas (no las que ya estaban), y la selección
+  las sigue al espejarlas o escalarlas.
+
 ## [0.5.0] - 2026-11-30
 
 No perder trabajo y actualizarse: autoguardado con recuperación tras un cierre inesperado,

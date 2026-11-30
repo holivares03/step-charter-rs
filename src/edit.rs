@@ -31,6 +31,9 @@ pub enum NoteFilter {
     Quant(i32),
     /// Notas de un jugador (co-op).
     Player(u8),
+    /// Notas en esas celdas (fila, columna): las que se pegaron con *Insert Paste*, que deja
+    /// seleccionadas sólo las pegadas y no las que ya estaban en la región.
+    Cells(Arc<HashSet<(i32, u8)>>),
 }
 
 fn is_step(n: &Note) -> bool {
@@ -72,6 +75,16 @@ impl NoteFilter {
             NoteFilter::Warped(rows) => rows.contains(&n.row),
             NoteFilter::Quant(q) => quantization_of_row(n.row) == *q,
             NoteFilter::Player(p) => n.player == *p,
+            NoteFilter::Cells(cells) => cells.contains(&(n.row, n.col)),
+        }
+    }
+
+    /// Para un filtro por celdas, el mismo filtro con las celdas movidas por `f` (fila,
+    /// columna), para que siga a las notas al espejarlas o escalarlas. `None` para los demás.
+    pub fn map_cells(&self, f: impl Fn(i32, u8) -> (i32, u8)) -> Option<NoteFilter> {
+        match self {
+            NoteFilter::Cells(cells) => Some(NoteFilter::Cells(Arc::new(cells.iter().map(|&(r, c)| f(r, c)).collect()))),
+            _ => None,
         }
     }
 
@@ -89,6 +102,7 @@ impl NoteFilter {
             NoteFilter::Warped(_) => "notas en warps/fakes".into(),
             NoteFilter::Quant(q) => format!("notas {}", quant_name(*q)),
             NoteFilter::Player(p) => format!("notas de P{}", p),
+            NoteFilter::Cells(_) => "notas pegadas".into(),
         }
     }
 }
@@ -648,9 +662,8 @@ pub fn delete(notes: &mut Vec<Note>, sel: &Selection) -> usize {
     before - notes.len()
 }
 
-/// Pega en `at_row`, reemplazando lo que haya en la región destino.
-/// Devuelve la región pegada y cuántas notas se insertaron.
-pub fn paste(notes: &mut Vec<Note>, clip: &Clip, at_row: i32, num_cols: usize) -> (Selection, usize) {
+/// Región destino y notas de `clip` pegado en `at_row` (sin las columnas que el chart no tiene).
+fn paste_target(clip: &Clip, at_row: i32, num_cols: usize) -> (Selection, Vec<Note>) {
     let c1 = clip.c1.min(num_cols.saturating_sub(1));
     let target = Selection::new(at_row, at_row + clip.span, clip.c0.min(c1), c1);
     let incoming: Vec<Note> = clip
@@ -664,6 +677,13 @@ pub fn paste(notes: &mut Vec<Note>, clip: &Clip, at_row: i32, num_cols: usize) -
             c
         })
         .collect();
+    (target, incoming)
+}
+
+/// Pega en `at_row`, reemplazando lo que haya en la región destino.
+/// Devuelve la región pegada y cuántas notas se insertaron.
+pub fn paste(notes: &mut Vec<Note>, clip: &Clip, at_row: i32, num_cols: usize) -> (Selection, usize) {
+    let (target, incoming) = paste_target(clip, at_row, num_cols);
     if clip.merge {
         notes.retain(|n| !incoming.iter().any(|m| m.row == n.row && m.col == n.col && m.block == n.block));
     } else {
@@ -673,6 +693,20 @@ pub fn paste(notes: &mut Vec<Note>, clip: &Clip, at_row: i32, num_cols: usize) -
     notes.extend(incoming);
     normalize(notes);
     (target, added)
+}
+
+/// *Insert Paste* (Ctrl+Shift+V) de ArrowVortex: pega en `at_row` sin vaciar la región destino.
+/// Las notas que ya estaban se conservan y los choques se resuelven como al poner notas con
+/// las teclas ([`place_notes`]): la nota en la misma celda se reemplaza, lo que empieza dentro
+/// de un hold pegado se borra y un hold que llega a una nota pegada se recorta.
+/// Devuelve una selección de sólo las notas pegadas y cuántas son.
+pub fn insert_paste(notes: &mut Vec<Note>, clip: &Clip, at_row: i32, num_cols: usize) -> (Selection, usize) {
+    let (target, incoming) = paste_target(clip, at_row, num_cols);
+    let cells: HashSet<(i32, u8)> = incoming.iter().map(|n| (n.row, n.col)).collect();
+    place_notes(notes, &incoming);
+    // Como el rectángulo del mouse: se marcan las notas, sin el recuadro de la región.
+    let sel = Selection { from_mouse: true, ..target.with_filter(NoteFilter::Cells(Arc::new(cells))) };
+    (sel, incoming.len())
 }
 
 // ---------------------------------------------------------------------------
@@ -1805,6 +1839,53 @@ mod tests {
         paste(&mut notes, &clip, 96, 5);
         assert_eq!(notes[0].end_row, 95);
         assert_eq!(notes[1].row, 96);
+    }
+
+    #[test]
+    fn insert_paste_keeps_region() {
+        // Destino: notas en 192 (col 3), 200 (col 3) y un hold en la columna 1 que cruza 240.
+        let mut notes = vec![tap(0, 0), tap(48, 1), tap(192, 3), tap(200, 3), hold(192, 300, 1), tap(400, 2)];
+        let clip = copy(&notes, &Selection::rows(0, 48, 5));
+        let (sel, added) = insert_paste(&mut notes, &clip, 192, 5);
+        assert_eq!(added, 2);
+        // No se borra nada de la región: 192 y 200 de la columna 3 siguen ahí. La nota pegada
+        // en (240, 1) recorta el hold de la columna 1 medio beat antes.
+        let rows: Vec<(i32, i32, u8)> = notes.iter().map(|n| (n.row, n.end_row, n.col)).collect();
+        assert_eq!(
+            rows,
+            vec![(0, 0, 0), (48, 48, 1), (192, 192, 0), (192, 240 - HOLD_TRIM_GAP, 1), (192, 192, 3), (200, 200, 3), (240, 240, 1), (400, 400, 2)]
+        );
+        // Quedan seleccionadas sólo las pegadas, sin el recuadro de la región.
+        assert!(sel.from_mouse);
+        assert_eq!((sel.r0, sel.r1), (192, 240));
+        let picked: Vec<(i32, u8)> = notes.iter().filter(|n| sel.contains(n)).map(|n| (n.row, n.col)).collect();
+        assert_eq!(picked, vec![(192, 0), (240, 1)]);
+    }
+
+    #[test]
+    fn insert_paste_collisions() {
+        // Pegar un hold de 2 beats en la columna 0 y un tap en la columna 2 que cae sobre otro.
+        let clip = Clip { span: 96, c0: 0, c1: 2, notes: vec![hold(0, 96, 0), tap(48, 2)], merge: false, with_notes: true, tempo: Vec::new() };
+        let mut notes = vec![tap(24, 0), tap(72, 0), tap(48, 2), Note::new(60, 2, NoteKind::Mine)];
+        insert_paste(&mut notes, &clip, 0, 5);
+        let rows: Vec<(i32, i32, u8, NoteKind)> = notes.iter().map(|n| (n.row, n.end_row, n.col, n.kind)).collect();
+        // Lo que empezaba dentro del hold pegado se borra; el tap de la misma celda se reemplaza
+        // (queda uno solo) y la mina de la columna 2 sigue.
+        assert_eq!(rows, vec![(0, 96, 0, NoteKind::Hold), (48, 48, 2, NoteKind::Tap), (60, 60, 2, NoteKind::Mine)]);
+    }
+
+    #[test]
+    fn cells_filter_follows_notes() {
+        let f = NoteFilter::Cells(Arc::new([(0, 0), (48, 4)].into_iter().collect()));
+        let sel = Selection::rows(0, 96, 5).with_filter(f.clone());
+        assert!(sel.contains(&tap(0, 0)) && sel.contains(&tap(48, 4)));
+        assert!(!sel.contains(&tap(0, 4)));
+        // Espejo horizontal de pump single: 0 <-> 4.
+        let perm = [4, 3, 2, 1, 0];
+        let m = f.map_cells(|r, c| (r, perm[c as usize] as u8)).unwrap();
+        assert!(m.matches(&tap(0, 4)) && m.matches(&tap(48, 0)) && !m.matches(&tap(0, 0)));
+        assert!(NoteFilter::Mines.map_cells(|r, c| (r, c)).is_none());
+        assert_eq!(f.name(), "notas pegadas");
     }
 
     #[test]

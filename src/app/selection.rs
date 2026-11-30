@@ -225,8 +225,10 @@ impl App {
     }
 
     /// Pega en el cursor. `text` es el portapapeles del sistema (si trae notas o cambios de
-    /// tempo de Step Charter se usa; si no, el portapapeles interno).
-    pub(super) fn paste(&mut self, text: Option<String>) {
+    /// tempo de Step Charter se usa; si no, el portapapeles interno). Con `insert` (*Insert
+    /// Paste*, Ctrl+Shift+V) no vacía la región: las notas que ya estaban se conservan y quedan
+    /// seleccionadas sólo las pegadas.
+    pub(super) fn paste(&mut self, text: Option<String>, insert: bool) {
         if self.audio.is_playing() {
             return;
         }
@@ -258,7 +260,7 @@ impl App {
         let mut added = 0;
         if clip.with_notes {
             let Some(chart) = self.chart_mut() else { return };
-            let (sel, n) = edit::paste(&mut chart.notes, &clip, at, num_cols);
+            let (sel, n) = if insert { edit::insert_paste(&mut chart.notes, &clip, at, num_cols) } else { edit::paste(&mut chart.notes, &clip, at, num_cols) };
             added = n;
             self.selection = Some(sel);
         } else {
@@ -276,7 +278,8 @@ impl App {
         }
         self.notes_changed();
         let n_tempo = self.tempo_sel.len();
-        self.msg(format!("Pegado: {}", Self::count_text(added, n_tempo, clip.with_notes)));
+        let verb = if insert && clip.with_notes { "Pegado sin borrar" } else { "Pegado" };
+        self.msg(format!("{}: {}", verb, Self::count_text(added, n_tempo, clip.with_notes)));
     }
 
     /// Códigos de los menús de selección por tipo: 0..8 tipos, 50+p jugador, 100+q cuantización.
@@ -343,7 +346,10 @@ impl App {
         let mapped: Vec<usize> = (sel.c0..=sel.c1).map(|c| perm.get(c).copied().unwrap_or(c)).collect();
         let c0 = mapped.iter().copied().min().unwrap_or(sel.c0);
         let c1 = mapped.iter().copied().max().unwrap_or(sel.c1);
-        self.selection = Some(Selection { c0, c1, ..sel });
+        // Una selección de notas pegadas (por celdas) sigue a las notas a su columna nueva.
+        let moved = |r: i32, c: u8| (r, perm.get(c as usize).map(|&p| p as u8).unwrap_or(c));
+        let filter = sel.filter.as_ref().map(|f| f.map_cells(moved).unwrap_or_else(|| f.clone()));
+        self.selection = Some(Selection { c0, c1, filter, ..sel });
         self.notes_changed();
         self.msg(format!("{}: {} notas", what, n));
     }
@@ -385,9 +391,15 @@ impl App {
             self.msg("No hay notas en la selección.");
             return;
         }
+        // Fila de la primera nota: la escala se cuenta desde ahí (ver `edit::scale`).
+        let top = chart.notes.iter().filter(|n| sel.contains(n)).map(|n| n.row).min().unwrap_or(sel.r0);
         self.push_undo();
         let Some(chart) = self.chart_mut() else { return };
         let (n, truncated) = edit::scale(&mut chart.notes, &sel, num, den);
+        // Una selección de notas pegadas (por celdas) sigue a las notas a su fila nueva.
+        if let Some(f) = sel.filter.as_ref().and_then(|f| f.map_cells(|r, c| (top + (r - top) * num / den.max(1), c))) {
+            self.selection = Some(Selection { filter: Some(f), ..sel });
+        }
         self.notes_changed();
         let verb = if num > den { "Expandidas" } else { "Comprimidas" };
         let cut = if truncated { "; las que salían de la región se eliminaron" } else { "" };

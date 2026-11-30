@@ -8,7 +8,7 @@ La lista de ArrowVortex sale de los menús, diálogos, atajos y textos de ArrowV
 tiene la versión actual lo dice en las notas. Al final están los extras propios y las ideas
 nuevas, y en la [sección 13](#13-hoja-de-ruta), la hoja de ruta de las próximas versiones.
 
-**Resumen de paridad con ArrowVortex:** 91 ✅ · 7 🟡 · 28 ❌ (126 funciones)
+**Resumen de paridad con ArrowVortex:** 92 ✅ · 7 🟡 · 27 ❌ (126 funciones)
 
 ---
 
@@ -124,7 +124,7 @@ nuevas, y en la [sección 13](#13-hoja-de-ruta), la hoja de ruta de las próxima
 | Seleccionar por tipo (pasos, minas, holds, rolls, fakes, lifts, saltos, notas en warp) | ✅ | Dentro de la región actual o en todo el chart (menú *Editar* y panel lateral) |
 | Seleccionar por cuantización (4th … 192nd) | ✅ | |
 | Copiar / cortar / pegar / borrar | ✅ | Pega en el cursor reemplazando la región; sirve entre ventanas; incluye las cajas de tempo seleccionadas |
-| Pegar sin borrar lo que hay en la región (*Insert Paste*, Ctrl+Shift+V) | ❌ | Mezcla lo pegado con las notas que ya están. De la versión actual de ArrowVortex |
+| Pegar sin borrar lo que hay en la región (*Insert Paste*, Ctrl+Shift+V) | ✅ | *Editar → Pegar sin borrar*: suma lo pegado a las notas que ya están (los choques se resuelven como al poner notas con las teclas) y deja seleccionadas sólo las pegadas. De la versión actual de ArrowVortex |
 | Copia basada en tiempo (time-based copy) | ❌ | |
 | Notas → minas / fakes / lifts, y al revés | ✅ | *Editar → Convertir*; los tokens de StepF2 se actualizan y de fake a nota se conserva el hold |
 | Holds → pasos / minas | ✅ | *Editar → Convertir* |
@@ -288,7 +288,9 @@ pequeños; al terminar una función se marca arriba y también aquí.
   tempo, paneles), sin cambios visibles.
 - [ ] Editar los atributos StepF2 de cada nota (fake, hidden, sudden, vanish, jugador) y ver
   las notas especiales de StepP1 con su ícono.
-- [ ] Pegar sin borrar lo que hay (*Insert Paste*, Ctrl+Shift+V), cursor sin snap y recuantizar.
+- [x] Pegar sin borrar lo que hay (*Insert Paste*, Ctrl+Shift+V).
+- [ ] Cursor sin snap.
+- [ ] Recuantizar.
 - [ ] Co-op: ver un solo jugador y avisar cuando dos jugadores chocan.
 - [ ] Convertir entre single, double y half-double.
 

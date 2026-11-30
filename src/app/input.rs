@@ -264,7 +264,10 @@ impl App {
             on!(none, Key::Y, |a: &mut App| a.mirror_selection(true, false));
             on!(none, Key::G, |a: &mut App| a.mirror_selection(true, true));
 
-            // Ctrl+C / Ctrl+X / Ctrl+V llegan como eventos propios, no como teclas.
+            // Ctrl+C / Ctrl+X / Ctrl+V llegan como eventos propios, no como teclas. Ctrl+Shift+V
+            // también llega como Paste: es *Insert Paste* (Shift+Insert, que Windows también
+            // usa para pegar, no lleva Ctrl y es el pegado normal).
+            let insert_paste = i.modifiers.command && i.modifiers.shift;
             let mut clip_events: Vec<(u8, Option<String>)> = Vec::new();
             i.events.retain(|e| match e {
                 Event::Copy => {
@@ -286,7 +289,7 @@ impl App {
                 actions.push(Box::new(move |a: &mut App| match kind {
                     0 => a.copy_selection(&ctx2, false),
                     1 => a.copy_selection(&ctx2, true),
-                    _ => a.paste(text),
+                    _ => a.paste(text, insert_paste),
                 }));
             }
             on!(shift, Key::G, |a: &mut App| {
