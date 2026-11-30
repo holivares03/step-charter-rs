@@ -205,7 +205,12 @@ impl App {
                 let st = style::find(form.style_id).copied().unwrap_or(style::STYLES[0]);
                 egui::ComboBox::from_id_salt("nc_style").selected_text(format!("{} ({} col.)", st.name, st.num_cols())).show_ui(ui, |ui| {
                     for s in style::pump_styles().filter(|s| style::offered(s)) {
-                        if ui.selectable_label(s.id == form.style_id, format!("{}  ({} col.)", s.name, s.num_cols())).clicked() {
+                        let item = ui.selectable_label(s.id == form.style_id, format!("{}  ({} col.)", s.name, s.num_cols()));
+                        let item = match style::hint(s) {
+                            Some(h) => item.on_hover_text(h),
+                            None => item,
+                        };
+                        if item.clicked() {
                             form.style_id = s.id;
                             form.players = s.default_players.max(1);
                         }
@@ -429,7 +434,12 @@ impl App {
                 ui.label("Tipo");
                 egui::ComboBox::from_id_salt("cp_style").selected_text(format!("{} ({} col.)", chart.style_name(), chart.num_cols)).show_ui(ui, |ui| {
                     for s in style::STYLES.iter().filter(|s| s.num_cols() == chart.num_cols && (style::offered(s) || s.id == chart.style.id)) {
-                        if ui.selectable_label(s.id == chart.style.id, s.name).clicked() && s.id != chart.style.id {
+                        let item = ui.selectable_label(s.id == chart.style.id, s.name);
+                        let item = match style::hint(s) {
+                            Some(h) => item.on_hover_text(h),
+                            None => item,
+                        };
+                        if item.clicked() && s.id != chart.style.id {
                             new_style = Some(*s);
                         }
                     }

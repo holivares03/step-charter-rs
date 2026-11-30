@@ -62,8 +62,8 @@ nuevas, y en la [sección 13](#13-hoja-de-ruta), la hoja de ruta de las próxima
 | pump-single (5) | ✅ | |
 | pump-halfdouble (6) | ✅ | |
 | pump-double (10) | ✅ | |
-| pump-couple (10) | ✅ | |
-| pump-routine (10, 2 jugadores) | ✅ | |
+| pump-couple (10) | ✅ | Marcado como estilo de StepMania 5 (en Pump, XSanity y StepF2 el co-op es Pump Co-op) |
+| pump-routine (10, 2 jugadores) | ✅ | Marcado como estilo de StepMania 5 |
 | Estilos dance (single, double, couple, routine, solo) | ✅ | Con noteskin vectorial |
 | Estilos configurables (`settings/styles.txt`: pad, mirror, pies) | ❌ | Por ahora están fijos en el código |
 
@@ -262,6 +262,7 @@ Propuestas iniciales (se pueden quitar o reordenar):
 - [x] Ver los cambios de BPM y de gimmicks (speeds, scrolls, etc.) en el minimapa.
 - [x] Al crear un chart, copiar los cambios de BPM del chart actual (activado) y, aparte, sus gimmicks: stops, delays, warps, compases, ticks, combos, speeds, scrolls, fakes y labels (desactivado).
 - [x] Quitar el single co-op (casi no se usa) y llamar «Pump Co-op» al double co-op, con 2 a 5 jugadores y los colores del noteskin de Phoenix (rojo, azul, amarillo, verde y rosado).
+- [x] Marcar Pump Couple y Pump Routine como estilos de StepMania 5.
 - [ ] Aplicación en inglés (justo antes de la 1.0).
 - [ ] Exportar un video del chart (experimental, en la 1.0).
 
