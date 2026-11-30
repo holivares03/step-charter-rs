@@ -8,7 +8,7 @@ use crate::edit::{SegKind, SegRef, Selection};
 use crate::noteskin::{self, draw_sheet, draw_sheet_body, draw_sprite, pump_sprite, ExternalSkin, Noteskin};
 use crate::simfile::notes::{Note, NoteKind};
 use crate::simfile::style::{Arrow, Game, PlayerMode};
-use crate::simfile::timing::{row_to_beat, ScrollMap, TimingData, TimingTable, ROWS_PER_BEAT, ROWS_PER_MEASURE};
+use crate::simfile::timing::{row_to_beat, ScrollMap, SpeedSeg, TimingData, TimingTable, ROWS_PER_BEAT, ROWS_PER_MEASURE};
 use crate::simfile::Chart;
 
 /// Tamaño de las notas que se muestra como 1: el que en las versiones anteriores era 1,3.
@@ -73,6 +73,9 @@ pub struct ViewSettings {
     pub minimap_density_scale: f32,
     /// Modo densidad: ajustar todo el chart al alto del minimapa.
     pub minimap_density_fit: bool,
+    /// Marcar en el minimapa los cambios de BPM y de gimmicks (stops, delays, warps, fakes,
+    /// speeds y scrolls).
+    pub minimap_tempo: bool,
 }
 
 impl ViewSettings {
@@ -139,6 +142,7 @@ impl Default for ViewSettings {
             minimap_fit: false,
             minimap_density_scale: 4.0,
             minimap_density_fit: false,
+            minimap_tempo: true,
         }
     }
 }
@@ -392,7 +396,7 @@ impl Layout {
     }
 }
 
-fn with_alpha(c: Color32, a: f32) -> Color32 {
+pub fn with_alpha(c: Color32, a: f32) -> Color32 {
     Color32::from_rgba_unmultiplied(c.r(), c.g(), c.b(), (c.a() as f32 * a.clamp(0.0, 1.0)) as u8)
 }
 
@@ -873,6 +877,17 @@ fn hatch_rect(painter: &Painter, rect: Rect, color: Color32, spacing: f32) {
     }
 }
 
+/// Fila donde termina la transición de un speed (la misma fila si es instantáneo).
+pub fn speed_end_row(table: &TimingTable, s: &SpeedSeg) -> i32 {
+    if s.duration <= 0.0 {
+        s.row
+    } else if s.unit == 1 {
+        crate::simfile::timing::beat_to_row(table.beat_at_time(table.time_at_row(s.row) + s.duration))
+    } else {
+        s.row + (s.duration * ROWS_PER_BEAT as f64).round() as i32
+    }
+}
+
 /// Zonas de gimmicks: bandas sobre el notefield para warps, fakes, stops y delays, y
 /// franjas a los lados para las transiciones de #SPEEDS (derecha) y los #SCROLLS (izquierda).
 fn draw_gimmick_zones(painter: &Painter, lay: &Layout, table: &TimingTable, td: &TimingData, row_min: i32, row_max: i32) {
@@ -946,13 +961,7 @@ fn draw_gimmick_zones(painter: &Painter, lay: &Layout, table: &TimingTable, td: 
 
     // #SPEEDS: marca en cada cambio y franja durante la transición (a la derecha).
     for s in &td.speeds {
-        let end = if s.duration <= 0.0 {
-            s.row
-        } else if s.unit == 1 {
-            crate::simfile::timing::beat_to_row(table.beat_at_time(table.time_at_row(s.row) + s.duration))
-        } else {
-            s.row + rows_of(s.duration)
-        };
+        let end = speed_end_row(table, s);
         if !overlaps(s.row, end) {
             continue;
         }
@@ -1008,55 +1017,52 @@ pub fn seg_color(kind: SegKind) -> Color32 {
     }
 }
 
-/// Dibuja las cajas de los cambios de tempo visibles y devuelve su posición en pantalla.
-fn draw_tempo(painter: &Painter, lay: &Layout, table: &TimingTable, inp: &FieldInput, row_min: i32, row_max: i32, font: &FontId) -> Vec<TempoBox> {
-    let td = inp.timing;
-    // Columnas a la izquierda (BPM, stops, ...) y a la derecha (speeds, scrolls, ...).
-    let mut left: Vec<(i32, SegKind, String)> = Vec::new();
-    let mut right: Vec<(i32, SegKind, String)> = Vec::new();
+/// Cambios de tempo entre dos filas con el texto de su caja (el del BPM es sólo el número).
+pub fn segment_labels(td: &TimingData, row_min: i32, row_max: i32) -> Vec<(i32, SegKind, String)> {
+    let mut out: Vec<(i32, SegKind, String)> = Vec::new();
     let in_range = |r: i32| r >= row_min && r <= row_max;
-    let mut add = |row: i32, kind: SegKind, text: String| {
-        if kind.left_side() {
-            left.push((row, kind, text));
-        } else {
-            right.push((row, kind, text));
-        }
-    };
     for s in td.bpms.iter().filter(|s| in_range(s.row)) {
-        add(s.row, SegKind::Bpm, format!("{:.3}", s.bpm));
+        out.push((s.row, SegKind::Bpm, format!("{:.3}", s.bpm)));
     }
     for s in td.stops.iter().filter(|s| in_range(s.row)) {
-        add(s.row, SegKind::Stop, format!("Stop {:.3}", s.seconds));
+        out.push((s.row, SegKind::Stop, format!("Stop {:.3}", s.seconds)));
     }
     for s in td.delays.iter().filter(|s| in_range(s.row)) {
-        add(s.row, SegKind::Delay, format!("Delay {:.3}", s.seconds));
+        out.push((s.row, SegKind::Delay, format!("Delay {:.3}", s.seconds)));
     }
     for s in td.warps.iter().filter(|s| in_range(s.row)) {
-        add(s.row, SegKind::Warp, format!("Warp {:.3}", s.beats));
+        out.push((s.row, SegKind::Warp, format!("Warp {:.3}", s.beats)));
     }
     for s in td.time_sigs.iter().filter(|s| in_range(s.row)) {
-        add(s.row, SegKind::TimeSig, format!("{}/{}", s.num, s.den));
+        out.push((s.row, SegKind::TimeSig, format!("{}/{}", s.num, s.den)));
     }
     for s in td.tick_counts.iter().filter(|s| in_range(s.row)) {
-        add(s.row, SegKind::Ticks, format!("Ticks {}", s.ticks));
+        out.push((s.row, SegKind::Ticks, format!("Ticks {}", s.ticks)));
     }
     for s in td.combos.iter().filter(|s| in_range(s.row)) {
         let t = if s.hit == s.miss { format!("x{}", s.hit) } else { format!("x{}/{}", s.hit, s.miss) };
-        add(s.row, SegKind::Combo, t);
+        out.push((s.row, SegKind::Combo, t));
     }
     for s in td.speeds.iter().filter(|s| in_range(s.row)) {
         let unit = if s.unit == 1 { "s" } else { "b" };
-        add(s.row, SegKind::Speed, format!("Speed {:.2}x {:.2}{}", s.ratio, s.duration, unit));
+        out.push((s.row, SegKind::Speed, format!("Speed {:.2}x {:.2}{}", s.ratio, s.duration, unit)));
     }
     for s in td.scrolls.iter().filter(|s| in_range(s.row)) {
-        add(s.row, SegKind::Scroll, format!("Scroll {:.2}x", s.ratio));
+        out.push((s.row, SegKind::Scroll, format!("Scroll {:.2}x", s.ratio)));
     }
     for s in td.fakes.iter().filter(|s| in_range(s.row)) {
-        add(s.row, SegKind::Fake, format!("Fake {:.3}", s.beats));
+        out.push((s.row, SegKind::Fake, format!("Fake {:.3}", s.beats)));
     }
     for s in td.labels.iter().filter(|s| in_range(s.row)) {
-        add(s.row, SegKind::Label, s.text.clone());
+        out.push((s.row, SegKind::Label, s.text.clone()));
     }
+    out
+}
+
+/// Dibuja las cajas de los cambios de tempo visibles y devuelve su posición en pantalla.
+fn draw_tempo(painter: &Painter, lay: &Layout, table: &TimingTable, inp: &FieldInput, row_min: i32, row_max: i32, font: &FontId) -> Vec<TempoBox> {
+    // Columnas a la izquierda (BPM, stops, ...) y a la derecha (speeds, scrolls, ...).
+    let (mut left, mut right): (Vec<_>, Vec<_>) = segment_labels(inp.timing, row_min, row_max).into_iter().partition(|i| i.1.left_side());
 
     // Etiquetas en la misma fila se apilan horizontalmente.
     let mut boxes = Vec::new();

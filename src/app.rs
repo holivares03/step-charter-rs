@@ -3325,6 +3325,8 @@ impl App {
                         let mode = if self.view.minimap_density { "densidad" } else { "notas" };
                         ui.weak(format!("Minimapa en modo {} (cada modo tiene su propio zoom):", mode));
                         ui.checkbox(self.view.minimap_fit_mut(), "Todo el chart en pantalla (sin desplazamiento)");
+                        ui.checkbox(&mut self.view.minimap_tempo, "Marcar los cambios de BPM y de gimmicks")
+                            .on_hover_text("A la izquierda de los carriles, BPM, stops, delays y warps; a la derecha, speeds, scrolls y fakes. Con el mouse quieto sobre una marca se ve qué cambio es.");
                         let fit = self.view.minimap_fit_active();
                         ui.add_enabled(
                             !fit,
@@ -3863,11 +3865,21 @@ impl App {
                             let s = self.view.minimap_scale_active() as f64;
                             Some(if time_axis { s } else { s * 0.5 })
                         },
+                        timing: self.view.minimap_tempo.then(|| song.chart_timing(self.chart_idx)),
                     };
                     let map = minimap::draw(&ui.painter_at(rect), rect, &input);
-                    (map, view, cursor)
+                    // Con el mouse quieto sobre una marca de tempo, qué cambio es.
+                    let hover = response
+                        .hover_pos()
+                        .filter(|_| !response.is_pointer_button_down_on())
+                        .and_then(|p| minimap::tempo_hover_text(&map, &input, p.y));
+                    (map, view, cursor, hover)
                 };
-                let (map, view, cursor) = info;
+                let (map, view, cursor, hover) = info;
+                let response = match hover {
+                    Some(text) => response.on_hover_text_at_pointer(text),
+                    None => response,
+                };
 
                 // Click o arrastre: centrar la vista en el mouse.
                 if response.is_pointer_button_down_on() {
