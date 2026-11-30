@@ -328,6 +328,22 @@ impl TimingData {
     pub fn build_table(&self) -> TimingTable {
         TimingTable::new(self)
     }
+
+    /// Timing de un chart nuevo hecho a partir del timing de la canción (`self`) y el del chart
+    /// actual (`chart`): con `bpms`, los cambios de BPM del chart; con `gimmicks`, sus stops,
+    /// delays, warps, compases, ticks, combos, speeds, scrolls, fakes y labels. Lo que no se
+    /// copia queda como en la canción. `None` si queda igual al de la canción (el chart nuevo
+    /// usa ése, sin timing propio).
+    pub fn for_new_chart(&self, chart: &TimingData, bpms: bool, gimmicks: bool) -> Option<TimingData> {
+        let mut td = self.clone();
+        if bpms {
+            td.bpms = chart.bpms.clone();
+        }
+        if gimmicks {
+            td = TimingData { offset: td.offset, bpms: td.bpms, ..chart.clone() };
+        }
+        (td != *self).then_some(td)
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -720,6 +736,36 @@ pub fn end_row(last_note_row: i32, td: &TimingData, table: &TimingTable, music_l
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn new_chart_timing() {
+        let song = TimingData {
+            offset: -0.1,
+            bpms: vec![BpmSeg { row: 0, bpm: 150.0 }],
+            tick_counts: vec![TickSeg { row: 0, ticks: 4 }],
+            ..Default::default()
+        };
+        // El chart actual: un cambio de BPM y gimmicks (stop, scroll, label, ticks distintos).
+        let mut chart = song.clone();
+        chart.bpms.push(BpmSeg { row: 192, bpm: 75.0 });
+        chart.stops.push(StopSeg { row: 96, seconds: 0.5 });
+        chart.scrolls.push(ScrollSeg { row: 48, ratio: 2.0 });
+        chart.labels.push(LabelSeg { row: 0, text: "x".into() });
+        chart.tick_counts = vec![TickSeg { row: 0, ticks: 8 }];
+        // Por defecto: los BPM del chart, los gimmicks de la canción.
+        let td = song.for_new_chart(&chart, true, false).unwrap();
+        assert_eq!(td.bpms, chart.bpms);
+        assert_eq!((td.offset, &td.tick_counts), (-0.1, &song.tick_counts));
+        assert!(td.stops.is_empty() && td.scrolls.is_empty() && td.labels.is_empty());
+        // Con los gimmicks: todo el timing del chart.
+        assert_eq!(song.for_new_chart(&chart, true, true), Some(chart.clone()));
+        // Sólo los gimmicks: con los BPM de la canción.
+        let g = song.for_new_chart(&chart, false, true).unwrap();
+        assert_eq!((g.bpms.len(), g.stops.len(), g.tick_counts[0].ticks), (1, 1, 8));
+        // Nada que copiar, o igual a la canción: sin timing propio.
+        assert_eq!(song.for_new_chart(&chart, false, false), None);
+        assert_eq!(song.for_new_chart(&song, true, true), None);
+    }
 
     #[test]
     fn end_row_dos_segundos_despues_de_lo_ultimo() {
