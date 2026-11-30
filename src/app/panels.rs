@@ -144,7 +144,7 @@ impl App {
                     let resp = ui.selectable_label(i == self.chart_idx, RichText::new(text).monospace().color(style_color(c)));
                     let resp = resp.on_hover_text(format!(
                         "{}\n{}{}",
-                        c.style.name,
+                        c.style_name(),
                         c.display_name(),
                         if c.timing.is_some() { "\nTiene timing propio (split timing)" } else { "" }
                     ));
@@ -167,7 +167,7 @@ impl App {
                     let counts = c.counts();
                     egui::Grid::new("chart").num_columns(2).spacing([8.0, 2.0]).show(ui, |ui| {
                         ui.label("Tipo");
-                        ui.label(format!("{} ({} col.)", c.steps_type(), c.num_cols));
+                        ui.label(format!("{} ({} col.)", c.style_name(), c.num_cols)).on_hover_text(format!("#STEPSTYPE:{}", c.steps_type()));
                         ui.end_row();
                         ui.label("Nivel");
                         ui.label(format!("{} {}", c.difficulty(), c.meter()));
@@ -180,7 +180,10 @@ impl App {
                         }
                         if c.players > 1 {
                             ui.label("Jugadores");
-                            ui.label(format!("{}{}", c.players, if c.separated { " (bloques &)" } else { "" }));
+                            // Sólo si de verdad hay bloques `&` (los co-op de StepF2 dicen
+                            // #SEPARATENOTES:YES pero llevan el jugador en cada nota).
+                            let blocks = c.separated && c.notes.iter().any(|n| n.block > 0);
+                            ui.label(format!("{}{}", c.players, if blocks { " (bloques &)" } else { "" }));
                             ui.end_row();
                         }
                         ui.label("Timing");

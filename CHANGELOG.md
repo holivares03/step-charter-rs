@@ -49,6 +49,26 @@ Todos los cambios importantes de Step Charter. El formato sigue
 
   El mensaje dice cuántas notas se juntaron y cuántos holds se recortaron.
 
+### Cambiado
+- **Pump Co-op**: el double co-op de StepF2 (`pump-double-p`) se llama así, se elige con 2 a 5
+  jugadores y en la lista de charts se ve como en Pump: *CO-OP x2* … *x5* (su nivel, 50 o 99,
+  no es una dificultad). Un `pump-double-p` de un jugador se muestra como *Pump Double
+  Performance*.
+- El single co-op (`pump-single-p`) ya no se ofrece al crear un chart ni al cambiarle el tipo:
+  casi no se usa. Sus charts (los Single Performance de StepF2) se siguen abriendo y guardando
+  igual, como *Pump Single Performance*.
+- Colores de los jugadores en co-op, como el noteskin de Phoenix: P1 rojo, P2 azul, P3
+  amarillo, P4 verde y P5 rosado (antes P3 era verde, P4 amarillo y P5 morado).
+- El panel muestra el nombre del tipo de chart (*Pump Co-op*, *Pump Double*…); el steps type
+  (`pump-double-p`…) aparece al pasar el mouse.
+
+### Arreglado
+- Los charts Double Performance de StepF2 (`pump-double-p` sin `#PLAYERS` ni jugador en las
+  notas) se leían como co-op de 2 jugadores: las notas nuevas se escribían como notas de P1
+  (`{110}`) en vez de `1`. Ahora son de un jugador.
+- En los co-op que llevan el jugador en cada nota, el panel decía *Jugadores: 2 (bloques &)*
+  aunque no usan bloques `&`.
+
 ## [0.5.0] - 2026-11-30
 
 No perder trabajo y actualizarse: autoguardado con recuperación tras un cierre inesperado,

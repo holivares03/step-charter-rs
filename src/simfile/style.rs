@@ -147,8 +147,11 @@ pub static STYLES: &[Style] = &[
     Style { id: "pump-double", name: "Pump Double", short: "D", game: Game::Pump, arrows: PUMP_DOUBLE, mode: PlayerMode::Single, default_players: 1, pad_cols: 5 },
     Style { id: "pump-couple", name: "Pump Couple", short: "CP", game: Game::Pump, arrows: PUMP_DOUBLE, mode: PlayerMode::Couple, default_players: 2, pad_cols: 5 },
     Style { id: "pump-routine", name: "Pump Routine", short: "RT", game: Game::Pump, arrows: PUMP_DOUBLE, mode: PlayerMode::Shared, default_players: 2, pad_cols: 5 },
-    Style { id: "pump-single-p", name: "Pump Single Co-op", short: "SP", game: Game::Pump, arrows: PUMP_SINGLE, mode: PlayerMode::Shared, default_players: 1, pad_cols: 5 },
-    Style { id: "pump-double-p", name: "Pump Double Co-op", short: "DP", game: Game::Pump, arrows: PUMP_DOUBLE, mode: PlayerMode::Shared, default_players: 2, pad_cols: 5 },
+    // `-p` de StepF2: en `pump-single-p` sólo hay charts Single Performance de un jugador (los
+    // co-op en un pad casi no se usan); `pump-double-p` es el co-op de 2 a 5 jugadores o, sin
+    // jugadores, un Double Performance (ver `Chart::style_name`).
+    Style { id: "pump-single-p", name: "Pump Single Performance", short: "SP", game: Game::Pump, arrows: PUMP_SINGLE, mode: PlayerMode::Shared, default_players: 1, pad_cols: 5 },
+    Style { id: "pump-double-p", name: "Pump Co-op", short: "DP", game: Game::Pump, arrows: PUMP_DOUBLE, mode: PlayerMode::Shared, default_players: 2, pad_cols: 5 },
     Style { id: "dance-single", name: "Dance Single", short: "S", game: Game::Dance, arrows: DANCE_SINGLE, mode: PlayerMode::Single, default_players: 1, pad_cols: 4 },
     Style { id: "dance-double", name: "Dance Double", short: "D", game: Game::Dance, arrows: DANCE_DOUBLE, mode: PlayerMode::Single, default_players: 1, pad_cols: 4 },
     Style { id: "dance-couple", name: "Dance Couple", short: "CP", game: Game::Dance, arrows: DANCE_DOUBLE, mode: PlayerMode::Couple, default_players: 2, pad_cols: 4 },
@@ -189,3 +192,12 @@ pub fn for_steps_type(id: &str, cols: usize) -> Style {
 pub fn pump_styles() -> impl Iterator<Item = &'static Style> {
     STYLES.iter().filter(|s| s.game == Game::Pump)
 }
+
+/// ¿Se ofrece al crear un chart o cambiarle el tipo? `pump-single-p` no (no se usa para co-op);
+/// sus charts se siguen leyendo y guardando igual.
+pub fn offered(s: &Style) -> bool {
+    s.id != "pump-single-p"
+}
+
+/// Jugadores de un chart co-op (`pump-double-p`).
+pub const COOP_PLAYERS: std::ops::RangeInclusive<u8> = 2..=5;

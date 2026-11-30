@@ -193,8 +193,8 @@ nuevas, y en la [sección 13](#13-hoja-de-ruta), la hoja de ruta de las próxima
 ## 11. Extras de Step Charter que no tiene ArrowVortex (ya hechos)
 
 - ✅ Formato de notas StepF2/StepP1: `{110}`, `{2m8}`, `{2|n|1|0}`; los tipos desconocidos se conservan.
-- ✅ Co-op de StepF2: `pump-single-p` / `pump-double-p` con `#PLAYERS`, bloques `&` (`#SEPARATENOTES`).
-- ✅ Colores e insignia con el número de jugador en cada nota co-op.
+- ✅ Pump Co-op (`pump-double-p` de StepF2): de 2 a 5 jugadores con `#PLAYERS`, el jugador en cada nota o en bloques `&` (`#SEPARATENOTES`); en la lista, CO-OP x2 … x5. Los `-p` de un jugador son Single y Double Performance (`pump-single-p` no se ofrece al crear charts).
+- ✅ Colores e insignia con el número de jugador en cada nota co-op: P1 rojo, P2 azul, P3 amarillo, P4 verde y P5 rosado, como el noteskin de Phoenix.
 - ✅ Co-op: ver un solo jugador (los demás atenuados; las notas nuevas van a él) y aviso de choques entre jugadores (dos en la misma flecha: mismo panel y fila, o una nota en el hold de otro), marcados en rojo y con ◀ ▶ para recorrerlos. Para cualquier número de jugadores.
 - ✅ Noteskins pump de StepMania/XSanity/StepF2, con sprite sheets animados, `.redir`, fallback a `default` y noteskins "rhythm" coloreados por cuantización y, en co-op, el noteskin de cada jugador según `#PRELOADNOTESKIN`.
 - ✅ Importar noteskins del simulador instalado (*Vista → Noteskin → Importar…*): busca XSanity, StepF2/P1, StepMania, ITGmania u OutFox en las unidades, o una carpeta elegida, y los copia a la carpeta de datos de la app. No se distribuyen noteskins de terceros.
@@ -260,6 +260,7 @@ Propuestas iniciales (se pueden quitar o reordenar):
 - [x] Seleccionar las cajas de BPM, scrolls, warps… en el notefield para cambiar su valor y copiarlas sin seleccionar las flechas.
 - [x] Actualizador: avisar cuando hay una versión nueva y actualizar desde la app (0.5.0).
 - [x] Ver los cambios de BPM y de gimmicks (speeds, scrolls, etc.) en el minimapa.
+- [x] Quitar el single co-op (casi no se usa) y llamar «Pump Co-op» al double co-op, con 2 a 5 jugadores y los colores del noteskin de Phoenix (rojo, azul, amarillo, verde y rosado).
 - [ ] Aplicación en inglés (justo antes de la 1.0).
 - [ ] Exportar un video del chart (experimental, en la 1.0).
 

@@ -101,7 +101,10 @@ pub fn finish_chart(
 
     let tag_players: u8 = get("PLAYERS").and_then(|p| p.parse().ok()).unwrap_or(0);
     let max_note_player = parsed.iter().map(|n| n.player).max().unwrap_or(0);
-    let players = tag_players.max(max_note_player).max(style.default_players).max(if separated { blocks as u8 } else { 1 });
+    // Un `-p` sin #PLAYERS ni jugador en las notas es de un jugador (Single o Double
+    // Performance), no un co-op.
+    let base = if steps_type.ends_with("-p") { 1 } else { style.default_players };
+    let players = tag_players.max(max_note_player).max(base).max(if separated { blocks as u8 } else { 1 });
 
     let mut timing = timing;
     if let Some(td) = timing.as_mut() {
@@ -280,6 +283,25 @@ mod tests {
         let td = s.charts[1].timing.as_ref().unwrap();
         assert_eq!(td.bpms[0].bpm, 71.0);
         assert_eq!(td.offset, -0.129);
+    }
+
+    #[test]
+    fn performance_and_coop_charts() {
+        let chart = |extra: &str, notes: &str| {
+            let text = format!("#VERSION:0.83;\n#TITLE:X;\n#BPMS:0.000000=120.000000;\n#NOTEDATA:;\n#STEPSTYPE:pump-double-p;\n#METER:4;\n{}#NOTES:\n{}\n;\n", extra, notes);
+            load_str(&text).charts.remove(0)
+        };
+        // Double Performance: sin #PLAYERS ni jugador en las notas.
+        let dp = chart("", "0010000000");
+        assert_eq!(dp.players, 1);
+        assert!(!dp.is_coop());
+        assert_eq!(dp.style_name(), "Pump Double Performance");
+        assert_eq!(dp.short_name(), "DP4");
+        // Co-op: con #PLAYERS o con el jugador en las notas.
+        let coop = chart("#PLAYERS:3;\n", "00{110}0000000");
+        assert_eq!((coop.players, coop.is_coop(), coop.style_name()), (3, true, "Pump Co-op"));
+        assert_eq!(coop.short_name(), "CO-OP x3");
+        assert_eq!(chart("", "00{120}0000000").players, 2);
     }
 
     #[test]
