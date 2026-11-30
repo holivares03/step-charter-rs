@@ -685,26 +685,23 @@ impl ScrollMap {
     }
 }
 
-/// Última fila hasta la que se puede mover el cursor (como `getEndRow` de ArrowVortex): lo
-/// más lejano entre la última nota, el último segmento de timing y el final de la música,
-/// redondeado al compás siguiente con al menos medio compás de margen (o, si ese compás queda
-/// a más de 10 s, al beat siguiente con al menos medio beat).
+/// Margen después de la última nota, el último cambio de tempo o el final de la música.
+pub const END_MARGIN_SECS: f64 = 2.0;
+
+/// Fila final del chart: hasta ahí llegan el cursor y el minimapa, y ahí se detiene la
+/// reproducción. Es lo más tarde entre la última nota, el último segmento de timing y el
+/// final de la música, más `END_MARGIN_SECS`.
+///
+/// ArrowVortex (`getEndRow`) redondea al compás siguiente; con BPM lentos eso deja varios
+/// segundos de chart vacío después de donde termina la reproducción, así que aquí el margen
+/// es en tiempo.
 pub fn end_row(last_note_row: i32, td: &TimingData, table: &TimingTable, music_len: Option<f64>) -> i32 {
-    let mut end = last_note_row.max(td.last_segment_row()).max(0);
+    let mut end_time = table.time_at_row(last_note_row.max(td.last_segment_row()).max(0));
     if let Some(len) = music_len.filter(|l| *l > 0.0) {
-        end = end.max(beat_to_row(table.beat_at_time(len)));
+        end_time = end_time.max(len);
     }
-    let round_up = |unit: i32| {
-        let r = end + unit * 3 / 2 - 1;
-        r - r.rem_euclid(unit)
-    };
-    let beat_row = round_up(ROWS_PER_BEAT);
-    let measure_row = round_up(ROWS_PER_MEASURE);
-    if table.time_at_row(measure_row) - table.time_at_row(end) < 10.0 {
-        measure_row
-    } else {
-        beat_row
-    }
+    let beat = table.beat_at_time(end_time + END_MARGIN_SECS);
+    (beat * ROWS_PER_BEAT as f64).ceil() as i32
 }
 
 #[cfg(test)]
@@ -712,22 +709,25 @@ mod tests {
     use super::*;
 
     #[test]
-    fn end_row_like_arrowvortex() {
+    fn end_row_dos_segundos_despues_de_lo_ultimo() {
+        // 120 BPM: 2 s = 4 beats.
         let td = TimingData { bpms: vec![BpmSeg { row: 0, bpm: 120.0 }], ..Default::default() };
         let table = td.build_table();
-        // Última nota justo al inicio del compás 10: termina en el 11 (un compás de margen).
+        // Última nota en el compás 10 (20 s): el final queda 4 beats después.
         assert_eq!(end_row(10 * ROWS_PER_MEASURE, &td, &table, None), 11 * ROWS_PER_MEASURE);
-        // A mitad del compás 10: también el 11 (medio compás de margen).
-        assert_eq!(end_row(10 * ROWS_PER_MEASURE + 96, &td, &table, None), 11 * ROWS_PER_MEASURE);
-        // La música manda si termina después (120 BPM: 60 s = 120 beats = compás 30).
-        assert_eq!(end_row(0, &td, &table, Some(60.0)), 31 * ROWS_PER_MEASURE);
+        // La música manda si termina después (60 s → 62 s = beat 124).
+        assert_eq!(end_row(0, &td, &table, Some(60.0)), 124 * ROWS_PER_BEAT);
         // Un segmento de timing más lejano también cuenta.
         let mut td2 = td.clone();
         td2.labels.push(LabelSeg { row: 50 * ROWS_PER_MEASURE, text: "fin".into() });
-        assert_eq!(end_row(0, &td2, &td2.build_table(), None), 51 * ROWS_PER_MEASURE);
-        // Con un BPM muy lento el compás queda a más de 10 s: se redondea al beat.
-        let slow = TimingData { bpms: vec![BpmSeg { row: 0, bpm: 10.0 }], ..Default::default() };
-        assert_eq!(end_row(4 * ROWS_PER_BEAT, &slow, &slow.build_table(), None), 5 * ROWS_PER_BEAT);
+        assert_eq!(end_row(0, &td2, &td2.build_table(), Some(60.0)), 51 * ROWS_PER_MEASURE);
+        // Con un BPM lento (como D5 de Rolling Christmas, 17,75) no se agrega un compás entero:
+        // el final queda 2 s después de la música, ni más ni menos.
+        let slow = TimingData { bpms: vec![BpmSeg { row: 0, bpm: 17.75 }], ..Default::default() };
+        let st = slow.build_table();
+        let end = end_row(4 * ROWS_PER_BEAT, &slow, &st, Some(99.192));
+        let t = st.time_at_row(end);
+        assert!(t >= 99.192 + END_MARGIN_SECS && t < 99.192 + END_MARGIN_SECS + 0.1, "{}", t);
     }
 
     fn td(bpms: &str, stops: &str, delays: &str, warps: &str, offset: f64) -> TimingData {

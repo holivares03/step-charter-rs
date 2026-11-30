@@ -345,7 +345,6 @@ pub struct App {
     allow_close: bool,
     layout: Option<Layout>,
     last_title: String,
-    play_end: f64,
     /// Región seleccionada.
     selection: Option<Selection>,
     /// Fila donde empezó una selección con Tab (se cierra con otro Tab).
@@ -574,7 +573,6 @@ impl App {
             allow_close: false,
             layout: None,
             last_title: String::new(),
-            play_end: 0.0,
             selection: None,
             sel_anchor: None,
             drag_start: None,
@@ -1172,7 +1170,6 @@ impl App {
         let audio_end = self.music.as_ref().map(|m| self.table.beat_at_time(m.duration())).unwrap_or(0.0);
         let end = last_beat.max(audio_end).ceil() as i64 + 4;
         let beat_ticks: Vec<f64> = (0..end.min(20000)).map(|b| self.table.time_at_beat(b as f64)).collect();
-        self.play_end = note_ticks.last().copied().unwrap_or(0.0).max(self.music.as_ref().map(|m| m.duration()).unwrap_or(0.0)) + 2.0;
         self.audio.set_ticks(note_ticks, beat_ticks);
     }
 
@@ -1185,8 +1182,8 @@ impl App {
         self.cursor_time = self.table.time_at_beat(beat);
     }
 
-    /// Última fila a la que llega el cursor: la última nota, el último cambio de tempo o el
-    /// final de la música, más un margen hasta el compás siguiente.
+    /// Fila final: la última nota, el último cambio de tempo o el final de la música, más 2 s.
+    /// Hasta ahí llegan el cursor y el minimapa, y ahí se detiene la reproducción.
     fn end_row(&self) -> i32 {
         let (Some(chart), Some(td)) = (self.chart(), self.timing()) else { return 0 };
         let music = self.music.as_ref().map(|m| m.duration());
@@ -4097,9 +4094,10 @@ impl App {
 
         // Reproducción: el cursor sigue al audio.
         if self.audio.is_playing() {
-            // Se detiene al final del preview, después de la última nota o en la fila final.
+            // Se detiene al final del preview o en la fila final, el mismo tope que tiene el
+            // cursor: al terminar, no se puede bajar más.
             let end_time = self.table.time_at_row(self.end_row());
-            let stop_at = self.preview_stop.unwrap_or(self.play_end).min(end_time);
+            let stop_at = self.preview_stop.unwrap_or(end_time).min(end_time);
             let t = self.audio.time();
             self.set_cursor_time(t.min(stop_at));
             if t > stop_at {
