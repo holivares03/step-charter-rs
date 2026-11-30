@@ -11,6 +11,11 @@ use crate::simfile::style::{Arrow, Game, PlayerMode};
 use crate::simfile::timing::{row_to_beat, ScrollMap, TimingData, TimingTable, ROWS_PER_BEAT, ROWS_PER_MEASURE};
 use crate::simfile::Chart;
 
+/// Tamaño de las notas que se muestra como 1: el que en las versiones anteriores era 1,3.
+pub const NOTE_SIZE_UNIT: f32 = 1.3;
+pub const NOTE_SIZE_MIN: f32 = 0.25;
+pub const NOTE_SIZE_MAX: f32 = 2.0;
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ViewSettings {
@@ -25,8 +30,12 @@ pub struct ViewSettings {
     pub show_gimmick_zones: bool,
     /// Píxeles por beat (en la vista por tiempo: píxeles por segundo = zoom * 2).
     pub zoom: f32,
-    /// Escala de las notas (1.0 = 64 px).
-    pub note_scale: f32,
+    /// Tamaño de las notas: 1 = normal (columnas de 78 px en pump y 83 px en dance).
+    pub note_size: f32,
+    /// Escala de las versiones anteriores (1.0 = 64 px): sólo se lee, para pasarla a
+    /// `note_size` (ver `migrate`).
+    #[serde(rename = "note_scale", skip_serializing)]
+    pub legacy_note_scale: f32,
     /// Distancia en píxeles de los receptores al borde (arriba, o abajo si es reverse).
     pub receptor_offset: f32,
     pub reverse: bool,
@@ -107,7 +116,8 @@ impl Default for ViewSettings {
             apply_speeds: true,
             show_gimmick_zones: true,
             zoom: 160.0,
-            note_scale: 0.75,
+            note_size: 1.0,
+            legacy_note_scale: 0.0,
             receptor_offset: 140.0,
             reverse: false,
             show_waveform: true,
@@ -175,6 +185,27 @@ impl StatusItems {
             (&mut self.audio, "Volumen y velocidad"),
             (&mut self.ticks, "Ticks"),
         ]
+    }
+}
+
+impl ViewSettings {
+    /// Pasa la escala de las notas de las versiones anteriores (1.0 = 64 px) al tamaño actual
+    /// (1 = el 1,3 de antes), así las notas se ven del mismo tamaño que antes.
+    pub fn migrate(&mut self) {
+        if self.legacy_note_scale > 0.0 {
+            self.note_size = (self.legacy_note_scale / NOTE_SIZE_UNIT).clamp(NOTE_SIZE_MIN, NOTE_SIZE_MAX);
+            self.legacy_note_scale = 0.0;
+        }
+    }
+
+    /// Escala en píxeles de las notas (1.0 = 64 px).
+    pub fn note_px_scale(&self) -> f32 {
+        self.note_size * NOTE_SIZE_UNIT
+    }
+
+    /// Agranda o achica las notas por `factor`, dentro de los límites.
+    pub fn scale_notes(&mut self, factor: f32) {
+        self.note_size = (self.note_size * factor).clamp(NOTE_SIZE_MIN, NOTE_SIZE_MAX);
     }
 }
 
@@ -260,7 +291,7 @@ impl Layout {
             Some(m) if input_view.apply_speeds => m.speed_at(cursor_beat, cursor_time),
             _ => 1.0,
         };
-        let col_w = if pump { 60.0 } else { 64.0 } * input_view.note_scale;
+        let col_w = if pump { 60.0 } else { 64.0 } * input_view.note_px_scale();
         let field_w = col_w * num_cols as f32;
         let left = rect.center().x - field_w * 0.5;
         let (base_y, dir) = if input_view.reverse {
@@ -372,7 +403,7 @@ pub fn draw(painter: &Painter, rect: Rect, inp: &FieldInput) -> Layout {
     let num_cols = chart.num_cols.max(1);
     let mut lay = Layout::new(rect, num_cols, view, pump, inp.cursor_time, inp.cursor_beat, inp.scroll.clone());
     let table = inp.table;
-    let scale = view.note_scale;
+    let scale = view.note_px_scale();
     let note_size = 64.0 * scale;
     let small_font = FontId::proportional(11.0);
 
@@ -1131,5 +1162,25 @@ mod tests {
             *on = false;
         }
         assert!(!s.snap && !s.audio);
+    }
+
+    #[test]
+    fn tamano_de_notas_de_antes() {
+        // 1,3 en la escala vieja es el 1 de ahora; 1,5 se ve igual que antes (1,15…).
+        let mut v: ViewSettings = serde_json::from_str(r#"{"note_scale": 1.3}"#).unwrap();
+        v.migrate();
+        assert!((v.note_size - 1.0).abs() < 1e-6);
+        assert!((v.note_px_scale() - 1.3).abs() < 1e-6);
+        let mut v: ViewSettings = serde_json::from_str(r#"{"note_scale": 1.5}"#).unwrap();
+        v.migrate();
+        assert!((v.note_px_scale() - 1.5).abs() < 1e-5);
+        // Sin el valor viejo, queda el tamaño normal; y el viejo ya no se guarda.
+        let mut v: ViewSettings = serde_json::from_str("{}").unwrap();
+        v.migrate();
+        assert_eq!(v.note_size, 1.0);
+        let json = serde_json::to_string(&v).unwrap();
+        assert!(json.contains("note_size") && !json.contains("note_scale"));
+        v.scale_notes(100.0);
+        assert_eq!(v.note_size, NOTE_SIZE_MAX);
     }
 }

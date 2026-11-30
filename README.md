@@ -116,7 +116,7 @@ ventana.
 | Ctrl+↑ / Ctrl+↓ | Inicio / final del stream |
 | F5 / F6 | Chart anterior / siguiente |
 | + / − , Ctrl+rueda | Zoom |
-| Ctrl + / Ctrl − | Tamaño de las notas |
+| Ctrl + / Ctrl −, Ctrl+Alt+rueda | Tamaño de las notas (1 = normal) |
 | 1..9, 0 | Nota en la columna (mantener + mover = hold) |
 | Shift+1..0 / Alt+1..0 | Roll / mina |
 | Shift+J | Avanzar el cursor un snap al poner una nota (activar / desactivar) |

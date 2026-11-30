@@ -74,7 +74,7 @@ nuevas, y en la [sección 13](#13-hoja-de-ruta), la hoja de ruta de las próxima
 | Vista por tiempo (C-mod) | ✅ | |
 | Vista por filas (X-mod) | ✅ | |
 | Zoom | ✅ | |
-| Escala de las notas | ✅ | |
+| Escala de las notas | ✅ | 1 = tamaño normal (de 0,25 a 2); Ctrl + / Ctrl −, Ctrl+Alt+rueda o *Vista* |
 | Restablecer el zoom | ✅ | *Vista → Restablecer el zoom y el tamaño de las notas*; también hay deslizadores en *Vista* (como el diálogo de zoom de ArrowVortex) |
 | Reverse scroll | ✅ | |
 | Posición de los receptores | 🟡 | Sólo la vertical |
@@ -91,7 +91,7 @@ nuevas, y en la [sección 13](#13-hoja-de-ruta), la hoja de ruta de las próxima
 | Noteskin clásico por cuantización | ❌ | |
 | Chart preview (vista como en el juego) | ✅ | Vista de juego (Shift+G): `#SCROLLS` y `#SPEEDS` como en StepMania 5; al reproducir, los stops congelan y los warps saltan |
 | Notefield de vista previa al lado (C-mod, X-mod o variable con los speeds) | ❌ | La vista de juego reemplaza al notefield principal; no hay un segundo panel. De la versión actual de ArrowVortex |
-| Minimapa (notas / densidad) | ✅ | Panel derecho a escala fija que se desplaza con el chart; click/arrastre para navegar, rueda por compás, Ctrl+rueda para zoom (Shift+M) |
+| Minimapa (notas / densidad) | ✅ | Panel derecho a escala fija que se desplaza con el chart; click/arrastre para navegar, rueda por compás, Ctrl+rueda sobre el minimapa para su escala (Shift+M) |
 | Barra de estado (chart, snap, BPM, fila, beat, compás, posición del mouse, tiempo, modo, scroll, speed) | ✅ | *Vista → Barra de estado* elige qué se ve; la posición del mouse (compás, beat y tiempo) aparece con el mouse sobre el notefield; speed y scroll, en la vista de juego. Posición del mouse, scroll y speed son de la versión actual de ArrowVortex |
 | Brillo de receptores al pasar las notas | ✅ | También destellan en cada beat al reproducir |
 | Notas en warps / fakes marcadas | ✅ | Se dibujan atenuadas |
