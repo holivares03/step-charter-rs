@@ -36,7 +36,7 @@ nuevas, y en la [sección 13](#13-hoja-de-ruta), la hoja de ruta de las próxima
 
 | Función | Estado | Notas |
 |---|---|---|
-| Lista de charts | ✅ | Panel lateral y menú *Chart* (en ArrowVortex es un diálogo, Shift+L) |
+| Lista de charts | ✅ | Panel lateral, con *+ Nuevo*, ◀ ▶ (F5/F6), *Propiedades* y *Borrar* (en ArrowVortex es un diálogo, Shift+L, y un menú *Chart*) |
 | Chart anterior / siguiente (F5/F6) | ✅ | |
 | Nuevo chart | ✅ | Shift+N; puede copiar las notas o el timing propio del chart actual |
 | Borrar chart | ✅ | Ctrl+Supr, con confirmación y deshacer |

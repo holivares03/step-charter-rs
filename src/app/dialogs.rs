@@ -359,7 +359,7 @@ impl App {
         let mut delete = false;
         egui::Window::new("Propiedades del chart").open(&mut open).resizable(false).default_width(340.0).show(ctx, |ui| {
             let Some(chart) = self.song.as_ref().and_then(|s| s.charts.get(self.chart_idx)) else {
-                ui.label("No hay chart. Crea uno con Chart → Nuevo chart (Shift+N).");
+                ui.label("No hay chart. Crea uno con «+ Nuevo» en el panel izquierdo (Shift+N).");
                 return;
             };
             ui.label(RichText::new(chart.display_name()).color(style_color(chart)).strong());

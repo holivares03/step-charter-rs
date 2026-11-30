@@ -59,6 +59,10 @@ Todos los cambios importantes de Step Charter. El formato sigue
   empezar y al restablecer (antes era 0,75). El tamaño que ya tenías guardado se convierte, así
   las notas se ven igual que antes. Va de 0,25 a 2.
 
+- Sin menú *Chart*: repetía lo que ya está en el panel izquierdo (lista de charts, *+ Nuevo*,
+  *Propiedades* y *Borrar*). El panel suma ◀ ▶ para el chart anterior y el siguiente (F5/F6),
+  lo único que sólo estaba en el menú. Los atajos siguen igual.
+
 ### Arreglado
 - En *Vista*, el deslizador de la escala del minimapa decía *Escala (Ctrl+rueda)* justo encima
   del zoom, y Ctrl+rueda sobre el chart cambia el zoom. Ahora dice *Escala del minimapa* (y que
