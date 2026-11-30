@@ -46,7 +46,7 @@ escrito en Rust y **basado profundamente en [ArrowVortex](https://github.com/uvc
   crea un hold; con Shift, un roll), minas con Alt, jugador activo en co-op (`/`),
   deshacer/rehacer, selección por región (Tab, mouse, Ctrl+A) y por tipo de nota
   (pasos, saltos, minas, holds, rolls, fakes, cuantización, jugador), copiar/cortar/pegar,
-  borrar y espejo horizontal/vertical/completo.
+  pegar sin borrar lo que ya hay (Ctrl+Shift+V), borrar y espejo horizontal/vertical/completo.
 - **Transformar notas** (*Editar*): convertir notas ↔ minas, fakes y lifts, holds → pasos o
   minas y holds ↔ rolls (tecla º, bajo Esc); escalar 2:1, 3:2, 4:3, 1:2, 2:3 y 3:4; cambiar de
   lado (en double, del pad de P1 al de P2) y, en co-op, pasar la selección al jugador
@@ -135,6 +135,7 @@ ventana.
 | Ctrl+A / Esc | Seleccionar todo / quitar selección |
 | Ctrl+Shift+A | Seleccionar todo, también los cambios de tempo |
 | Ctrl+C / Ctrl+X / Ctrl+V / Supr | Copiar / cortar / pegar / borrar (notas y cajas de tempo) |
+| Ctrl+Shift+V | Pegar sin borrar lo que ya hay en la región (*Insert Paste*) |
 | Y / T / G | Espejo horizontal / vertical / completo |
 | º (bajo Esc) | Holds ↔ rolls en la selección |
 | Shift+T | Editor de tempo y sincronía |

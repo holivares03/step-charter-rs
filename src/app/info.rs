@@ -174,6 +174,7 @@ impl App {
                     ("Shift+Inicio / Shift+Fin", "Seleccionar antes / después del cursor"),
                     ("Ctrl+Inicio / Ctrl+Fin", "Ir al inicio / final de la selección"),
                     ("Ctrl+C / Ctrl+X / Ctrl+V", "Copiar / cortar / pegar en el cursor (notas y cajas de tempo)"),
+                    ("Ctrl+Shift+V", "Pegar sin borrar lo que ya hay en la región (Insert Paste)"),
                     ("Supr", "Borrar la selección (notas y cajas de tempo)"),
                     ("Y / T / G", "Espejo horizontal / vertical / completo"),
                     ("º (tecla bajo Esc)", "Holds ↔ rolls en la selección"),

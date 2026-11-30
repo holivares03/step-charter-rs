@@ -118,7 +118,15 @@ impl App {
                     }
                     if ui.add_enabled(self.clipboard.is_some(), egui::Button::new("Pegar en el cursor").shortcut_text("Ctrl+V")).clicked() {
                         ui.close_menu();
-                        self.paste(None);
+                        self.paste(None, false);
+                    }
+                    if ui
+                        .add_enabled(self.clipboard.is_some(), egui::Button::new("Pegar sin borrar (Insert Paste)").shortcut_text("Ctrl+Shift+V"))
+                        .on_hover_text("Pega en el cursor sin borrar las notas que ya hay en la región")
+                        .clicked()
+                    {
+                        ui.close_menu();
+                        self.paste(None, true);
                     }
                     if ui.add_enabled(has_any, egui::Button::new("Borrar selección").shortcut_text("Supr")).clicked() {
                         ui.close_menu();
