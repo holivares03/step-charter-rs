@@ -16,7 +16,7 @@ escrito en Rust y **basado profundamente en [ArrowVortex](https://github.com/uvc
 - **Lectura de `.ssc` y `.sm`**, incluido el split timing (timing propio por chart), que usan
   5706 de los 7113 charts de la biblioteca de prueba.
 - **Estilos**: `pump-single` (5), `pump-halfdouble` (6), `pump-double` (10), `pump-couple` y
-  `pump-routine` (10) y **Pump Co-op** (`pump-double-p` de StepF2, de 2 a 5 jugadores con
+  `pump-routine` (10, de StepMania 5: en Pump no se usan) y **Pump Co-op** (`pump-double-p` de StepF2, de 2 a 5 jugadores con
   `#PLAYERS`, que en la lista de charts se ven como CO-OP x2 … x5). Los Single y Double
   Performance de StepF2 (`pump-single-p` y `pump-double-p` de un jugador) se leen y se guardan.
   Los charts dance también cargan (con un noteskin vectorial).

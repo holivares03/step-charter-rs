@@ -50,6 +50,9 @@ Todos los cambios importantes de Step Charter. El formato sigue
   El mensaje dice cuántas notas se juntaron y cuántos holds se recortaron.
 
 ### Cambiado
+- *Pump Couple* y *Pump Routine* dicen que son estilos de StepMania 5 (en Pump, XSanity y StepF2
+  no se usan: el co-op es *Pump Co-op*) y van al final de la lista de tipos; al pasar el mouse,
+  una nota explica cada uno.
 - **Pump Co-op**: el double co-op de StepF2 (`pump-double-p`) se llama así, se elige con 2 a 5
   jugadores y en la lista de charts se ve como en Pump: *CO-OP x2* … *x5* (su nivel, 50 o 99,
   no es una dificultad). Un `pump-double-p` de un jugador se muestra como *Pump Double
