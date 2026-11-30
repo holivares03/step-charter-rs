@@ -120,7 +120,7 @@ ventana.
 | F5 / F6 | Chart anterior / siguiente |
 | + / − , Ctrl+rueda | Zoom |
 | Ctrl + / Ctrl −, Ctrl+Alt+rueda | Tamaño de las notas (1 = normal) |
-| 1..9, 0 | Nota en la columna (mantener + mover = hold) |
+| 1..9, 0 | Nota en la columna (mantener + mover el cursor = hold, hacia abajo o hacia arriba) |
 | Shift+1..0 / Alt+1..0 | Roll / mina |
 | Shift+J | Avanzar el cursor un snap al poner una nota (activar / desactivar) |
 | / | Co-op: jugador activo o, con selección, pasarla al jugador siguiente |
