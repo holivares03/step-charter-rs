@@ -3260,42 +3260,6 @@ impl App {
                         self.tempo_tool(t);
                     }
                 });
-                ui.menu_button("Chart", |ui| {
-                    if ui.add(egui::Button::new("Anterior").shortcut_text("F5")).clicked() {
-                        self.select_chart(self.chart_idx.saturating_sub(1));
-                    }
-                    if ui.add(egui::Button::new("Siguiente").shortcut_text("F6")).clicked() {
-                        self.select_chart(self.chart_idx + 1);
-                    }
-                    ui.separator();
-                    let has_song = self.song.is_some();
-                    let has_chart = self.chart().is_some();
-                    if ui.add_enabled(has_song, egui::Button::new("Nuevo chart...").shortcut_text("Shift+N")).clicked() {
-                        ui.close_menu();
-                        self.open_new_chart();
-                    }
-                    if ui.add_enabled(has_chart, egui::Button::new("Propiedades del chart...").shortcut_text("Shift+C")).clicked() {
-                        ui.close_menu();
-                        self.show_chart_props = true;
-                    }
-                    if ui.add_enabled(has_chart, egui::Button::new("Borrar chart...").shortcut_text("Ctrl+Supr")).clicked() {
-                        ui.close_menu();
-                        self.ask_delete_chart();
-                    }
-                    ui.separator();
-                    let mut select = None;
-                    if let Some(song) = &self.song {
-                        for (i, c) in song.charts.iter().enumerate() {
-                            if ui.selectable_label(i == self.chart_idx, RichText::new(c.display_name()).color(style_color(c))).clicked() {
-                                select = Some(i);
-                            }
-                        }
-                    }
-                    if let Some(i) = select {
-                        ui.close_menu();
-                        self.select_chart(i);
-                    }
-                });
                 ui.menu_button("Vista", |ui| {
                     ui.checkbox(&mut self.view.time_based, "Vista basada en tiempo (Shift+V)");
                     let mut game = self.view.apply_scrolls && !self.view.time_based;
@@ -3555,6 +3519,7 @@ impl App {
 
                 let mut open_song_props = false;
                 let mut open_new = false;
+                let mut step_chart: i32 = 0;
                 let mut open_chart_props = false;
                 let mut ask_delete = false;
                 if ui.small_button("Editar propiedades (Shift+P)").clicked() {
@@ -3565,6 +3530,13 @@ impl App {
                     ui.strong(format!("Charts ({})", song.charts.len()));
                     if ui.small_button("+ Nuevo").on_hover_text("Nuevo chart (Shift+N)").clicked() {
                         open_new = true;
+                    }
+                    let n = song.charts.len();
+                    if ui.add_enabled(self.chart_idx > 0, egui::Button::new("◀").small()).on_hover_text("Chart anterior (F5)").clicked() {
+                        step_chart = -1;
+                    }
+                    if ui.add_enabled(self.chart_idx + 1 < n, egui::Button::new("▶").small()).on_hover_text("Chart siguiente (F6)").clicked() {
+                        step_chart = 1;
                     }
                 });
                 if song.charts.is_empty() {
@@ -3675,6 +3647,9 @@ impl App {
                 }
                 if let Some(i) = select {
                     self.select_chart(i);
+                }
+                if step_chart != 0 {
+                    self.select_chart((self.chart_idx as i32 + step_chart).max(0) as usize);
                 }
                 if let Some(code) = quick_select {
                     self.select_by_code(code);
@@ -3957,7 +3932,7 @@ impl App {
                 return;
             };
             let Some(chart) = song.charts.get(self.chart_idx) else {
-                painter.text(rect.center(), egui::Align2::CENTER_CENTER, "Esta canción no tiene charts: Chart → Nuevo chart (Shift+N)", egui::FontId::proportional(20.0), Color32::from_gray(140));
+                painter.text(rect.center(), egui::Align2::CENTER_CENTER, "Esta canción no tiene charts: «+ Nuevo» en el panel izquierdo (Shift+N)", egui::FontId::proportional(20.0), Color32::from_gray(140));
                 return;
             };
             let input = FieldInput {
