@@ -1,0 +1,585 @@
+//! Paneles de la ventana principal: panel izquierdo, barra de estado, minimapa y notefield.
+
+use std::time::Instant;
+
+use egui::{Color32, Event, RichText};
+
+use super::{App, fmt_ratio, fmt_time, style_color};
+use crate::edit;
+use crate::minimap::{self, MinimapInput};
+use crate::notefield::{self, FieldInput, Layout};
+use crate::noteskin;
+use crate::simfile::style::Game;
+use crate::simfile::timing::{beat_to_row, row_to_beat, ScrollMap, ROWS_PER_MEASURE};
+use crate::simfile::SimFormat;
+
+impl App {
+    pub(super) fn side_panel(&mut self, ctx: &egui::Context) {
+        if !self.show_side {
+            return;
+        }
+        egui::SidePanel::left("side").resizable(true).default_width(310.0).show(ctx, |ui| {
+            egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+                let Some(song) = self.song.as_ref() else {
+                    ui.add_space(8.0);
+                    ui.heading(crate::APP_NAME);
+                    ui.label("Abre un archivo .ssc o .sm con Ctrl+O, desde Archivo → Recientes, o arrastrándolo a la ventana.");
+                    return;
+                };
+                ui.heading(song.title());
+                let sub = song.get_or("SUBTITLE");
+                if !sub.is_empty() {
+                    ui.label(sub);
+                }
+                let (mut new_offset, mut new_bpm): (Option<f64>, Option<f64>) = (None, None);
+                egui::Grid::new("song").num_columns(2).spacing([8.0, 2.0]).show(ui, |ui| {
+                    ui.label("Artista");
+                    ui.label(song.artist());
+                    ui.end_row();
+                    let credit = song.get_or("CREDIT");
+                    if !credit.is_empty() {
+                        ui.label("Crédito");
+                        ui.label(credit);
+                        ui.end_row();
+                    }
+                    ui.label("Audio");
+                    ui.label(format!("{}  {}", song.get_or("MUSIC"), self.audio_status));
+                    ui.end_row();
+                    ui.label("Offset");
+                    ui.horizontal_wrapped(|ui| {
+                        let mut off = song.timing.offset;
+                        if ui
+                            .add(egui::DragValue::new(&mut off).speed(0.001).fixed_decimals(3).suffix(" s"))
+                            .on_hover_text("Inicio de la música respecto al primer beat (#OFFSET). Se aplica a todos los charts.")
+                            .changed()
+                        {
+                            new_offset = Some(off);
+                        }
+                        for (lbl, d) in [("−10", -0.010), ("−1", -0.001), ("+1", 0.001), ("+10", 0.010)] {
+                            if ui.small_button(lbl).on_hover_text(format!("{} ms", lbl)).clicked() {
+                                new_offset = Some(song.timing.offset + d);
+                            }
+                        }
+                    });
+                    ui.end_row();
+                    let bpm0 = song.timing.bpms.first().map(|b| b.bpm).unwrap_or(120.0);
+                    ui.label("BPM");
+                    ui.horizontal_wrapped(|ui| {
+                        let mut v = bpm0;
+                        if ui
+                            .add(egui::DragValue::new(&mut v).speed(0.05).range(0.001..=100000.0).fixed_decimals(3))
+                            .on_hover_text("BPM inicial de la canción. También cambia en los charts que empezaban con el mismo BPM; los que usan otro (un gimmick) no se tocan.")
+                            .changed()
+                        {
+                            new_bpm = Some(v);
+                        }
+                        let (lo, hi) = song.timing.bpm_range();
+                        if (hi - lo).abs() >= 1e-3 {
+                            ui.weak(format!("({:.3} – {:.3})", lo, hi));
+                        }
+                    });
+                    ui.end_row();
+                    ui.label("");
+                    ui.horizontal_wrapped(|ui| {
+                        ui.small("Mover el primer beat:");
+                        let beat = 60.0 / bpm0.max(0.001);
+                        for (lbl, k, tip) in [
+                            ("−1", -1.0, "Un beat antes (offset − 1 beat)"),
+                            ("−½", -0.5, "Medio beat antes (offset − ½ beat)"),
+                            ("+½", 0.5, "Medio beat después (offset + ½ beat)"),
+                            ("+1", 1.0, "Un beat después (offset + 1 beat)"),
+                        ] {
+                            if ui.small_button(lbl).on_hover_text(tip).clicked() {
+                                new_offset = Some(song.timing.offset + k * beat);
+                            }
+                        }
+                    });
+                    ui.end_row();
+                    ui.label("Formato");
+                    ui.label(match song.format {
+                        SimFormat::Ssc => format!("SSC {}", song.get_or("VERSION")),
+                        SimFormat::Sm => "SM (se guardará como .ssc)".to_string(),
+                    });
+                    ui.end_row();
+                });
+
+                let mut open_song_props = false;
+                let mut open_new = false;
+                let mut step_chart: i32 = 0;
+                let mut open_chart_props = false;
+                let mut ask_delete = false;
+                if ui.small_button("Editar propiedades (Shift+P)").clicked() {
+                    open_song_props = true;
+                }
+                ui.separator();
+                ui.horizontal(|ui| {
+                    ui.strong(format!("Charts ({})", song.charts.len()));
+                    if ui.small_button("+ Nuevo").on_hover_text("Nuevo chart (Shift+N)").clicked() {
+                        open_new = true;
+                    }
+                    let n = song.charts.len();
+                    if ui.add_enabled(self.chart_idx > 0, egui::Button::new("◀").small()).on_hover_text("Chart anterior (F5)").clicked() {
+                        step_chart = -1;
+                    }
+                    if ui.add_enabled(self.chart_idx + 1 < n, egui::Button::new("▶").small()).on_hover_text("Chart siguiente (F6)").clicked() {
+                        step_chart = 1;
+                    }
+                });
+                if song.charts.is_empty() {
+                    ui.weak("Sin charts todavía. Crea uno con «+ Nuevo».");
+                }
+                let mut select = None;
+                let mut quick_select: Option<u8> = None;
+                for (i, c) in song.charts.iter().enumerate() {
+                    let mut text = format!("{:<9} {}", c.short_name(), c.difficulty());
+                    let desc = c.description();
+                    if !desc.is_empty() {
+                        text.push_str(&format!("  {}", desc));
+                    }
+                    if c.timing.is_some() {
+                        text.push_str("  ⏱");
+                    }
+                    let resp = ui.selectable_label(i == self.chart_idx, RichText::new(text).monospace().color(style_color(c)));
+                    let resp = resp.on_hover_text(format!(
+                        "{}\n{}{}",
+                        c.style.name,
+                        c.display_name(),
+                        if c.timing.is_some() { "\nTiene timing propio (split timing)" } else { "" }
+                    ));
+                    if resp.clicked() {
+                        select = Some(i);
+                    }
+                }
+
+                if let Some(c) = song.charts.get(self.chart_idx) {
+                    ui.separator();
+                    ui.horizontal(|ui| {
+                        ui.strong("Chart actual");
+                        if ui.small_button("Propiedades").on_hover_text("Shift+C").clicked() {
+                            open_chart_props = true;
+                        }
+                        if ui.small_button("Borrar").on_hover_text("Ctrl+Supr").clicked() {
+                            ask_delete = true;
+                        }
+                    });
+                    let counts = c.counts();
+                    egui::Grid::new("chart").num_columns(2).spacing([8.0, 2.0]).show(ui, |ui| {
+                        ui.label("Tipo");
+                        ui.label(format!("{} ({} col.)", c.steps_type(), c.num_cols));
+                        ui.end_row();
+                        ui.label("Nivel");
+                        ui.label(format!("{} {}", c.difficulty(), c.meter()));
+                        ui.end_row();
+                        let credit = c.credit();
+                        if !credit.is_empty() {
+                            ui.label("Autor");
+                            ui.label(credit);
+                            ui.end_row();
+                        }
+                        if c.players > 1 {
+                            ui.label("Jugadores");
+                            ui.label(format!("{}{}", c.players, if c.separated { " (bloques &)" } else { "" }));
+                            ui.end_row();
+                        }
+                        ui.label("Timing");
+                        ui.label(if c.timing.is_some() { "propio del chart" } else { "de la canción" });
+                        ui.end_row();
+                        ui.label("Pasos");
+                        ui.label(format!("{}  (saltos {})", counts.steps, counts.jumps));
+                        ui.end_row();
+                        ui.label("Holds / Rolls");
+                        ui.label(format!("{} / {}", counts.holds, counts.rolls));
+                        ui.end_row();
+                        ui.label("Minas / Fakes");
+                        ui.label(format!("{} / {}", counts.mines, counts.fakes));
+                        ui.end_row();
+                        if counts.other > 0 || counts.lifts > 0 {
+                            ui.label("Lifts / Especiales");
+                            ui.label(format!("{} / {}", counts.lifts, counts.other));
+                            ui.end_row();
+                        }
+                    });
+                    ui.horizontal_wrapped(|ui| {
+                        ui.small("Seleccionar:");
+                        for (code, label) in [(0u8, "pasos"), (1, "saltos"), (2, "minas"), (3, "holds"), (4, "rolls"), (6, "fakes")] {
+                            if ui.small_button(label).clicked() {
+                                quick_select = Some(code);
+                            }
+                        }
+                    });
+                    let st = &c.stats;
+                    if st.orphan_tails + st.unclosed_holds + st.collisions > 0 {
+                        ui.colored_label(
+                            Color32::from_rgb(240, 180, 80),
+                            format!(
+                                "Avisos al leer: {} colas sin hold, {} holds sin cola, {} notas superpuestas",
+                                st.orphan_tails, st.unclosed_holds, st.collisions
+                            ),
+                        );
+                    }
+                    if c.players > 1 {
+                        ui.separator();
+                        ui.horizontal_wrapped(|ui| {
+                            ui.label("Notas nuevas para:");
+                            for p in 1..=c.players {
+                                let txt = RichText::new(format!("P{}", p)).color(noteskin::player_color(p)).strong();
+                                if ui.selectable_label(self.current_player == p, txt).clicked() {
+                                    self.current_player = p;
+                                }
+                            }
+                        });
+                        ui.small("Tecla / para cambiar de jugador.");
+                    }
+                }
+                if let Some(i) = select {
+                    self.select_chart(i);
+                }
+                if step_chart != 0 {
+                    self.select_chart((self.chart_idx as i32 + step_chart).max(0) as usize);
+                }
+                if let Some(code) = quick_select {
+                    self.select_by_code(code);
+                }
+                if let Some(v) = new_offset {
+                    self.set_song_offset(v);
+                }
+                if let Some(v) = new_bpm {
+                    self.set_song_bpm(v);
+                }
+                if open_song_props {
+                    self.show_song_props = true;
+                }
+                if open_new {
+                    self.open_new_chart();
+                }
+                if open_chart_props {
+                    self.show_chart_props = true;
+                }
+                if ask_delete {
+                    self.ask_delete_chart();
+                }
+            });
+        });
+    }
+
+    pub(super) fn status_bar(&mut self, ctx: &egui::Context) {
+        egui::TopBottomPanel::bottom("status").show(ctx, |ui| {
+            ui.horizontal(|ui| {
+                let sep = |ui: &mut egui::Ui| {
+                    ui.separator();
+                };
+                let show = self.view.status;
+                if let Some(c) = self.chart().filter(|_| show.chart) {
+                    ui.label(RichText::new(c.display_name()).color(style_color(c)));
+                    sep(ui);
+                }
+                if show.snap {
+                    let q = self.snap();
+                    ui.label(RichText::new(format!("Snap 1/{}", q)).color(noteskin::quant_color(q)));
+                    sep(ui);
+                }
+                if let Some(td) = self.timing() {
+                    let row = self.cursor_row();
+                    if show.bpm {
+                        ui.label(format!("BPM {:.3}", td.bpm_at_row(row)));
+                        sep(ui);
+                    }
+                    if show.beat {
+                        let measure = row.div_euclid(ROWS_PER_MEASURE);
+                        let beat_in = (self.cursor_beat - measure as f64 * 4.0).max(0.0);
+                        ui.label(format!("Compás {} · beat {:.3}", measure, beat_in));
+                        sep(ui);
+                    }
+                    if show.row {
+                        ui.label(format!("Fila {}", row));
+                        sep(ui);
+                    }
+                }
+                if show.time {
+                    ui.label(format!("Tiempo {}", fmt_time(self.cursor_time)));
+                    sep(ui);
+                }
+                if show.mouse {
+                    if let Some(txt) = self.mouse_position_text(ctx) {
+                        ui.label(RichText::new(txt).color(Color32::from_gray(170)));
+                        sep(ui);
+                    }
+                }
+                if show.view {
+                    if self.view.time_based {
+                        ui.label("Vista: tiempo");
+                    } else if self.view.apply_scrolls {
+                        ui.label("Vista: juego");
+                        let scroll = self.scroll_map.ratio_at(self.cursor_beat);
+                        let speed = if self.view.apply_speeds { self.scroll_map.speed_at(self.cursor_beat, self.cursor_time) } else { 1.0 };
+                        let color = |v: f64| if (v - 1.0).abs() < 1e-6 { Color32::from_gray(170) } else { Color32::from_rgb(110, 220, 240) };
+                        if self.view.apply_speeds {
+                            ui.label(RichText::new(format!("Speed {}x", fmt_ratio(speed))).color(color(speed)));
+                        }
+                        ui.label(RichText::new(format!("Scroll {}x", fmt_ratio(scroll))).color(color(scroll)));
+                    } else {
+                        ui.label("Vista: filas");
+                    }
+                    sep(ui);
+                }
+                // El silencio se avisa siempre.
+                if show.audio || self.audio.muted() {
+                    if self.audio.muted() {
+                        ui.label(RichText::new(format!("Vol {:.0}% (silencio)", self.audio.volume() * 100.0)).color(Color32::from_rgb(240, 180, 80)));
+                        ui.label(format!("Vel {:.0}%", self.audio.speed() * 100.0));
+                    } else {
+                        ui.label(format!("Vol {:.0}%  Vel {:.0}%", self.audio.volume() * 100.0, self.audio.speed() * 100.0));
+                    }
+                }
+                let (b, n) = self.audio.ticks_enabled();
+                if show.ticks && (b || n) {
+                    sep(ui);
+                    ui.label(format!("Ticks:{}{}", if b { " beat" } else { "" }, if n { " notas" } else { "" }));
+                }
+                if let Some(sel) = &self.selection {
+                    sep(ui);
+                    let n = self.chart().map(|c| edit::count_selected(&c.notes, sel)).unwrap_or(0);
+                    let what = sel.filter.as_ref().map(|f| f.name()).unwrap_or_else(|| "notas".into());
+                    let txt = format!(
+                        "Selección: {} {} (beats {:.2}–{:.2}){}",
+                        n,
+                        what,
+                        row_to_beat(sel.r0),
+                        row_to_beat(sel.r1),
+                        if self.sel_anchor.is_some() { " · Tab para cerrar" } else { "" }
+                    );
+                    ui.colored_label(Color32::from_rgb(130, 190, 255), txt);
+                }
+                if !self.tempo_sel.is_empty() {
+                    sep(ui);
+                    let txt = format!("{} seleccionado{}", Self::count_text(0, self.tempo_sel.len(), false), if self.tempo_sel.len() == 1 { "" } else { "s" });
+                    ui.colored_label(Color32::from_rgb(130, 190, 255), txt).on_hover_text("Supr borra · Ctrl+C copia · Esc quita la selección");
+                }
+                if self.dirty {
+                    sep(ui);
+                    let hint = match (self.autosave_min, self.autosave_last) {
+                        (0, _) => "Autoguardado desactivado (Archivo → Autoguardado)".to_string(),
+                        (_, Some(t)) => match t.elapsed().as_secs() / 60 {
+                            0 => "Copia automática: hace menos de un minuto".to_string(),
+                            m => format!("Copia automática: hace {} min", m),
+                        },
+                        (m, None) => format!("La primera copia automática se hace a los {} min de cambiar algo", m),
+                    };
+                    ui.colored_label(Color32::from_rgb(240, 180, 80), "● sin guardar").on_hover_text(hint);
+                }
+                self.update_status_item(ui);
+            });
+        });
+    }
+
+    /// "Mouse: compás 3 · beat 1.500 · 00:12.345" si el mouse está sobre el notefield.
+    fn mouse_position_text(&self, ctx: &egui::Context) -> Option<String> {
+        self.song.as_ref()?;
+        let pos = ctx.pointer_hover_pos()?;
+        let layout = self.layout.as_ref()?;
+        if !layout.rect.contains(pos) {
+            return None;
+        }
+        let beat = layout.beat_at_y(&self.table, pos.y).max(0.0);
+        let row = beat_to_row(beat);
+        let measure = row.div_euclid(ROWS_PER_MEASURE);
+        Some(format!("Mouse: compás {} · beat {:.3} · {}", measure, beat - measure as f64 * 4.0, fmt_time(self.table.time_at_beat(beat))))
+    }
+
+    /// Minimapa a la derecha: todo el chart, recuadro de la vista y navegación con el mouse.
+    pub(super) fn minimap_panel(&mut self, ctx: &egui::Context) {
+        if !self.view.show_minimap || self.song.is_none() {
+            return;
+        }
+        egui::SidePanel::right("minimap")
+            .resizable(true)
+            .default_width(110.0)
+            .width_range(60.0..=280.0)
+            .frame(egui::Frame::default().fill(Color32::from_rgb(14, 14, 18)).inner_margin(egui::Margin::same(2)))
+            .show(ctx, |ui| {
+                ui.horizontal(|ui| {
+                    ui.selectable_value(&mut self.view.minimap_density, false, RichText::new("Notas").small());
+                    ui.selectable_value(&mut self.view.minimap_density, true, RichText::new("Densidad").small());
+                });
+                let rect = ui.available_rect_before_wrap();
+                let response = ui.allocate_rect(rect, egui::Sense::click_and_drag());
+                let time_axis = self.view.time_based;
+
+                // Dibujo (sólo lecturas) y datos para la interacción.
+                let info = {
+                    let Some(song) = self.song.as_ref() else { return };
+                    let Some(chart) = song.charts.get(self.chart_idx) else { return };
+                    let table = &self.table;
+                    // Del beat 0 a la fila final, los mismos límites que tiene el cursor.
+                    let end_row = self.end_row();
+                    let range = if time_axis {
+                        (table.time_at_beat(0.0), table.time_at_row(end_row))
+                    } else {
+                        (0.0, row_to_beat(end_row))
+                    };
+                    let pump = chart.style.game == Game::Pump;
+                    // Parte visible del notefield con el cursor actual.
+                    let visible = |scroll: Option<std::sync::Arc<ScrollMap>>| {
+                        self.layout.as_ref().map(|l| {
+                            let lay = Layout::new(l.rect, chart.num_cols.max(1), &self.view, pump, self.cursor_time, self.cursor_beat, scroll);
+                            if time_axis {
+                                let (a, b) = (lay.time_at_y(l.rect.top()), lay.time_at_y(l.rect.bottom()));
+                                (a.min(b), a.max(b))
+                            } else {
+                                lay.visible_beats(table)
+                            }
+                        })
+                    };
+                    let view = visible(Some(self.scroll_map.clone()));
+                    // En la vista de juego, la parte visible crece y se achica con los scrolls y
+                    // speeds; el minimapa se fija con la de la vista por filas, así no se mueve
+                    // (ni cambia la densidad) al ritmo de los gimmicks.
+                    let nav_view = if self.view.apply_scrolls && !time_axis { visible(None) } else { view };
+                    let cursor = if time_axis { self.cursor_time } else { self.cursor_beat };
+                    let input = MinimapInput {
+                        chart,
+                        table,
+                        time_axis,
+                        reverse: self.view.reverse,
+                        range,
+                        view,
+                        nav_view,
+                        cursor,
+                        selection: self.selection.as_ref().map(|s| (s.r0, s.r1)),
+                        density: self.view.minimap_density,
+                        scale: if self.view.minimap_fit_active() {
+                            None
+                        } else {
+                            // En la vista por filas: 1 beat = medio segundo a 120 BPM.
+                            let s = self.view.minimap_scale_active() as f64;
+                            Some(if time_axis { s } else { s * 0.5 })
+                        },
+                        timing: song.chart_timing(self.chart_idx),
+                        tempo_marks: self.view.minimap_tempo,
+                    };
+                    let map = minimap::draw(&ui.painter_at(rect), rect, &input);
+                    // Con el mouse quieto sobre una marca de tempo, qué cambio es.
+                    let hover = response
+                        .hover_pos()
+                        .filter(|_| !response.is_pointer_button_down_on())
+                        .and_then(|p| minimap::tempo_hover_text(&map, &input, p.y));
+                    (map, nav_view, cursor, hover)
+                };
+                let (map, nav_view, cursor, hover) = info;
+                let response = match hover {
+                    Some(text) => response.on_hover_text_at_pointer(text),
+                    None => response,
+                };
+
+                // Click o arrastre: centrar la vista en el mouse.
+                if response.is_pointer_button_down_on() {
+                    if let Some(pos) = response.interact_pointer_pos() {
+                        let new_cursor = map.cursor_for_pointer(pos.y, nav_view, cursor);
+                        let beat = if time_axis { self.table.beat_at_time(new_cursor) } else { new_cursor };
+                        let row = self.snap_beat(beat);
+                        if row != self.cursor_row() {
+                            self.jump_to_row(row);
+                        }
+                    }
+                }
+                // Rueda: de compás en compás. Ctrl+rueda: zoom del minimapa.
+                if response.hovered() {
+                    let mut steps = 0i32;
+                    let mut zoom_steps = 0i32;
+                    ui.input(|i| {
+                        for e in &i.events {
+                            if let Event::MouseWheel { unit, delta, modifiers } = e {
+                                let d = match unit {
+                                    egui::MouseWheelUnit::Point => delta.y / 50.0,
+                                    egui::MouseWheelUnit::Line => delta.y,
+                                    egui::MouseWheelUnit::Page => delta.y * 4.0,
+                                };
+                                self.wheel_accum += d;
+                                let whole = self.wheel_accum.trunc() as i32;
+                                self.wheel_accum -= whole as f32;
+                                if modifiers.command {
+                                    zoom_steps += whole;
+                                } else {
+                                    steps += whole;
+                                }
+                            }
+                        }
+                    });
+                    if zoom_steps != 0 {
+                        // Cada modo (notas / densidad) tiene su propio zoom.
+                        *self.view.minimap_fit_mut() = false;
+                        let s = self.view.minimap_scale_mut();
+                        *s = (*s * 1.2f32.powi(zoom_steps)).clamp(1.0, 150.0);
+                    }
+                    if steps != 0 {
+                        let dir = if self.view.reverse { 1 } else { -1 };
+                        for _ in 0..steps.abs() {
+                            self.move_rows(ROWS_PER_MEASURE * dir * steps.signum());
+                        }
+                    }
+                }
+            });
+    }
+
+    pub(super) fn central(&mut self, ctx: &egui::Context) {
+        egui::CentralPanel::default().frame(egui::Frame::default().fill(Color32::from_rgb(18, 18, 22))).show(ctx, |ui| {
+            let rect = ui.max_rect();
+            let response = ui.allocate_rect(rect, egui::Sense::click_and_drag());
+            let painter = ui.painter_at(rect);
+
+            if self.view.show_background {
+                if let Some(bg) = &self.background {
+                    let a = (self.view.background_alpha.clamp(0.0, 1.0) * 255.0) as u8;
+                    let size = bg.size_vec2();
+                    // Recorte para llenar (cover).
+                    let s = (rect.width() / size.x).max(rect.height() / size.y);
+                    let dst = egui::Rect::from_center_size(rect.center(), size * s);
+                    painter.image(bg.id(), dst, egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), Color32::from_white_alpha(a));
+                }
+            }
+
+            let Some(song) = self.song.as_ref() else {
+                painter.text(rect.center(), egui::Align2::CENTER_CENTER, "Arrastra un .ssc aquí o pulsa Ctrl+O", egui::FontId::proportional(20.0), Color32::from_gray(140));
+                return;
+            };
+            let Some(chart) = song.charts.get(self.chart_idx) else {
+                painter.text(rect.center(), egui::Align2::CENTER_CENTER, "Esta canción no tiene charts: «+ Nuevo» en el panel izquierdo (Shift+N)", egui::FontId::proportional(20.0), Color32::from_gray(140));
+                return;
+            };
+            let input = FieldInput {
+                chart,
+                timing: song.chart_timing(self.chart_idx),
+                table: &self.table,
+                cursor_time: self.cursor_time,
+                cursor_beat: self.cursor_beat,
+                snap: self.snap(),
+                snap_icons: self.snap_icons.as_ref(),
+                view: &self.view,
+                skin: self.skin.as_ref(),
+                waveform: self.waveform.as_deref(),
+                playing: self.audio.is_playing(),
+                scroll: Some(self.scroll_map.clone()),
+                selection: self.selection.as_ref(),
+                ext: self.ext_skin.as_deref(),
+                player_skins: &self.player_skins,
+                tempo_sel: &self.tempo_sel,
+                hover: response.hover_pos(),
+            };
+            let layout = notefield::draw(&painter, rect, &input);
+            self.handle_field_mouse(ui, &response, &layout);
+            self.layout = Some(layout);
+
+            // Mensajes temporales.
+            let now = Instant::now();
+            self.messages.retain(|(t, _)| now.duration_since(*t).as_secs_f32() < 4.0);
+            let mut y = rect.top() + 8.0;
+            for (_, m) in &self.messages {
+                painter.text(egui::pos2(rect.right() - 10.0, y), egui::Align2::RIGHT_TOP, m, egui::FontId::proportional(14.0), Color32::from_rgb(230, 230, 160));
+                y += 18.0;
+            }
+            if !self.messages.is_empty() {
+                ctx.request_repaint_after(std::time::Duration::from_millis(250));
+            }
+        });
+    }
+}

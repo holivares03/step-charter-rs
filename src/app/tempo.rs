@@ -1,0 +1,596 @@
+//! Edición de tempo: herramientas del menú *Tempo*, insertar o borrar beats, offset y BPM de
+//! la canción, editor de tempo (Shift+T) y editor de la caja de tempo seleccionada.
+
+use egui::RichText;
+
+use super::{App, UndoEntry, fmt_beats, text_input_active, window_pin};
+use crate::edit::{self, SegKind, SegValue, TempoClip};
+use crate::notefield;
+use crate::simfile::timing::{beat_to_row, row_to_beat, TimingData, ROWS_PER_BEAT};
+
+/// Acciones del editor de tempo (se aplican después de dibujar la ventana).
+enum TempoAction {
+    Set(SegKind, i32, SegValue),
+    Remove(SegKind, i32),
+    /// Mover un segmento de una fila a otra (editor de la caja seleccionada).
+    Move(SegKind, i32, i32),
+    Tool(TempoTool),
+    Jump(i32),
+    /// Volver al timing de la canción (descarta el propio del chart).
+    DropOwn,
+    /// Insertar (filas > 0) o borrar (filas < 0) en el cursor; `true` = en todos los charts.
+    InsertRows(i32, bool),
+}
+
+/// Herramientas del menú *Tempo* (también como botones en el editor de tempo).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum TempoTool {
+    /// Ctrl+B: cambios de BPM sin cambiar el valor en los extremos de la selección o en el cursor.
+    BoundingBpm,
+    RegionStop,
+    RegionStutter,
+    CopyTempo,
+    PasteTempo,
+}
+
+/// Editor del valor de un segmento según su tipo. Devuelve el valor nuevo si cambió.
+fn seg_value_editor(ui: &mut egui::Ui, kind: SegKind, value: &SegValue) -> Option<SegValue> {
+    let mut new: Option<SegValue> = None;
+    ui.horizontal(|ui| match value.clone() {
+        SegValue::Num(mut v) => {
+            let unit = kind.unit();
+            let mut dv = egui::DragValue::new(&mut v).suffix(if unit.is_empty() { String::new() } else { format!(" {}", unit) });
+            dv = match kind {
+                SegKind::Ticks => dv.speed(0.05).range(0.0..=1000.0).fixed_decimals(0),
+                SegKind::Bpm => dv.speed(0.1).range(kind.min()..=100000.0).fixed_decimals(3),
+                SegKind::Scroll | SegKind::Warp | SegKind::Fake => dv.speed(0.01).range(kind.min()..=100000.0).fixed_decimals(3),
+                _ => dv.speed(0.001).range(kind.min()..=100000.0).fixed_decimals(3),
+            };
+            if ui.add(dv).changed() {
+                new = Some(SegValue::Num(v));
+            }
+        }
+        SegValue::Pair(mut a, mut b) => {
+            let (ta, sep, tb) =
+                if kind == SegKind::TimeSig { ("Beats por compás", "/", "Figura del beat") } else { ("Multiplicador al acertar", "·", "Multiplicador al fallar") };
+            let ca = ui.add(egui::DragValue::new(&mut a).speed(0.05).range(1..=1000)).on_hover_text(ta).changed();
+            ui.label(sep);
+            let cb = ui.add(egui::DragValue::new(&mut b).speed(0.05).range(1..=1000)).on_hover_text(tb).changed();
+            if ca || cb {
+                new = Some(SegValue::Pair(a, b));
+            }
+        }
+        SegValue::Speed(mut r, mut d, mut u) => {
+            let cr = ui.add(egui::DragValue::new(&mut r).speed(0.01).range(-1000.0..=1000.0).fixed_decimals(3).suffix("x")).on_hover_text("Factor de velocidad").changed();
+            let cd = ui
+                .add(egui::DragValue::new(&mut d).speed(0.01).range(0.0..=1000.0).fixed_decimals(3))
+                .on_hover_text("Duración de la transición hasta el nuevo factor")
+                .changed();
+            let before = u;
+            egui::ComboBox::from_id_salt("speed_unit").width(70.0).selected_text(if u == 1 { "segundos" } else { "beats" }).show_ui(ui, |ui| {
+                ui.selectable_value(&mut u, 0, "beats");
+                ui.selectable_value(&mut u, 1, "segundos");
+            });
+            if cr || cd || u != before {
+                new = Some(SegValue::Speed(r, d, u));
+            }
+        }
+        SegValue::Label(mut t) => {
+            if ui.add(egui::TextEdit::singleline(&mut t).desired_width(150.0)).on_hover_text(kind.help()).changed() {
+                new = Some(SegValue::Label(t));
+            }
+        }
+    });
+    new
+}
+
+/// Una fila del editor de tempo: nombre, editor según el tipo de valor y quitar / heredado.
+fn tempo_seg_row(ui: &mut egui::Ui, td: &TimingData, kind: SegKind, row: i32, actions: &mut Vec<TempoAction>) {
+    let exact = edit::seg_at(td, kind, row);
+    let value = edit::seg_effective(td, kind, row);
+    let name = if exact.is_some() { RichText::new(kind.name()).strong() } else { RichText::new(kind.name()) };
+    ui.label(name).on_hover_text(kind.help());
+    let new = seg_value_editor(ui, kind, &value);
+    if let Some(v) = new {
+        actions.push(TempoAction::Set(kind, row, v));
+    }
+    ui.horizontal(|ui| {
+        if exact.is_some() {
+            let can = edit::seg_can_remove(td, kind, row);
+            if ui.add_enabled(can, egui::Button::new("✖").small()).on_hover_text("Quitar este segmento").clicked() {
+                actions.push(TempoAction::Remove(kind, row));
+            }
+        } else {
+            ui.weak(if kind.inherits() { "heredado" } else { "—" });
+        }
+        if matches!(kind, SegKind::Bpm | SegKind::Scroll) {
+            let v = value.num();
+            if ui.small_button("×2").on_hover_text("Doblar").clicked() {
+                actions.push(TempoAction::Set(kind, row, SegValue::Num(v * 2.0)));
+            }
+            if ui.small_button("÷2").on_hover_text("Mitad").clicked() {
+                actions.push(TempoAction::Set(kind, row, SegValue::Num(v / 2.0)));
+            }
+        }
+    });
+    ui.end_row();
+}
+
+impl App {
+    /// Herramientas de tempo: BPM límite (Ctrl+B), selección → stop / stutter y copiar / pegar
+    /// tempo. Actúan sobre el timing que usa el chart (el propio o el de la canción).
+    pub(super) fn tempo_tool(&mut self, tool: TempoTool) {
+        if self.audio.is_playing() {
+            return;
+        }
+        let idx = self.chart_idx;
+        let cursor = self.cursor_row();
+        let sel = self.selection.clone();
+        if tool == TempoTool::CopyTempo {
+            let Some(sel) = self.need_selection() else { return };
+            let Some(song) = self.song.as_ref() else { return };
+            let clip = edit::copy_tempo(song.chart_timing(idx), sel.r0, sel.r1);
+            if clip.segs.is_empty() {
+                self.msg("No hay cambios de tempo en la selección.");
+            } else {
+                self.msg(format!("Copiados {} cambios de tempo", clip.segs.len()));
+                self.tempo_clipboard = Some(clip);
+            }
+            return;
+        }
+        let region = match (tool, &sel) {
+            (TempoTool::RegionStop | TempoTool::RegionStutter, None) => {
+                self.need_selection();
+                return;
+            }
+            (_, Some(s)) => Some((s.r0, s.r1)),
+            _ => None,
+        };
+        let clip = self.tempo_clipboard.clone();
+        if tool == TempoTool::PasteTempo && clip.is_none() {
+            self.msg("No hay tempo copiado (Tempo → Copiar tempo de la selección).");
+            return;
+        }
+        self.tempo_edit_active = false;
+        self.push_undo_timing();
+        let Some(td) = self.edit_timing_mut() else { return };
+        let beat = |r: i32| row_to_beat(r);
+        let result: Result<String, String> = match tool {
+            TempoTool::BoundingBpm => {
+                let rows = match region {
+                    Some((r0, r1)) => vec![r0, r1],
+                    None => vec![cursor],
+                };
+                match edit::add_bounding_bpms(td, &rows) {
+                    0 => Err("Ya hay un cambio de BPM ahí (o es el beat 0).".to_string()),
+                    1 => Ok("Agregado 1 cambio de BPM con el mismo valor".to_string()),
+                    n => Ok(format!("Agregados {} cambios de BPM con el mismo valor", n)),
+                }
+            }
+            TempoTool::RegionStop => {
+                let (r0, r1) = region.unwrap_or((cursor, cursor));
+                edit::region_to_stop(td, r0, r1)
+                    .map(|s| format!("Stop de {:.3} s en el beat {:.3}; para no retrasar lo que sigue, borra esos beats", s, beat(r0)))
+                    .ok_or_else(|| "La selección no dura nada.".to_string())
+            }
+            TempoTool::RegionStutter => {
+                let (r0, r1) = region.unwrap_or((cursor, cursor));
+                edit::region_to_stutter(td, r0, r1)
+                    .map(|(half, bpm)| format!("Stutter en el beat {:.3}: stop de {:.3} s y {:.3} BPM", beat(r0), half, bpm))
+                    .ok_or_else(|| "La selección es demasiado corta para un stutter.".to_string())
+            }
+            TempoTool::PasteTempo => {
+                let clip = clip.unwrap_or(TempoClip { span: 0, segs: Vec::new() });
+                let n = edit::paste_tempo(td, &clip, cursor);
+                Ok(format!("Pegados {} cambios de tempo en el beat {:.3}", n, beat(cursor)))
+            }
+            TempoTool::CopyTempo => unreachable!(),
+        };
+        match result {
+            Ok(m) => {
+                self.dirty = true;
+                self.after_timing_change();
+                self.msg(m);
+            }
+            Err(m) => {
+                // No cambió nada: se descarta el paso de deshacer.
+                self.undo.pop();
+                self.msg(m);
+            }
+        }
+    }
+
+    /// Inserta (`rows > 0`) o borra (`rows < 0`) filas en el cursor, desplazando notas y
+    /// segmentos de timing: en este chart (y el timing que usa) o en todos los charts.
+    fn insert_rows(&mut self, rows: i32, all_charts: bool) {
+        if rows == 0 || self.audio.is_playing() {
+            return;
+        }
+        let at = self.cursor_row();
+        let Some(snap) = self.song_snapshot() else { return };
+        self.push_entry(snap);
+        self.tempo_edit_active = false;
+        let idx = self.chart_idx;
+        let Some(song) = self.song.as_mut() else { return };
+        let mut removed = 0;
+        if all_charts {
+            edit::insert_rows_timing(&mut song.timing, at, rows);
+            for c in song.charts.iter_mut() {
+                if let Some(td) = c.timing.as_mut() {
+                    edit::insert_rows_timing(td, at, rows);
+                }
+                removed += edit::insert_rows_notes(&mut c.notes, at, rows);
+            }
+        } else if idx < song.charts.len() {
+            // Como cualquier cambio de tempo, queda sólo en este chart.
+            let base = song.timing.clone();
+            let td = song.charts[idx].timing.get_or_insert(base);
+            edit::insert_rows_timing(td, at, rows);
+            removed += edit::insert_rows_notes(&mut song.charts[idx].notes, at, rows);
+        }
+        self.selection = None;
+        self.sel_anchor = None;
+        self.notes_changed();
+        let beats = rows.abs() as f64 / ROWS_PER_BEAT as f64;
+        let what = match (rows > 0, rows.abs() == ROWS_PER_BEAT) {
+            (true, true) => "Insertado",
+            (true, false) => "Insertados",
+            (false, true) => "Borrado",
+            (false, false) => "Borrados",
+        };
+        let scope = if all_charts { "todos los charts" } else { "este chart" };
+        let gone = if removed > 0 { format!("; {} notas eliminadas", removed) } else { String::new() };
+        self.msg(format!("{} {} en el beat {:.3} ({}){}", what, fmt_beats(beats), row_to_beat(at), scope, gone));
+    }
+
+    /// Timing que editan el editor de tempo, las cajas y las herramientas: siempre el del chart
+    /// actual. Los gimmicks y los cambios de tempo son de cada chart: si el chart usa el timing
+    /// de la canción, primero se le crea uno propio (copia del de la canción), así el cambio no
+    /// llega a los demás. El offset y el BPM inicial de la canción se editan en el panel
+    /// izquierdo (`set_song_offset`, `set_song_bpm`).
+    pub(super) fn edit_timing_mut(&mut self) -> Option<&mut TimingData> {
+        let idx = self.chart_idx;
+        self.song.as_mut()?.own_timing_mut(idx)
+    }
+
+    /// Cambia el offset de la canción y corre lo mismo el de los charts con timing propio (la
+    /// música es la misma para todos). Un solo paso de deshacer por edición.
+    pub(super) fn set_song_offset(&mut self, new: f64) {
+        let Some(old) = self.song.as_ref().map(|s| s.timing.offset) else { return };
+        if (new - old).abs() < 1e-9 {
+            return;
+        }
+        self.meta_begin();
+        if self.song.as_mut().map(|s| s.set_offset_all(new)).unwrap_or(false) {
+            self.dirty = true;
+            self.after_timing_change();
+        }
+    }
+
+    /// Cambia el BPM inicial de la canción y el de los charts con timing propio que empezaban
+    /// con ese mismo BPM. Los que empiezan con otro (un gimmick, como D5 de Rolling Christmas a
+    /// 17,75) no se tocan.
+    pub(super) fn set_song_bpm(&mut self, new: f64) {
+        let Some(old) = self.song.as_ref().and_then(|s| s.timing.bpms.first()).map(|b| b.bpm) else { return };
+        if new <= 0.0 || (new - old).abs() < 1e-9 {
+            return;
+        }
+        self.meta_begin();
+        if self.song.as_mut().map(|s| s.set_first_bpm_all(new)).unwrap_or(false) {
+            self.dirty = true;
+            self.after_timing_change();
+        }
+    }
+
+    /// Tras cambiar el timing: recalcular tablas y ticks, conservando el beat del cursor.
+    pub(super) fn after_timing_change(&mut self) {
+        let beat = self.cursor_beat;
+        let playing = self.audio.is_playing();
+        if !self.tempo_sel.is_empty() {
+            let mut sel = std::mem::take(&mut self.tempo_sel);
+            if let Some(td) = self.timing() {
+                sel.retain(|&(k, r)| edit::seg_exists(td, k, r));
+                self.tempo_sel = sel;
+            }
+        }
+        self.rebuild_timing();
+        self.set_cursor_beat(beat);
+        if playing {
+            self.audio.play(self.cursor_time);
+        }
+    }
+
+    fn apply_tempo_actions(&mut self, ctx: &egui::Context, actions: Vec<TempoAction>) {
+        if actions.is_empty() {
+            if !ctx.input(|i| i.pointer.any_down()) && !text_input_active(ctx) {
+                self.tempo_edit_active = false;
+            }
+            return;
+        }
+        let mut changed = false;
+        for a in actions {
+            match a {
+                TempoAction::Jump(r) => self.jump_to_row(r),
+                TempoAction::InsertRows(rows, all) => {
+                    self.insert_rows(rows, all);
+                    changed = true;
+                }
+                TempoAction::Tool(tool) => self.tempo_tool(tool),
+                TempoAction::DropOwn => {
+                    let idx = self.chart_idx;
+                    let Some(song) = self.song.as_ref() else { continue };
+                    let prev = song.charts.get(idx).map(|c| c.timing.clone());
+                    let Some(prev) = prev else { continue };
+                    self.push_entry(UndoEntry::Timing { chart: Some(idx), timing: prev });
+                    let song = self.song.as_mut().unwrap();
+                    song.charts[idx].timing = None;
+                    self.tempo_sel.clear();
+                    self.tempo_edit_active = true;
+                    changed = true;
+                }
+                TempoAction::Move(k, from, to) => {
+                    let Some(td) = self.timing() else { continue };
+                    let mut probe = td.clone();
+                    match edit::seg_move(&mut probe, k, from, to) {
+                        Ok(()) if from != to => {
+                            if !self.tempo_edit_active {
+                                self.push_undo_timing();
+                                self.tempo_edit_active = true;
+                            }
+                            if let Some(td) = self.edit_timing_mut() {
+                                *td = probe;
+                            }
+                            for s in self.tempo_sel.iter_mut().filter(|s| **s == (k, from)) {
+                                s.1 = to;
+                            }
+                            changed = true;
+                            // Si quedó fuera de la pantalla, el cursor la sigue (y con él su editor).
+                            let visible = self.layout.as_ref().map(|l| l.visible_beats(&self.table));
+                            if let Some((b0, b1)) = visible {
+                                let b = row_to_beat(to);
+                                if b < b0 || b > b1 {
+                                    self.jump_to_row(to);
+                                }
+                            }
+                        }
+                        Ok(()) => {}
+                        Err(m) => {
+                            if self.messages.last().map(|(_, t)| t != &m).unwrap_or(true) {
+                                self.msg(m);
+                            }
+                        }
+                    }
+                }
+                TempoAction::Set(..) | TempoAction::Remove(..) => {
+                    if !self.tempo_edit_active {
+                        self.push_undo_timing();
+                        self.tempo_edit_active = true;
+                    }
+                    let Some(td) = self.edit_timing_mut() else { continue };
+                    match a {
+                        TempoAction::Set(k, r, v) => edit::seg_set(td, k, r, v),
+                        TempoAction::Remove(k, r) => {
+                            edit::seg_remove(td, k, r);
+                        }
+                        _ => {}
+                    }
+                    changed = true;
+                }
+            }
+        }
+        if changed {
+            self.dirty = true;
+            self.after_timing_change();
+        }
+    }
+
+    pub(super) fn tempo_window(&mut self, ctx: &egui::Context) {
+        if !self.show_tempo {
+            return;
+        }
+        let mut open = true;
+        let mut actions: Vec<TempoAction> = Vec::new();
+        let row = self.cursor_row();
+        let screen = ctx.screen_rect();
+        let (mut ins_beats, mut ins_all) = (self.insert_beats, self.insert_all_charts);
+        let pin = self.is_pinned("Tempo y sincronía");
+        let win = egui::Window::new("Tempo y sincronía").movable(!pin)
+            .open(&mut open)
+            .default_pos(egui::pos2(screen.right() - 360.0, screen.top() + 60.0))
+            .default_width(330.0)
+            .resizable(false)
+            .show(ctx, |ui| {
+                let Some(song) = self.song.as_ref() else {
+                    ui.label("Abre un simfile primero.");
+                    return;
+                };
+                let Some(chart) = song.charts.get(self.chart_idx) else {
+                    ui.label("Esta canción no tiene charts.");
+                    return;
+                };
+                let own = chart.timing.is_some();
+                let td = song.chart_timing(self.chart_idx);
+                ui.label(RichText::new(format!("Gimmicks y cambios de tempo de {}", chart.display_name())).strong());
+                if own {
+                    ui.horizontal_wrapped(|ui| {
+                        ui.weak("Este chart tiene su propio timing.");
+                        if ui
+                            .small_button("Volver al timing de la canción")
+                            .on_hover_text("Descarta los gimmicks y cambios de tempo de este chart y vuelve a usar los de la canción (Ctrl+Z lo deshace)")
+                            .clicked()
+                        {
+                            actions.push(TempoAction::DropOwn);
+                        }
+                    });
+                } else {
+                    ui.weak("Usa el timing de la canción: al cambiar algo aquí se le crea uno propio y el cambio queda sólo en este chart.");
+                }
+                ui.small("El offset y el BPM inicial de la canción (para todos los charts) se editan en el panel izquierdo.");
+                ui.separator();
+
+                ui.label(format!("En el cursor: beat {:.3}  (fila {})", row_to_beat(row), row));
+                egui::Grid::new("tempo_at_cursor").num_columns(3).spacing([8.0, 4.0]).show(ui, |ui| {
+                    for kind in SegKind::BASIC {
+                        tempo_seg_row(ui, td, kind, row, &mut actions);
+                    }
+                });
+                ui.small("Si cambias un valor donde no hay segmento, se crea uno en el cursor.");
+                ui.horizontal_wrapped(|ui| {
+                    let has_sel = self.selection.is_some();
+                    let tip = if has_sel {
+                        "Cambios de BPM con el mismo valor al inicio y al final de la selección: no alteran la sincronía y permiten ajustar el tempo sólo entre ellos"
+                    } else {
+                        "Cambio de BPM con el mismo valor en el cursor: no altera la sincronía y sirve de límite para ajustar el tempo"
+                    };
+                    if ui.small_button("BPM límite (Ctrl+B)").on_hover_text(tip).clicked() {
+                        actions.push(TempoAction::Tool(TempoTool::BoundingBpm));
+                    }
+                    let stop_tip = "Un stop en el inicio de la selección que dura lo mismo que ella (lo que sigue se retrasa: luego suele borrarse esa zona)";
+                    if ui.add_enabled(has_sel, egui::Button::new("Selección → stop").small()).on_hover_text(stop_tip).clicked() {
+                        actions.push(TempoAction::Tool(TempoTool::RegionStop));
+                    }
+                    let stutter_tip = "Gimmick: la mitad del tiempo de la selección es un stop y en la otra mitad pasan sus beats más rápido. No desfasa lo que sigue";
+                    if ui.add_enabled(has_sel, egui::Button::new("Selección → stutter").small()).on_hover_text(stutter_tip).clicked() {
+                        actions.push(TempoAction::Tool(TempoTool::RegionStutter));
+                    }
+                });
+                ui.separator();
+
+                egui::CollapsingHeader::new("StepMania 5: compás, ticks, combo, speed, scroll, fakes y labels")
+                    .default_open(true)
+                    .show(ui, |ui| {
+                        egui::Grid::new("tempo_sm5").num_columns(3).spacing([8.0, 4.0]).show(ui, |ui| {
+                            for kind in SegKind::SM5 {
+                                tempo_seg_row(ui, td, kind, row, &mut actions);
+                            }
+                        });
+                    });
+                ui.separator();
+
+                ui.label(RichText::new("Insertar o borrar beats en el cursor").strong());
+                ui.horizontal(|ui| {
+                    ui.add(egui::DragValue::new(&mut ins_beats).speed(0.25).range(0.0..=10000.0).max_decimals(3).suffix(" beats"));
+                    egui::ComboBox::from_id_salt("insert_target")
+                        .selected_text(if ins_all { "Todos los charts" } else { "Este chart" })
+                        .show_ui(ui, |ui| {
+                            ui.selectable_value(&mut ins_all, false, "Este chart");
+                            ui.selectable_value(&mut ins_all, true, "Todos los charts");
+                        })
+                        .response
+                        .on_hover_text("A qué notas y cambios de tempo se aplica");
+                });
+                let ins_rows = (ins_beats * ROWS_PER_BEAT as f64).round() as i32;
+                ui.horizontal(|ui| {
+                    if ui
+                        .add_enabled(ins_rows > 0, egui::Button::new("Insertar"))
+                        .on_hover_text("Desplaza hacia abajo las notas y los cambios de tempo desde el cursor")
+                        .clicked()
+                    {
+                        actions.push(TempoAction::InsertRows(ins_rows, ins_all));
+                    }
+                    if ui
+                        .add_enabled(ins_rows > 0, egui::Button::new("Borrar"))
+                        .on_hover_text("Elimina las notas y los cambios de tempo de esa zona y sube lo que viene después")
+                        .clicked()
+                    {
+                        actions.push(TempoAction::InsertRows(-ins_rows, ins_all));
+                    }
+                });
+                ui.separator();
+
+                egui::CollapsingHeader::new("Todos los segmentos").default_open(false).show(ui, |ui| {
+                    egui::ScrollArea::vertical().max_height(260.0).show(ui, |ui| {
+                        for kind in SegKind::ALL {
+                            let list = edit::seg_list(td, kind);
+                            if list.is_empty() {
+                                continue;
+                            }
+                            ui.strong(format!("{} ({})", kind.name(), list.len()));
+                            for (r, v) in list {
+                                ui.horizontal(|ui| {
+                                    if ui.small_button("ir").clicked() {
+                                        actions.push(TempoAction::Jump(r));
+                                    }
+                                    let can = edit::seg_can_remove(td, kind, r);
+                                    if ui.add_enabled(can, egui::Button::new("✖").small()).clicked() {
+                                        actions.push(TempoAction::Remove(kind, r));
+                                    }
+                                    let txt = RichText::new(edit::seg_label(kind, r, &v)).monospace();
+                                    ui.label(if r == row { txt.strong() } else { txt });
+                                });
+                            }
+                        }
+                    });
+                });
+            });
+        let pin = window_pin(ctx, win.as_ref().map(|r| &r.response), "Tempo y sincronía", pin);
+        self.set_pinned("Tempo y sincronía", pin);
+        self.show_tempo = open;
+        self.insert_beats = ins_beats;
+        self.insert_all_charts = ins_all;
+        self.apply_tempo_actions(ctx, actions);
+    }
+
+    /// Editor junto a la caja de tempo seleccionada (cuando hay sólo una y ninguna nota
+    /// seleccionada): valor, beat, borrar e ir al beat.
+    pub(super) fn tempo_box_editor(&mut self, ctx: &egui::Context) {
+        let mut actions: Vec<TempoAction> = Vec::new();
+        let target = match (&self.selection, self.tempo_sel.as_slice(), &self.drag_start) {
+            (None, [one], None) if self.tempo_box_auto => Some(*one),
+            _ => None,
+        };
+        let rect = target.and_then(|(k, r)| self.layout.as_ref()?.boxes.iter().find(|b| b.kind == k && b.row == r).map(|b| b.rect));
+        if let (Some((kind, row)), Some(rect), Some(td)) = (target, rect, self.timing()) {
+            if let Some(value) = edit::seg_at(td, kind, row) {
+                let (pivot, pos) = if kind.left_side() {
+                    (egui::Align2::RIGHT_TOP, rect.right_bottom() + egui::vec2(0.0, 6.0))
+                } else {
+                    (egui::Align2::LEFT_TOP, rect.left_bottom() + egui::vec2(0.0, 6.0))
+                };
+                // Sólo el primer BPM no se puede borrar ni mover.
+                let can_remove = edit::seg_can_remove(td, kind, row);
+                egui::Area::new(egui::Id::new("tempo_box_editor"))
+                    .order(egui::Order::Foreground)
+                    .fixed_pos(pos)
+                    .pivot(pivot)
+                    .constrain(true)
+                    .show(ctx, |ui| {
+                        egui::Frame::popup(ui.style()).show(ui, |ui| {
+                            ui.horizontal(|ui| {
+                                ui.label(RichText::new(kind.name()).strong().color(notefield::seg_color(kind))).on_hover_text(kind.help());
+                                if let Some(v) = seg_value_editor(ui, kind, &value) {
+                                    actions.push(TempoAction::Set(kind, row, v));
+                                }
+                                if matches!(kind, SegKind::Bpm | SegKind::Scroll) {
+                                    let v = value.num();
+                                    if ui.small_button("×2").on_hover_text("Doblar").clicked() {
+                                        actions.push(TempoAction::Set(kind, row, SegValue::Num(v * 2.0)));
+                                    }
+                                    if ui.small_button("÷2").on_hover_text("Mitad").clicked() {
+                                        actions.push(TempoAction::Set(kind, row, SegValue::Num(v / 2.0)));
+                                    }
+                                }
+                            });
+                            ui.horizontal(|ui| {
+                                ui.label("Beat");
+                                let mut beat = row_to_beat(row);
+                                let dv = egui::DragValue::new(&mut beat).speed(0.05).range(0.0..=100000.0).fixed_decimals(3);
+                                let tip = if can_remove { "Mover este cambio de tempo a otro beat" } else { "El primer BPM no se puede mover" };
+                                if ui.add_enabled(can_remove, dv).on_hover_text(tip).on_disabled_hover_text(tip).changed() {
+                                    actions.push(TempoAction::Move(kind, row, beat_to_row(beat)));
+                                }
+                                if ui.small_button("Ir").on_hover_text("Llevar el cursor a este beat").clicked() {
+                                    actions.push(TempoAction::Jump(row));
+                                }
+                                let tip = if can_remove { "Borrar este cambio de tempo (Supr)" } else { "El primer BPM no se puede borrar" };
+                                if ui.add_enabled(can_remove, egui::Button::new("Borrar").small()).on_hover_text(tip).on_disabled_hover_text(tip).clicked() {
+                                    actions.push(TempoAction::Remove(kind, row));
+                                }
+                            });
+                        });
+                    });
+            }
+        }
+        self.apply_tempo_actions(ctx, actions);
+    }
+}
