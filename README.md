@@ -69,7 +69,8 @@ escrito en Rust y **basado profundamente en [ArrowVortex](https://github.com/uvc
   así un corte de luz no deja el `.ssc` a medias.
 - **Autoguardado**: mientras haya cambios sin guardar, cada 2 minutos se guarda una copia
   aparte (*Archivo → Autoguardado* cambia el intervalo). Si Step Charter se cierra mal, al
-  abrirlo ofrece recuperar esos cambios.
+  abrirlo ofrece recuperar esos cambios. Si falla por un error inesperado, guarda la copia al
+  momento, avisa y anota el error en `%APPDATA%\Step Charter\data\errores.log`.
 
 ### Extras que no tiene ArrowVortex
 
@@ -91,7 +92,7 @@ cargo build --release
 target\release\step-charter.exe [archivo.ssc | audio.ogg] [--chart N] [--beat B] [--view time|rows|game]
     [--select A:B] [--mirror h|v|hv] [--tempo] [--select-tempo tipo|todos]
     [--minimap notas|densidad] [--noteskin nombre]
-    [--dialog cancion|chart|nuevo|importar] [--snap N]
+    [--dialog cancion|chart|nuevo|importar] [--snap N] [--simular-error]
 ```
 
 También puedes abrir archivos con Ctrl+O, desde *Archivo → Recientes* o arrastrándolos a la

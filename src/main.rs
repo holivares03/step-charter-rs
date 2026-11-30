@@ -5,6 +5,7 @@ mod app;
 mod audio;
 mod autosave;
 mod check;
+mod crash;
 mod edit;
 mod minimap;
 mod notefield;
@@ -30,6 +31,7 @@ fn migrate_settings() {
 }
 
 fn main() {
+    crash::install_hook();
     let args: Vec<String> = std::env::args().collect();
     if args.len() >= 3 && args[1] == "--check" {
         std::process::exit(check::run(&args[2]));

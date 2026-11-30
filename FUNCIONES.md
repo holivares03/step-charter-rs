@@ -8,7 +8,7 @@ La lista de ArrowVortex sale de los menús, diálogos, atajos y textos de ArrowV
 tiene la versión actual lo dice en las notas. Al final están los extras propios y las ideas
 nuevas, y en la [sección 13](#13-hoja-de-ruta), la hoja de ruta de las próximas versiones.
 
-**Resumen de paridad con ArrowVortex:** 82 ✅ · 10 🟡 · 34 ❌ (126 funciones)
+**Resumen de paridad con ArrowVortex:** 82 ✅ · 11 🟡 · 33 ❌ (126 funciones)
 
 ---
 
@@ -181,7 +181,7 @@ nuevas, y en la [sección 13](#13-hoja-de-ruta), la hoja de ruta de las próxima
 | Dancing Bot (pies sobre el pad, crossovers, footswitches) | ❌ | |
 | Generar notas (aleatorias, con espaciado y repetición máxima) | ❌ | |
 | Registro de mensajes (F2) | 🟡 | Hay mensajes temporales en pantalla, sin historial |
-| Registro de depuración | ❌ | |
+| Registro de depuración | 🟡 | Sólo los errores inesperados, con su backtrace, en `errores.log` (carpeta de datos) |
 | Ventana de atajos (F1) | ✅ | |
 | Acerca de (versión, créditos y licencia) | ❌ | |
 | Atajos configurables (`shortcuts.txt`) | ❌ | |
@@ -209,6 +209,7 @@ nuevas, y en la [sección 13](#13-hoja-de-ruta), la hoja de ruta de las próxima
 - ✅ Charts co-op nuevos con número de jugadores (`#PLAYERS`), y deshacer para propiedades, charts nuevos y borrados.
 - ✅ Guardado sin pérdidas: conserva tags desconocidos (`#QUESTMODS`, `#HEARTS`…) y el texto exacto de los charts sin editar; cada guardado pasa por un archivo temporal, así un corte de luz no deja el archivo a medias.
 - ✅ Autoguardado y recuperación: con cambios sin guardar, una copia aparte cada 2 minutos (*Archivo → Autoguardado*: 1, 2, 5, 10 o desactivado); si la app se cierra mal, al abrirla ofrece recuperar o descartar esos cambios. Cada ventana tiene su copia.
+- ✅ Si la app falla por un error inesperado, guarda al momento la copia de los cambios, avisa con el error y lo anota en `errores.log`.
 - ✅ Verificador de biblioteca: `--check <carpeta>` carga, guarda y vuelve a leer cada simfile.
 - ✅ Opciones de línea de comandos: `--chart`, `--beat`, `--view`, `--select`, `--mirror`, `--tempo`, `--select-tempo`, `--minimap`, `--noteskin`, `--dialog`, `--snap`.
 - ✅ Fuentes del sistema para títulos en coreano, japonés y chino.
@@ -265,10 +266,10 @@ pequeños; al terminar una función se marca arriba y también aquí.
 
 ### 0.5.0 — No perder trabajo y actualizarse
 
-- [ ] Autoguardado cada pocos minutos y, al abrir, ofrecer recuperar lo que no se guardó.
-- [ ] Guardado seguro: escribir primero a un archivo temporal y después reemplazar el `.ssc`
+- [x] Autoguardado cada pocos minutos y, al abrir, ofrecer recuperar lo que no se guardó.
+- [x] Guardado seguro: escribir primero a un archivo temporal y después reemplazar el `.ssc`
   (si se corta la luz a mitad, el archivo no queda cortado).
-- [ ] Si la app falla, guardar una copia de recuperación y un registro del error.
+- [x] Si la app falla, guardar una copia de recuperación y un registro del error.
 - [ ] Actualizador: revisar las Releases de GitHub, avisar, descargar el `.zip`, comprobar su
   SHA-256 (que `release.yml` lo publique) y reemplazar el `.exe`.
 - [ ] Ventana *Acerca de* (versión, créditos, licencia, buscar actualizaciones) e historial de

@@ -7,6 +7,14 @@ Todos los cambios importantes de Step Charter. El formato sigue
 ## [Sin publicar]
 
 ### Agregado
+- Si Step Charter falla por un error inesperado, ya no se cierra sin más: guarda al momento
+  una copia de los cambios sin guardar (aunque el autoguardado esté desactivado) y muestra un
+  aviso con el error. *Cerrar Step Charter* deja la copia para recuperarla al abrirlo de nuevo;
+  *Seguir de todos modos* vuelve al editor. El detalle de cada error queda en
+  `%APPDATA%\Step Charter\data\errores.log`.
+- Opción `--simular-error` para probar ese aviso.
+
+### Agregado
 - Autoguardado: mientras haya cambios sin guardar, cada 2 minutos se guarda una copia aparte
   en la carpeta de datos (`%APPDATA%\Step Charter\data\autosave`), sin tocar el archivo de
   la canción. Al guardar, cerrar la canción o salir normalmente, la copia se borra. Si Step
