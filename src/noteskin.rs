@@ -153,12 +153,13 @@ pub fn arrow_color(arrow: Arrow) -> Color32 {
 /// Color de cada jugador en charts co-op.
 pub fn player_color(player: u8) -> Color32 {
     match player {
-        1 => Color32::from_rgb(255, 105, 90),
+        // Los del co-op de Pump (noteskin de Phoenix): rojo, azul, amarillo, verde y rosado.
+        1 => Color32::from_rgb(255, 90, 80),
         2 => Color32::from_rgb(80, 165, 255),
-        3 => Color32::from_rgb(110, 220, 110),
-        4 => Color32::from_rgb(255, 210, 70),
-        5 => Color32::from_rgb(200, 120, 255),
-        6 => Color32::from_rgb(255, 140, 200),
+        3 => Color32::from_rgb(255, 210, 70),
+        4 => Color32::from_rgb(110, 220, 110),
+        5 => Color32::from_rgb(255, 130, 200),
+        6 => Color32::from_rgb(200, 120, 255),
         7 => Color32::from_rgb(90, 230, 220),
         8 => Color32::from_rgb(255, 160, 60),
         9 => Color32::from_rgb(210, 210, 210),

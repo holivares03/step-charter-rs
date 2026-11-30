@@ -159,10 +159,10 @@ impl Chart {
         self.style = style;
         self.set("STEPSTYPE", style.id);
         self.separated = style.id.ends_with("-routine") || self.get_or("SEPARATENOTES").eq_ignore_ascii_case("YES");
-        if style.id.ends_with("-p") && self.get("PLAYERS").is_none() {
-            self.set("PLAYERS", &self.players.max(1).to_string());
-        }
         self.players = self.players.max(style.default_players).max(1);
+        if style.id.ends_with("-p") && self.get("PLAYERS").is_none() {
+            self.set("PLAYERS", &self.players.to_string());
+        }
         if self.separated {
             self.num_blocks = self.num_blocks.max(self.players as usize);
         }
@@ -206,7 +206,25 @@ impl Chart {
     }
 
     /// Nombre corto estilo Pump: `S23`, `D24`, `DP3 (2P)`...
+    /// Chart co-op: `pump-double-p` con 2 jugadores o más.
+    pub fn is_coop(&self) -> bool {
+        self.style.id == "pump-double-p" && self.players >= 2
+    }
+
+    /// Nombre del tipo de chart: un `pump-double-p` de un jugador es un Double Performance.
+    pub fn style_name(&self) -> &'static str {
+        if self.style.id == "pump-double-p" && self.players < 2 {
+            "Pump Double Performance"
+        } else {
+            self.style.name
+        }
+    }
+
     pub fn short_name(&self) -> String {
+        // Los co-op, como en Pump: CO-OP x2 … x5 (su nivel, 50 o 99, no es una dificultad).
+        if self.is_coop() {
+            return format!("CO-OP x{}", self.players);
+        }
         let mut s = format!("{}{}", self.style.short, self.meter());
         if self.players > 1 {
             s.push_str(&format!(" ({}P)", self.players));

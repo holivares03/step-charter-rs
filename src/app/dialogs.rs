@@ -199,7 +199,7 @@ impl App {
                 ui.label("Tipo");
                 let st = style::find(form.style_id).copied().unwrap_or(style::STYLES[0]);
                 egui::ComboBox::from_id_salt("nc_style").selected_text(format!("{} ({} col.)", st.name, st.num_cols())).show_ui(ui, |ui| {
-                    for s in style::pump_styles() {
+                    for s in style::pump_styles().filter(|s| style::offered(s)) {
                         if ui.selectable_label(s.id == form.style_id, format!("{}  ({} col.)", s.name, s.num_cols())).clicked() {
                             form.style_id = s.id;
                             form.players = s.default_players.max(1);
@@ -223,9 +223,10 @@ impl App {
                 ui.label("Autor (step artist)");
                 ui.add(egui::TextEdit::singleline(&mut form.credit).desired_width(200.0));
                 ui.end_row();
-                if st.mode == PlayerMode::Shared {
+                if st.id == "pump-double-p" {
                     ui.label("Jugadores");
-                    ui.add(egui::DragValue::new(&mut form.players).range(1..=9));
+                    ui.add(egui::DragValue::new(&mut form.players).range(style::COOP_PLAYERS))
+                        .on_hover_text("Co-op de 2 a 5 jugadores. Colores de cada uno: P1 rojo, P2 azul, P3 amarillo, P4 verde y P5 rosado.");
                     ui.end_row();
                 }
                 let same_cols = cur_cols == Some(st.num_cols());
@@ -418,8 +419,8 @@ impl App {
             ui.separator();
             egui::Grid::new("chart_props").num_columns(2).spacing([10.0, 6.0]).show(ui, |ui| {
                 ui.label("Tipo");
-                egui::ComboBox::from_id_salt("cp_style").selected_text(format!("{} ({} col.)", chart.style.name, chart.num_cols)).show_ui(ui, |ui| {
-                    for s in style::STYLES.iter().filter(|s| s.num_cols() == chart.num_cols) {
+                egui::ComboBox::from_id_salt("cp_style").selected_text(format!("{} ({} col.)", chart.style_name(), chart.num_cols)).show_ui(ui, |ui| {
+                    for s in style::STYLES.iter().filter(|s| s.num_cols() == chart.num_cols && (style::offered(s) || s.id == chart.style.id)) {
                         if ui.selectable_label(s.id == chart.style.id, s.name).clicked() && s.id != chart.style.id {
                             new_style = Some(*s);
                         }
@@ -457,10 +458,14 @@ impl App {
                     ui.end_row();
                 }
 
-                if chart.style.mode == PlayerMode::Shared && chart.style.id.ends_with("-p") {
+                if chart.style.id == "pump-double-p" {
                     ui.label("Jugadores");
                     let mut p = chart.players;
-                    if ui.add(egui::DragValue::new(&mut p).range(1..=9)).changed() {
+                    if ui
+                        .add(egui::DragValue::new(&mut p).range(1..=*style::COOP_PLAYERS.end()))
+                        .on_hover_text("De 2 a 5: co-op. 1: Double Performance (un jugador).")
+                        .changed()
+                    {
                         new_players = Some(p);
                     }
                     ui.end_row();
