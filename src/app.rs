@@ -417,6 +417,8 @@ pub struct App {
     exe_path: Option<PathBuf>,
     /// Lanzar la app otra vez al cerrarla.
     restart_on_exit: bool,
+    /// Ventanas fijadas con el pin (por título): no se pueden mover. Se guarda.
+    pinned: HashSet<String>,
     /// Abrir el editor junto a la caja de tempo al seleccionar una sola (el *Selection Tempo
     /// Editor* de ArrowVortex; se guarda).
     tempo_box_auto: bool,
@@ -513,6 +515,7 @@ impl App {
         let autosave_min = cc.storage.and_then(|st| eframe::get_value::<u32>(st, "autosave_min")).unwrap_or(AUTOSAVE_DEFAULT_MIN);
         let update_check = cc.storage.and_then(|st| eframe::get_value::<bool>(st, "update_check")).unwrap_or(true);
         let tempo_box_auto = cc.storage.and_then(|st| eframe::get_value::<bool>(st, "tempo_box_editor")).unwrap_or(true);
+        let pinned: HashSet<String> = cc.storage.and_then(|st| eframe::get_value::<Vec<String>>(st, "pinned_windows")).unwrap_or_default().into_iter().collect();
         let exe_path = std::env::current_exe().ok();
         if let Some(exe) = &exe_path {
             crate::update::cleanup_old(exe);
@@ -618,6 +621,7 @@ impl App {
             exe_path,
             restart_on_exit: false,
             tempo_box_auto,
+            pinned,
         };
         if let Some(e) = autosave_error {
             app.msg(e);
@@ -2254,7 +2258,8 @@ impl App {
         let row = self.cursor_row();
         let screen = ctx.screen_rect();
         let (mut ins_beats, mut ins_all) = (self.insert_beats, self.insert_all_charts);
-        egui::Window::new("Tempo y sincronía")
+        let pin = self.is_pinned("Tempo y sincronía");
+        let win = egui::Window::new("Tempo y sincronía").movable(!pin)
             .open(&mut open)
             .default_pos(egui::pos2(screen.right() - 360.0, screen.top() + 60.0))
             .default_width(330.0)
@@ -2383,6 +2388,8 @@ impl App {
                     });
                 });
             });
+        let pin = window_pin(ctx, win.as_ref().map(|r| &r.response), "Tempo y sincronía", pin);
+        self.set_pinned("Tempo y sincronía", pin);
         self.show_tempo = open;
         self.insert_beats = ins_beats;
         self.insert_all_charts = ins_all;
@@ -3799,6 +3806,18 @@ impl App {
         });
     }
 
+    fn is_pinned(&self, id: &str) -> bool {
+        self.pinned.contains(id)
+    }
+
+    fn set_pinned(&mut self, id: &str, pinned: bool) {
+        if pinned {
+            self.pinned.insert(id.to_string());
+        } else {
+            self.pinned.remove(id);
+        }
+    }
+
     /// "Mouse: compás 3 · beat 1.500 · 00:12.345" si el mouse está sobre el notefield.
     fn mouse_position_text(&self, ctx: &egui::Context) -> Option<String> {
         self.song.as_ref()?;
@@ -3993,7 +4012,8 @@ impl App {
 
     fn shortcuts_window(&mut self, ctx: &egui::Context) {
         let mut open = self.show_shortcuts;
-        egui::Window::new("Atajos de teclado").open(&mut open).resizable(false).show(ctx, |ui| {
+        let pin = self.is_pinned("Atajos de teclado");
+        let win = egui::Window::new("Atajos de teclado").movable(!pin).open(&mut open).resizable(false).show(ctx, |ui| {
             egui::Grid::new("keys").num_columns(2).striped(true).show(ui, |ui| {
                 for (k, d) in [
                     ("Ctrl+O / Ctrl+S / Ctrl+Shift+S", "Abrir / Guardar / Guardar como"),
@@ -4051,6 +4071,8 @@ impl App {
                 }
             });
         });
+        let pin = window_pin(ctx, win.as_ref().map(|r| &r.response), "Atajos de teclado", pin);
+        self.set_pinned("Atajos de teclado", pin);
         self.show_shortcuts = open;
     }
 
@@ -4230,6 +4252,35 @@ impl App {
     }
 }
 
+/// Pin en la barra de título de una ventana, a la izquierda de la ✕, como en los diálogos de
+/// ArrowVortex: una ventana fijada no se puede mover. Devuelve el estado nuevo del pin.
+fn window_pin(ctx: &egui::Context, win: Option<&egui::Response>, id: &str, pinned: bool) -> bool {
+    let Some(win) = win else { return pinned };
+    let style = ctx.style();
+    // La misma cuenta que hace egui para su barra de título y su botón de cerrar.
+    let h = ctx.fonts(|f| f.row_height(&egui::TextStyle::Heading.resolve(&style))).max(style.spacing.interact_size.y);
+    let margin = egui::Frame::window(&style).inner_margin;
+    let rect = win.rect;
+    let center = egui::pos2(rect.right() - margin.rightf() - h * 1.5 - style.spacing.item_spacing.x, rect.top() + margin.topf() + h / 2.0);
+    let mut new = pinned;
+    egui::Area::new(egui::Id::new(("window_pin", id))).order(egui::Order::Foreground).fixed_pos(center - egui::vec2(h, h) / 2.0).show(ctx, |ui| {
+        let (r, resp) = ui.allocate_exact_size(egui::vec2(h, h), egui::Sense::click());
+        let color = if pinned {
+            Color32::from_rgb(240, 180, 80)
+        } else if resp.hovered() {
+            ui.visuals().strong_text_color()
+        } else {
+            Color32::from_gray(110)
+        };
+        ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, "📌", egui::FontId::proportional(h * 0.7), color);
+        let tip = if pinned { "Fijada: no se puede mover (clic para soltarla)" } else { "Fijar la ventana en su lugar" };
+        if resp.on_hover_text(tip).clicked() {
+            new = !pinned;
+        }
+    });
+    new
+}
+
 /// Abre una carpeta en el explorador de archivos.
 fn open_folder(dir: &Path) {
     #[cfg(windows)]
@@ -4289,6 +4340,9 @@ impl eframe::App for App {
         eframe::set_value(storage, "autosave_min", &self.autosave_min);
         eframe::set_value(storage, "update_check", &self.update_check);
         eframe::set_value(storage, "tempo_box_editor", &self.tempo_box_auto);
+        let mut pinned: Vec<&String> = self.pinned.iter().collect();
+        pinned.sort();
+        eframe::set_value(storage, "pinned_windows", &pinned);
     }
 
     /// Cierre normal (después de guardar o descartar los cambios): se borra la copia

@@ -8,7 +8,7 @@ La lista de ArrowVortex sale de los menús, diálogos, atajos y textos de ArrowV
 tiene la versión actual lo dice en las notas. Al final están los extras propios y las ideas
 nuevas, y en la [sección 13](#13-hoja-de-ruta), la hoja de ruta de las próximas versiones.
 
-**Resumen de paridad con ArrowVortex:** 90 ✅ · 7 🟡 · 29 ❌ (126 funciones)
+**Resumen de paridad con ArrowVortex:** 91 ✅ · 7 🟡 · 28 ❌ (126 funciones)
 
 ---
 
@@ -186,7 +186,7 @@ nuevas, y en la [sección 13](#13-hoja-de-ruta), la hoja de ruta de las próxima
 | Acerca de (versión, créditos y licencia) | ✅ | *Ayuda → Acerca de Step Charter*, con el enlace al repositorio y la carpeta de datos |
 | Atajos configurables (`shortcuts.txt`) | ❌ | |
 | Ajustes guardados entre sesiones | ✅ | Vista, recientes, snap, volumen, latencia de los ticks, noteskin, minimapa, avanzar al poner una nota, ir al cambio al deshacer, intervalo del autoguardado, buscar actualizaciones al abrir, notas visibles, elementos de la barra de estado y abrir el editor de la caja de tempo |
-| Diálogos fijables (pin) y su posición guardada | ❌ | |
+| Diálogos fijables (pin) y su posición guardada | ✅ | Pin en la barra de título de las ventanas (tempo, propiedades, F1, F2, *Acerca de*…): fijada no se mueve. La posición y el pin se recuerdan |
 
 ---
 
@@ -321,7 +321,7 @@ de la biblioteca.
 
 Abrir `.dwi` y `.osu`, exportar notas como Lua, convertir ITG couples ↔ routine, noteskins
 propios de ArrowVortex y clásico por cuantización, estilos configurables, convertir la
-música a otros formatos, notefield de vista previa al lado y diálogos fijables.
+música a otros formatos y notefield de vista previa al lado.
 
 ### En paralelo (PRs `chore:`)
 

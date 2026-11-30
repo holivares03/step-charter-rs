@@ -29,7 +29,8 @@ impl App {
         }
         let mut open = true;
         let mut clear = false;
-        egui::Window::new("Registro de mensajes").open(&mut open).default_size([620.0, 340.0]).show(ctx, |ui| {
+        let pin = self.is_pinned("Registro de mensajes");
+        let win = egui::Window::new("Registro de mensajes").movable(!pin).open(&mut open).default_size([620.0, 340.0]).show(ctx, |ui| {
             ui.horizontal(|ui| {
                 ui.label(format!("{} mensajes de esta sesión", self.log.len()));
                 if ui.add_enabled(!self.log.is_empty(), egui::Button::new("Copiar todo")).clicked() {
@@ -53,6 +54,8 @@ impl App {
                 }
             });
         });
+        let pin = super::window_pin(ctx, win.as_ref().map(|r| &r.response), "Registro de mensajes", pin);
+        self.set_pinned("Registro de mensajes", pin);
         if clear {
             self.log.clear();
         }
@@ -76,7 +79,8 @@ impl App {
         let icon = self.about_icon.clone();
         let mut open = true;
         let mut check = false;
-        egui::Window::new("Acerca de Step Charter").open(&mut open).collapsible(false).resizable(false).show(ctx, |ui| {
+        let pin = self.is_pinned("Acerca de Step Charter");
+        let win = egui::Window::new("Acerca de Step Charter").movable(!pin).open(&mut open).collapsible(false).resizable(false).show(ctx, |ui| {
             ui.set_max_width(480.0);
             ui.horizontal(|ui| {
                 if let Some(tex) = &icon {
@@ -126,6 +130,8 @@ impl App {
                 });
             }
         });
+        let pin = super::window_pin(ctx, win.as_ref().map(|r| &r.response), "Acerca de Step Charter", pin);
+        self.set_pinned("Acerca de Step Charter", pin);
         self.show_about = open;
         if check {
             self.show_update = true;

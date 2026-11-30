@@ -82,6 +82,7 @@ impl App {
     }
 
     pub(super) fn import_skins_window(&mut self, ctx: &egui::Context) {
+        let pin = self.is_pinned("Importar noteskins");
         let Some(imp) = self.import.as_mut() else { return };
         let mut imported_now = None;
         while let Ok(m) = imp.rx.try_recv() {
@@ -101,7 +102,7 @@ impl App {
         let dest = noteskin::imported_skins_dir();
         let mut open = true;
         let mut pick: Option<PathBuf> = None;
-        egui::Window::new("Importar noteskins")
+        let win = egui::Window::new("Importar noteskins").movable(!pin)
             .open(&mut open)
             .collapsible(false)
             .resizable(false)
@@ -163,6 +164,8 @@ impl App {
                 ui.add_space(4.0);
                 ui.weak("Si un noteskin ya estaba importado, se reemplaza por la versión del simulador.");
             });
+        let pin = super::window_pin(ctx, win.as_ref().map(|r| &r.response), "Importar noteskins", pin);
+        self.set_pinned("Importar noteskins", pin);
 
         if let Some(s) = imported_now {
             let path = self.song.as_ref().and_then(|s| s.path.clone());

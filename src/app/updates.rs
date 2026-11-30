@@ -148,7 +148,8 @@ impl App {
         let dev = self.exe_path.as_deref().map(update::is_dev_build).unwrap_or(true);
         let mut open = true;
         let mut action: Option<&'static str> = None;
-        egui::Window::new("Actualizaciones").open(&mut open).collapsible(false).resizable(false).show(ctx, |ui| {
+        let pin = self.is_pinned("Actualizaciones");
+        let win = egui::Window::new("Actualizaciones").movable(!pin).open(&mut open).collapsible(false).resizable(false).show(ctx, |ui| {
             ui.set_width(520.0);
             match &self.update_state {
                 UpdateState::Idle | UpdateState::Checking => {
@@ -223,6 +224,8 @@ impl App {
             ui.checkbox(&mut self.update_check, "Buscar actualizaciones al abrir Step Charter")
                 .on_hover_text("Consulta a GitHub la última versión publicada cada vez que se abre la app; si hay una nueva, lo avisa en la barra de estado");
         });
+        let pin = super::window_pin(ctx, win.as_ref().map(|r| &r.response), "Actualizaciones", pin);
+        self.set_pinned("Actualizaciones", pin);
         match action {
             Some("install") => self.start_install(),
             Some("restart") => self.request(Pending::Restart),
