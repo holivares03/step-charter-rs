@@ -33,6 +33,11 @@ pub struct ViewSettings {
     pub show_waveform: bool,
     pub show_beat_lines: bool,
     pub show_tempo: bool,
+    /// Dibujar las notas (como *Show notes* de ArrowVortex; ocultarlas sirve para sincronizar
+    /// mirando sólo el waveform y las líneas de beat).
+    pub show_notes: bool,
+    /// Qué se ve en la barra de estado.
+    pub status: StatusItems,
     pub show_background: bool,
     pub background_alpha: f32,
     /// Halo de color por jugador en charts co-op.
@@ -108,6 +113,8 @@ impl Default for ViewSettings {
             show_waveform: true,
             show_beat_lines: true,
             show_tempo: true,
+            show_notes: true,
+            status: StatusItems::default(),
             show_background: true,
             background_alpha: 0.25,
             color_players: true,
@@ -123,6 +130,51 @@ impl Default for ViewSettings {
             minimap_density_scale: 4.0,
             minimap_density_fit: false,
         }
+    }
+}
+
+/// Elementos de la barra de estado que se pueden ocultar (*Vista → Barra de estado*), como en
+/// ArrowVortex. La selección, *sin guardar* y los avisos se ven siempre.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct StatusItems {
+    pub chart: bool,
+    pub snap: bool,
+    pub bpm: bool,
+    /// Compás y beat del cursor.
+    pub beat: bool,
+    pub row: bool,
+    pub time: bool,
+    /// Posición (compás, beat y tiempo) bajo el mouse.
+    pub mouse: bool,
+    /// Tipo de vista y, en la vista de juego, speed y scroll.
+    pub view: bool,
+    /// Volumen y velocidad.
+    pub audio: bool,
+    pub ticks: bool,
+}
+
+impl Default for StatusItems {
+    fn default() -> Self {
+        StatusItems { chart: true, snap: true, bpm: true, beat: true, row: true, time: true, mouse: true, view: true, audio: true, ticks: true }
+    }
+}
+
+impl StatusItems {
+    /// Cada elemento con su nombre en el menú.
+    pub fn entries(&mut self) -> [(&mut bool, &'static str); 10] {
+        [
+            (&mut self.chart, "Chart"),
+            (&mut self.snap, "Snap"),
+            (&mut self.bpm, "BPM"),
+            (&mut self.beat, "Compás y beat del cursor"),
+            (&mut self.row, "Fila"),
+            (&mut self.time, "Tiempo"),
+            (&mut self.mouse, "Posición del mouse"),
+            (&mut self.view, "Vista (speed y scroll en la vista de juego)"),
+            (&mut self.audio, "Volumen y velocidad"),
+            (&mut self.ticks, "Ticks"),
+        ]
     }
 }
 
@@ -563,7 +615,7 @@ pub fn draw(painter: &Painter, rect: Rect, inp: &FieldInput) -> Layout {
     let max_len = chart.notes.iter().filter(|n| n.is_long()).map(|n| n.end_row - n.row).max().unwrap_or(0);
     let start = chart.notes.partition_point(|n| n.row < row_min - max_len);
     let end = chart.notes.partition_point(|n| n.row <= row_max);
-    let visible: &[Note] = &chart.notes[start..end.max(start)];
+    let visible: &[Note] = if view.show_notes { &chart.notes[start..end.max(start)] } else { &[] };
     let coop = chart.players > 1 || chart.style.mode != PlayerMode::Single;
     let builtin = inp.skin.filter(|_| use_tex);
 
@@ -1060,4 +1112,24 @@ fn tempo_box(painter: &Painter, pos: Pos2, align: Align2, text: &str, color: Col
         painter.galley(rect.min + vec2(4.0, 1.0), galley, color);
     }
     rect
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ajustes_viejos_cargan_con_todo_visible() {
+        // Un app.ron de antes no trae `show_notes` ni `status`.
+        let v: ViewSettings = serde_json::from_str(r#"{"zoom": 200.0, "status": {"mouse": false}}"#).unwrap();
+        assert_eq!(v.zoom, 200.0);
+        assert!(v.show_notes);
+        assert!(!v.status.mouse);
+        assert!(v.status.chart && v.status.ticks);
+        let mut s = StatusItems::default();
+        for (on, _) in s.entries() {
+            *on = false;
+        }
+        assert!(!s.snap && !s.audio);
+    }
 }
