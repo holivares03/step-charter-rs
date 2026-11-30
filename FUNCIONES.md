@@ -103,7 +103,7 @@ nuevas, y en la [sección 13](#13-hoja-de-ruta), la hoja de ruta de las próxima
 |---|---|---|
 | Mover el cursor según el snap (↑ ↓, rueda) | ✅ | |
 | Beat / compás anterior y siguiente | ✅ | |
-| Inicio / fin del chart | ✅ | |
+| Inicio / fin del chart | ✅ | El final es el mismo para el cursor, el minimapa y la reproducción: lo último entre nota, cambio de tempo y música, más 2 s (ArrowVortex redondea al compás siguiente) |
 | Inicio / fin de un stream (Ctrl+↑ ↓) | ✅ | Stream = notas a la misma distancia; las de una misma fila (saltos, brackets) cuentan como una, así un salto no corta el stream |
 | Inicio / fin de la selección | ✅ | Ctrl+Inicio / Ctrl+Fin |
 | Cambiar el snap (← →) | ✅ | Con 1/20 entre 1/16 y 1/24 (ArrowVortex no lo tiene: allí sería un snap personalizado) |

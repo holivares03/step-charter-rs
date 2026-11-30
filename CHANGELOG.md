@@ -64,6 +64,11 @@ Todos los cambios importantes de Step Charter. El formato sigue
   lo único que sólo estaba en el menú. Los atajos siguen igual.
 
 ### Arreglado
+- El cursor y el minimapa podían pasar varios segundos del punto donde termina la reproducción:
+  el final se redondeaba al compás siguiente, como en ArrowVortex, y con BPM lentos un compás
+  dura mucho (en D5 de *Rolling Christmas*, a 17,75 BPM, la reproducción terminaba en 1:41 y el
+  cursor llegaba a 1:48). Ahora el cursor, el minimapa y la reproducción usan el mismo final: lo
+  más tarde entre la última nota, el último cambio de tempo y el final de la música, más 2 s.
 - En *Vista*, el deslizador de la escala del minimapa decía *Escala (Ctrl+rueda)* justo encima
   del zoom, y Ctrl+rueda sobre el chart cambia el zoom. Ahora dice *Escala del minimapa* (y que
   Ctrl+rueda la cambia con el mouse sobre el minimapa), y el zoom y el tamaño de las notas dicen
