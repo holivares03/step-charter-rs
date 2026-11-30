@@ -471,9 +471,22 @@ impl TimingTable {
 
     /// Tiempo (segundos de audio) en que suena una nota ubicada en `beat`.
     pub fn time_at_beat(&self, beat: f64) -> f64 {
-        let idx = self
-            .events
-            .partition_point(|e| e.beat < beat || (e.beat == beat && e.prio < PRIO_MARKER));
+        self.time_with(beat, |e| e.beat < beat || (e.beat == beat && e.prio < PRIO_MARKER))
+    }
+
+    /// Tiempo en `beat` antes de todos los cambios de esa fila (antes de un delay que haya ahí).
+    pub fn time_before_beat(&self, beat: f64) -> f64 {
+        self.time_with(beat, |e| e.beat < beat)
+    }
+
+    /// Tiempo en `beat` después de todos los cambios de esa fila (después de un stop o un delay).
+    pub fn time_after_beat(&self, beat: f64) -> f64 {
+        self.time_with(beat, |e| e.beat <= beat)
+    }
+
+    /// Tiempo en `beat` contando los eventos que cumplen `done` (que deben ser un prefijo).
+    fn time_with(&self, beat: f64, done: impl Fn(&Processed) -> bool) -> f64 {
+        let idx = self.events.partition_point(done);
         let elapsed = if idx == 0 {
             beat / self.initial_bps
         } else {

@@ -8,7 +8,7 @@ La lista de ArrowVortex sale de los menús, diálogos, atajos y textos de ArrowV
 tiene la versión actual lo dice en las notas. Al final están los extras propios y las ideas
 nuevas, y en la [sección 13](#13-hoja-de-ruta), la hoja de ruta de las próximas versiones.
 
-**Resumen de paridad con ArrowVortex:** 93 ✅ · 7 🟡 · 26 ❌ (126 funciones)
+**Resumen de paridad con ArrowVortex:** 94 ✅ · 7 🟡 · 25 ❌ (126 funciones)
 
 ---
 
@@ -133,7 +133,7 @@ nuevas, y en la [sección 13](#13-hoja-de-ruta), la hoja de ruta de las próxima
 | Espejo horizontal / vertical / completo | ✅ | Y / T / G, con los mapeos de `styles.txt` |
 | Cambiar de lado (mitad izquierda ↔ derecha) | ✅ | De la versión actual de ArrowVortex; en double pasa las notas de un pad al otro sin espejarlas |
 | Escalar notas (2:1, 3:2, 4:3, 1:2, 2:3, 3:4) | ✅ | *Editar → Escalar*, respecto a la primera nota; lo que sale de la región se elimina |
-| Recuantizar: llevar las notas seleccionadas al snap actual sin desfasarlas | ❌ | Pasa cada nota que no cae en el snap a la fila más cercana del snap y cambia el BPM alrededor para que siga sonando a tiempo. De la versión actual de ArrowVortex |
+| Recuantizar: llevar las notas seleccionadas al snap actual sin desfasarlas | ✅ | *Editar → Recuantizar al snap* (Ctrl+R): las notas fuera del snap van a la línea más cercana y el BPM cambia alrededor (con scrolls que lo compensan) para que sigan sonando a tiempo. ArrowVortex además recolorea (con 1/16 también mueve negras y corcheas); aquí las que ya están en el snap no se tocan. De la versión actual de ArrowVortex |
 | Insertar / borrar beats en el cursor | ✅ | Editor de tempo (Shift+T), en este chart o en todos; mueve notas y cambios de tempo |
 | Exportar notas como tabla Lua | ❌ | |
 | Copiar información de las notas al portapapeles | ❌ | |
@@ -292,7 +292,7 @@ pequeños; al terminar una función se marca arriba y también aquí.
   las notas especiales de StepP1 con su ícono.
 - [x] Pegar sin borrar lo que hay (*Insert Paste*, Ctrl+Shift+V).
 - [x] Cursor sin snap.
-- [ ] Recuantizar.
+- [x] Recuantizar.
 - [ ] Co-op: ver un solo jugador y avisar cuando dos jugadores chocan.
 - [ ] Convertir entre single, double y half-double.
 

@@ -19,6 +19,16 @@ Todos los cambios importantes de Step Charter. El formato sigue
   la rueda mueve el cursor libre (como en ArrowVortex, 128 píxeles por paso) y *Avanzar el cursor
   al poner una nota* no avanza. La barra de estado dice *Sin snap* y no hay diamantes del snap.
   Se recuerda al cerrar, y `--snap 0` abre sin snap.
+- *Editar → Recuantizar al snap* (Ctrl+R), el *Requantize* de ArrowVortex: las notas
+  seleccionadas que no caen en una línea del snap van a la más cercana **sin dejar de sonar
+  en el mismo momento**. Para eso cambia el BPM en un tramo de hasta un beat alrededor de cada
+  una (sin pasar las notas ni los cambios de tempo vecinos) y agrega scrolls que lo compensan,
+  así en el juego las flechas se ven igual que antes. Sirve para poner notas de oído sin snap
+  en un tema con tempo variable y después cuadrar la grilla con la música. A diferencia de
+  ArrowVortex, no recolorea: las notas que ya están en el snap (negras o corcheas con 1/16) no
+  se tocan. Una nota no se mueve si no hay una línea del snap libre entre sus vecinas o si
+  tiene un stop, un label u otro cambio de tempo en su fila. Los cambios van al timing propio
+  del chart y se deshacen con un solo Ctrl+Z.
 
 ## [0.5.0] - 2026-11-30
 

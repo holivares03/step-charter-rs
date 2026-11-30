@@ -229,6 +229,7 @@ impl App {
             on!(none, Key::Equals, |a: &mut App| a.zoom(1.2));
             on!(none, Key::Minus, |a: &mut App| a.zoom(1.0 / 1.2));
             on!(ctrl, Key::B, |a: &mut App| a.tempo_tool(TempoTool::BoundingBpm));
+            on!(ctrl, Key::R, |a: &mut App| a.requantize_selection());
             on!(none, Key::Slash, |a: &mut App| a.slash_key());
             // En teclados españoles `/` se escribe con Shift+7.
             on!(shift, Key::Slash, |a: &mut App| a.slash_key());
