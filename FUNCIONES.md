@@ -8,7 +8,7 @@ La lista de ArrowVortex sale de los menús, diálogos, atajos y textos de ArrowV
 tiene la versión actual lo dice en las notas. Al final están los extras propios y las ideas
 nuevas, y en la [sección 13](#13-hoja-de-ruta), la hoja de ruta de las próximas versiones.
 
-**Resumen de paridad con ArrowVortex:** 82 ✅ · 11 🟡 · 33 ❌ (126 funciones)
+**Resumen de paridad con ArrowVortex:** 84 ✅ · 10 🟡 · 32 ❌ (126 funciones)
 
 ---
 
@@ -180,10 +180,10 @@ nuevas, y en la [sección 13](#13-hoja-de-ruta), la hoja de ruta de las próxima
 |---|---|---|
 | Dancing Bot (pies sobre el pad, crossovers, footswitches) | ❌ | |
 | Generar notas (aleatorias, con espaciado y repetición máxima) | ❌ | |
-| Registro de mensajes (F2) | 🟡 | Hay mensajes temporales en pantalla, sin historial |
+| Registro de mensajes (F2) | ✅ | Todos los mensajes de la sesión (hasta 500) con hace cuánto salieron; *Copiar todo* y *Limpiar* |
 | Registro de depuración | 🟡 | Sólo los errores inesperados, con su backtrace, en `errores.log` (carpeta de datos) |
 | Ventana de atajos (F1) | ✅ | |
-| Acerca de (versión, créditos y licencia) | ❌ | |
+| Acerca de (versión, créditos y licencia) | ✅ | *Ayuda → Acerca de Step Charter*, con el enlace al repositorio y la carpeta de datos |
 | Atajos configurables (`shortcuts.txt`) | ❌ | |
 | Ajustes guardados entre sesiones | ✅ | Vista, recientes, snap, volumen, latencia de los ticks, noteskin, minimapa, avanzar al poner una nota, ir al cambio al deshacer e intervalo del autoguardado |
 | Diálogos fijables (pin) y su posición guardada | ❌ | |
@@ -272,7 +272,7 @@ pequeños; al terminar una función se marca arriba y también aquí.
 - [x] Si la app falla, guardar una copia de recuperación y un registro del error.
 - [ ] Actualizador: revisar las Releases de GitHub, avisar, descargar el `.zip`, comprobar su
   SHA-256 (que `release.yml` lo publique) y reemplazar el `.exe`.
-- [ ] Ventana *Acerca de* (versión, créditos, licencia, buscar actualizaciones) e historial de
+- [x] Ventana *Acerca de* (versión, créditos, licencia, buscar actualizaciones) e historial de
   mensajes (F2).
 - [ ] Detalles de ArrowVortex: limpiar recientes, restablecer el zoom, restablecer volumen y
   velocidad, mostrar u ocultar las notas, opción para no abrir el editor al seleccionar una

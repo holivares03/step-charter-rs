@@ -13,6 +13,12 @@ Todos los cambios importantes de Step Charter. El formato sigue
   *Seguir de todos modos* vuelve al editor. El detalle de cada error queda en
   `%APPDATA%\Step Charter\data\errores.log`.
 - Opción `--simular-error` para probar ese aviso.
+- *Ayuda → Acerca de Step Charter*: versión, créditos (ArrowVortex), licencia, enlace al
+  repositorio y la carpeta de datos con un botón para abrirla.
+- Registro de mensajes (F2 o *Ayuda → Registro de mensajes*), como el de ArrowVortex: todos
+  los mensajes de la sesión con hace cuánto salieron, y *Copiar todo* para compartirlos al
+  reportar un problema.
+- `--dialog acerca` y `--dialog registro` abren esas ventanas al iniciar.
 
 ### Agregado
 - Autoguardado: mientras haya cambios sin guardar, cada 2 minutos se guarda una copia aparte
