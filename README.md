@@ -92,7 +92,7 @@ cargo build --release
 target\release\step-charter.exe [archivo.ssc | audio.ogg] [--chart N] [--beat B] [--view time|rows|game]
     [--select A:B] [--mirror h|v|hv] [--tempo] [--select-tempo tipo|todos]
     [--minimap notas|densidad] [--noteskin nombre]
-    [--dialog cancion|chart|nuevo|importar] [--snap N] [--simular-error]
+    [--dialog cancion|chart|nuevo|importar|acerca|registro] [--snap N] [--simular-error]
 ```
 
 También puedes abrir archivos con Ctrl+O, desde *Archivo → Recientes* o arrastrándolos a la
@@ -130,6 +130,7 @@ ventana.
 | Ctrl+B | Cambio de BPM límite (en el cursor o encerrando la selección) |
 | Shift+P / Shift+C | Propiedades de la canción / del chart |
 | Shift+N / Ctrl+Supr | Nuevo chart / borrar chart |
+| F2 | Registro de mensajes de la sesión |
 | F3 / F4 | Tick de beat / tick de notas |
 | Shift+↑↓ / Shift+←→ | Volumen / velocidad |
 | M | Silenciar la música (los ticks siguen sonando) |

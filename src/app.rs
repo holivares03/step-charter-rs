@@ -22,6 +22,7 @@ use crate::simfile::{self, Chart, SimFormat, Song, Tag};
 use crate::snap;
 
 mod dialogs;
+mod info;
 mod skins_import;
 
 /// Snaps de ← →, de más grueso a más fino. 1/20 no está en ArrowVortex (allí sería un snap
@@ -217,7 +218,7 @@ pub struct StartOptions {
     pub minimap: Option<String>,
     /// `--noteskin <nombre>`: noteskin importado o del simulador a usar ("" = integrado).
     pub noteskin: Option<String>,
-    /// `--dialog cancion|chart|nuevo|importar`: abre ese diálogo al iniciar.
+    /// `--dialog cancion|chart|nuevo|importar|acerca|registro`: abre ese diálogo al iniciar.
     pub dialog: Option<String>,
     /// `--snap N`: snap de N divisiones por compás (16 = 1/16, 20 = personalizado de 20avos).
     pub snap: Option<i32>,
@@ -392,6 +393,11 @@ pub struct App {
     crash: Option<CrashInfo>,
     /// `--simular-error`.
     simulate_crash: bool,
+    /// Todos los mensajes de la sesión, para el registro (F2).
+    log: Vec<(Instant, String)>,
+    show_log: bool,
+    show_about: bool,
+    about_icon: Option<egui::TextureHandle>,
 }
 
 fn setup_fonts(ctx: &egui::Context) {
@@ -571,6 +577,10 @@ impl App {
             orphans,
             crash: None,
             simulate_crash: start.simulate_crash,
+            log: Vec::new(),
+            show_log: false,
+            show_about: false,
+            about_icon: None,
         };
         if let Some(e) = autosave_error {
             app.msg(e);
@@ -629,6 +639,8 @@ impl App {
             Some("chart") => app.show_chart_props = true,
             Some("nuevo") | Some("new") => app.open_new_chart(),
             Some("importar") | Some("import") => app.open_import_skins(),
+            Some("acerca") | Some("about") => app.show_about = true,
+            Some("registro") | Some("log") => app.show_log = true,
             _ => {}
         }
         match start.minimap.as_deref() {
@@ -649,9 +661,19 @@ impl App {
     fn msg(&mut self, s: impl Into<String>) {
         let s = s.into();
         eprintln!("{}", s);
+        self.push_log(&s);
         self.messages.push((Instant::now(), s));
         if self.messages.len() > 6 {
             self.messages.remove(0);
+        }
+    }
+
+    /// Suma un mensaje al registro (F2).
+    fn push_log(&mut self, s: &str) {
+        self.log.push((Instant::now(), s.to_string()));
+        if self.log.len() > info::MAX_LOG {
+            let extra = self.log.len() - info::MAX_LOG;
+            self.log.drain(..extra);
         }
     }
 
@@ -739,6 +761,7 @@ impl App {
     fn install_song(&mut self, song: Song) {
         self.close_song();
         for w in &song.warnings {
+            self.push_log(w);
             self.messages.push((Instant::now(), w.clone()));
         }
         let first_pump = song.charts.iter().position(|c| c.style.game == Game::Pump).unwrap_or(0);
@@ -2524,6 +2547,7 @@ impl App {
             on!(none, Key::F5, |a: &mut App| a.select_chart(a.chart_idx.saturating_sub(1)));
             on!(none, Key::F6, |a: &mut App| a.select_chart(a.chart_idx + 1));
             on!(none, Key::F1, |a: &mut App| a.show_shortcuts = !a.show_shortcuts);
+            on!(none, Key::F2, |a: &mut App| a.show_log = !a.show_log);
             on!(none, Key::F3, |a: &mut App| {
                 let (b, n) = a.audio.ticks_enabled();
                 a.audio.set_ticks_enabled(!b, n);
@@ -3378,6 +3402,15 @@ impl App {
                         ui.close_menu();
                         self.show_shortcuts = true;
                     }
+                    if ui.add(egui::Button::new("Registro de mensajes").shortcut_text("F2")).clicked() {
+                        ui.close_menu();
+                        self.show_log = true;
+                    }
+                    ui.separator();
+                    if ui.button("Acerca de Step Charter...").clicked() {
+                        ui.close_menu();
+                        self.show_about = true;
+                    }
                 });
             });
         });
@@ -3887,6 +3920,7 @@ impl App {
                     ("Ctrl+rueda en el minimapa", "Zoom del minimapa"),
                     ("Shift+M", "Mostrar / ocultar el minimapa"),
                     ("F1", "Esta ventana"),
+                    ("F2", "Registro de mensajes de la sesión"),
                 ] {
                     ui.monospace(k);
                     ui.label(d);
@@ -3994,6 +4028,8 @@ impl App {
         self.delete_chart_window(ctx);
         self.import_skins_window(ctx);
         self.shortcuts_window(ctx);
+        self.log_window(ctx);
+        self.about_window(ctx);
         self.recovery_window(ctx);
         self.confirm_window(ctx);
         self.meta_end_frame(ctx);
