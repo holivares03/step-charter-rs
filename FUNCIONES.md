@@ -48,7 +48,7 @@ nuevas, y en la [sección 13](#13-hoja-de-ruta), la hoja de ruta de las próxima
 
 | Función | Estado | Notas |
 |---|---|---|
-| Ver título, artista, crédito, música, offset y BPM | ✅ | Panel lateral |
+| Ver título, artista, crédito, música, offset y BPM | ✅ | Panel lateral; el offset y el BPM inicial también se editan ahí |
 | Editar título, subtítulo, artista, transliteraciones y crédito | ✅ | Shift+P; también el género |
 | Editar rutas de música, banner, fondo y CD title | ✅ | Al cambiar la música o el fondo se recargan |
 | Buscar audio e imágenes en la carpeta del simfile | ✅ | Lista de los archivos de la carpeta junto a cada campo |
@@ -144,8 +144,8 @@ nuevas, y en la [sección 13](#13-hoja-de-ruta), la hoja de ruta de las próxima
 |---|---|---|
 | Leer y respetar BPMs, stops, delays, warps (orden de StepMania 5) | ✅ | |
 | Ver time signatures, tickcounts, combos, speeds, scrolls, fakes y labels | ✅ | |
-| Timing propio por chart (split timing) | ✅ | Se edita, se crea y se descarta desde el editor de tempo |
-| Adjust Sync: ajustar offset y BPM inicial, mover el primer beat | ✅ | En el editor de tempo (Shift+T) |
+| Timing propio por chart (split timing) | ✅ | Los gimmicks y cambios de tempo son siempre del chart: al editarlos en un chart que usa el de la canción, se le crea uno propio. *Volver al timing de la canción* lo descarta |
+| Adjust Sync: ajustar offset y BPM inicial, mover el primer beat | ✅ | En el panel izquierdo; se aplica a la canción y a todos los charts (el BPM, a los que empezaban con el mismo) |
 | Detección automática de BPM y offset | ❌ | |
 | Doble / mitad de BPM, offset ± medio beat / ± un beat | ✅ | También offset ±1 / ±10 ms |
 | Adjust Tempo: insertar y editar BPM, stop, delay, warp | ✅ | Editor de tempo (Shift+T), con lista de segmentos |

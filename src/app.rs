@@ -74,14 +74,13 @@ enum UndoEntry {
 
 /// Acciones del editor de tempo (se aplican después de dibujar la ventana).
 enum TempoAction {
-    Offset(f64),
     Set(SegKind, i32, SegValue),
     Remove(SegKind, i32),
     /// Mover un segmento de una fila a otra (editor de la caja seleccionada).
     Move(SegKind, i32, i32),
     Tool(TempoTool),
     Jump(i32),
-    CreateOwn,
+    /// Volver al timing de la canción (descarta el propio del chart).
     DropOwn,
     /// Insertar (filas > 0) o borrar (filas < 0) en el cursor; `true` = en todos los charts.
     InsertRows(i32, bool),
@@ -1310,15 +1309,11 @@ impl App {
         }
     }
 
-    /// Guarda el timing que se está editando (el del chart si tiene propio, si no el de la canción).
+    /// Guarda el timing del chart actual para deshacer. Si usa el de la canción se guarda
+    /// `None`: al deshacer vuelve a usarlo (ver `edit_timing_mut`).
     fn push_undo_timing(&mut self) {
-        let Some(song) = self.song.as_ref() else { return };
-        let own = song.charts.get(self.chart_idx).map(|c| c.timing.is_some()).unwrap_or(false);
-        let e = if own {
-            UndoEntry::Timing { chart: Some(self.chart_idx), timing: song.charts[self.chart_idx].timing.clone() }
-        } else {
-            UndoEntry::Timing { chart: None, timing: Some(song.timing.clone()) }
-        };
+        let Some(c) = self.song.as_ref().and_then(|s| s.charts.get(self.chart_idx)) else { return };
+        let e = UndoEntry::Timing { chart: Some(self.chart_idx), timing: c.timing.clone() };
         self.push_entry(e);
     }
 
@@ -2084,10 +2079,10 @@ impl App {
                 removed += edit::insert_rows_notes(&mut c.notes, at, rows);
             }
         } else if idx < song.charts.len() {
-            match song.charts[idx].timing.as_mut() {
-                Some(td) => edit::insert_rows_timing(td, at, rows),
-                None => edit::insert_rows_timing(&mut song.timing, at, rows),
-            }
+            // Como cualquier cambio de tempo, queda sólo en este chart.
+            let base = song.timing.clone();
+            let td = song.charts[idx].timing.get_or_insert(base);
+            edit::insert_rows_timing(td, at, rows);
             removed += edit::insert_rows_notes(&mut song.charts[idx].notes, at, rows);
         }
         self.selection = None;
@@ -2109,14 +2104,43 @@ impl App {
     // Edición de tempo
     // ------------------------------------------------------------------
 
-    /// Timing que edita el editor de tempo: el propio del chart o el de la canción.
+    /// Timing que editan el editor de tempo, las cajas y las herramientas: siempre el del chart
+    /// actual. Los gimmicks y los cambios de tempo son de cada chart: si el chart usa el timing
+    /// de la canción, primero se le crea uno propio (copia del de la canción), así el cambio no
+    /// llega a los demás. El offset y el BPM inicial de la canción se editan en el panel
+    /// izquierdo (`set_song_offset`, `set_song_bpm`).
     fn edit_timing_mut(&mut self) -> Option<&mut TimingData> {
         let idx = self.chart_idx;
-        let song = self.song.as_mut()?;
-        if song.charts.get(idx).map(|c| c.timing.is_some()).unwrap_or(false) {
-            return song.charts[idx].timing.as_mut();
+        self.song.as_mut()?.own_timing_mut(idx)
+    }
+
+    /// Cambia el offset de la canción y corre lo mismo el de los charts con timing propio (la
+    /// música es la misma para todos). Un solo paso de deshacer por edición.
+    fn set_song_offset(&mut self, new: f64) {
+        let Some(old) = self.song.as_ref().map(|s| s.timing.offset) else { return };
+        if (new - old).abs() < 1e-9 {
+            return;
         }
-        Some(&mut song.timing)
+        self.meta_begin();
+        if self.song.as_mut().map(|s| s.set_offset_all(new)).unwrap_or(false) {
+            self.dirty = true;
+            self.after_timing_change();
+        }
+    }
+
+    /// Cambia el BPM inicial de la canción y el de los charts con timing propio que empezaban
+    /// con ese mismo BPM. Los que empiezan con otro (un gimmick, como D5 de Rolling Christmas a
+    /// 17,75) no se tocan.
+    fn set_song_bpm(&mut self, new: f64) {
+        let Some(old) = self.song.as_ref().and_then(|s| s.timing.bpms.first()).map(|b| b.bpm) else { return };
+        if new <= 0.0 || (new - old).abs() < 1e-9 {
+            return;
+        }
+        self.meta_begin();
+        if self.song.as_mut().map(|s| s.set_first_bpm_all(new)).unwrap_or(false) {
+            self.dirty = true;
+            self.after_timing_change();
+        }
     }
 
     /// Tras cambiar el timing: recalcular tablas y ticks, conservando el beat del cursor.
@@ -2153,15 +2177,15 @@ impl App {
                     changed = true;
                 }
                 TempoAction::Tool(tool) => self.tempo_tool(tool),
-                TempoAction::CreateOwn | TempoAction::DropOwn => {
+                TempoAction::DropOwn => {
                     let idx = self.chart_idx;
                     let Some(song) = self.song.as_ref() else { continue };
                     let prev = song.charts.get(idx).map(|c| c.timing.clone());
                     let Some(prev) = prev else { continue };
                     self.push_entry(UndoEntry::Timing { chart: Some(idx), timing: prev });
                     let song = self.song.as_mut().unwrap();
-                    let new = if matches!(a, TempoAction::CreateOwn) { Some(song.timing.clone()) } else { None };
-                    song.charts[idx].timing = new;
+                    song.charts[idx].timing = None;
+                    self.tempo_sel.clear();
                     self.tempo_edit_active = true;
                     changed = true;
                 }
@@ -2198,14 +2222,13 @@ impl App {
                         }
                     }
                 }
-                TempoAction::Offset(_) | TempoAction::Set(..) | TempoAction::Remove(..) => {
+                TempoAction::Set(..) | TempoAction::Remove(..) => {
                     if !self.tempo_edit_active {
                         self.push_undo_timing();
                         self.tempo_edit_active = true;
                     }
                     let Some(td) = self.edit_timing_mut() else { continue };
                     match a {
-                        TempoAction::Offset(v) => td.offset = v,
                         TempoAction::Set(k, r, v) => edit::seg_set(td, k, r, v),
                         TempoAction::Remove(k, r) => {
                             edit::seg_remove(td, k, r);
@@ -2247,64 +2270,22 @@ impl App {
                 };
                 let own = chart.timing.is_some();
                 let td = song.chart_timing(self.chart_idx);
+                ui.label(RichText::new(format!("Gimmicks y cambios de tempo de {}", chart.display_name())).strong());
                 if own {
-                    ui.label(RichText::new("Editando el timing propio de este chart").strong());
-                    if ui.button("Usar el timing de la canción").on_hover_text("Descarta el timing propio de este chart").clicked() {
-                        actions.push(TempoAction::DropOwn);
-                    }
+                    ui.horizontal_wrapped(|ui| {
+                        ui.weak("Este chart tiene su propio timing.");
+                        if ui
+                            .small_button("Volver al timing de la canción")
+                            .on_hover_text("Descarta los gimmicks y cambios de tempo de este chart y vuelve a usar los de la canción (Ctrl+Z lo deshace)")
+                            .clicked()
+                        {
+                            actions.push(TempoAction::DropOwn);
+                        }
+                    });
                 } else {
-                    let users = song.charts.iter().filter(|c| c.timing.is_none()).count();
-                    let who = if users == 1 { "1 chart lo usa".to_string() } else { format!("{} charts lo usan", users) };
-                    ui.label(RichText::new(format!("Editando el timing de la canción ({})", who)).strong());
-                    if ui.button("Crear timing propio para este chart").on_hover_text("Copia el timing de la canción a este chart (split timing)").clicked() {
-                        actions.push(TempoAction::CreateOwn);
-                    }
+                    ui.weak("Usa el timing de la canción: al cambiar algo aquí se le crea uno propio y el cambio queda sólo en este chart.");
                 }
-                ui.separator();
-
-                ui.horizontal(|ui| {
-                    ui.label("Offset");
-                    let mut off = td.offset;
-                    if ui
-                        .add(egui::DragValue::new(&mut off).speed(0.001).fixed_decimals(3).suffix(" s"))
-                        .on_hover_text("Inicio de la música respecto al primer beat, en segundos (#OFFSET)")
-                        .changed()
-                    {
-                        actions.push(TempoAction::Offset(off));
-                    }
-                    for (lbl, d) in [("−10ms", -0.010), ("−1ms", -0.001), ("+1ms", 0.001), ("+10ms", 0.010)] {
-                        if ui.small_button(lbl).clicked() {
-                            actions.push(TempoAction::Offset(td.offset + d));
-                        }
-                    }
-                });
-                let first_row = td.bpms.first().map(|b| b.row).unwrap_or(0);
-                let bpm0 = td.bpms.first().map(|b| b.bpm).unwrap_or(120.0);
-                ui.horizontal(|ui| {
-                    ui.label("BPM inicial");
-                    let mut v = bpm0;
-                    if ui
-                        .add(egui::DragValue::new(&mut v).speed(0.1).range(0.001..=100000.0).fixed_decimals(3))
-                        .on_hover_text("Tempo en el primer beat")
-                        .changed()
-                    {
-                        actions.push(TempoAction::Set(SegKind::Bpm, first_row, SegValue::Num(v)));
-                    }
-                });
-                ui.horizontal(|ui| {
-                    ui.label("Mover primer beat");
-                    let beat = 60.0 / bpm0.max(0.001);
-                    for (lbl, k, tip) in [
-                        ("−1 beat", -1.0, "Disminuye el offset de la música en un beat"),
-                        ("−½", -0.5, "Disminuye el offset de la música en medio beat"),
-                        ("+½", 0.5, "Aumenta el offset de la música en medio beat"),
-                        ("+1 beat", 1.0, "Aumenta el offset de la música en un beat"),
-                    ] {
-                        if ui.small_button(lbl).on_hover_text(tip).clicked() {
-                            actions.push(TempoAction::Offset(td.offset + k * beat));
-                        }
-                    }
-                });
+                ui.small("El offset y el BPM inicial de la canción (para todos los charts) se editan en el panel izquierdo.");
                 ui.separator();
 
                 ui.label(format!("En el cursor: beat {:.3}  (fila {})", row_to_beat(row), row));
@@ -2375,15 +2356,6 @@ impl App {
                         actions.push(TempoAction::InsertRows(-ins_rows, ins_all));
                     }
                 });
-                if !ins_all && !own {
-                    let others = song.charts.iter().filter(|c| c.timing.is_none()).count().saturating_sub(1);
-                    if others > 0 {
-                        ui.small(format!(
-                            "Este chart usa el timing de la canción: sus cambios de tempo también se moverán para los otros {} charts que lo usan (sus notas no).",
-                            others
-                        ));
-                    }
-                }
                 ui.separator();
 
                 egui::CollapsingHeader::new("Todos los segmentos").default_open(false).show(ui, |ui| {
@@ -3486,6 +3458,7 @@ impl App {
                 if !sub.is_empty() {
                     ui.label(sub);
                 }
+                let (mut new_offset, mut new_bpm): (Option<f64>, Option<f64>) = (None, None);
                 egui::Grid::new("song").num_columns(2).spacing([8.0, 2.0]).show(ui, |ui| {
                     ui.label("Artista");
                     ui.label(song.artist());
@@ -3500,11 +3473,54 @@ impl App {
                     ui.label(format!("{}  {}", song.get_or("MUSIC"), self.audio_status));
                     ui.end_row();
                     ui.label("Offset");
-                    ui.label(format!("{:.3} s", song.timing.offset));
+                    ui.horizontal_wrapped(|ui| {
+                        let mut off = song.timing.offset;
+                        if ui
+                            .add(egui::DragValue::new(&mut off).speed(0.001).fixed_decimals(3).suffix(" s"))
+                            .on_hover_text("Inicio de la música respecto al primer beat (#OFFSET). Se aplica a todos los charts.")
+                            .changed()
+                        {
+                            new_offset = Some(off);
+                        }
+                        for (lbl, d) in [("−10", -0.010), ("−1", -0.001), ("+1", 0.001), ("+10", 0.010)] {
+                            if ui.small_button(lbl).on_hover_text(format!("{} ms", lbl)).clicked() {
+                                new_offset = Some(song.timing.offset + d);
+                            }
+                        }
+                    });
                     ui.end_row();
-                    let (lo, hi) = song.timing.bpm_range();
+                    let bpm0 = song.timing.bpms.first().map(|b| b.bpm).unwrap_or(120.0);
                     ui.label("BPM");
-                    ui.label(if (hi - lo).abs() < 1e-3 { format!("{:.3}", lo) } else { format!("{:.3} – {:.3}", lo, hi) });
+                    ui.horizontal_wrapped(|ui| {
+                        let mut v = bpm0;
+                        if ui
+                            .add(egui::DragValue::new(&mut v).speed(0.05).range(0.001..=100000.0).fixed_decimals(3))
+                            .on_hover_text("BPM inicial de la canción. También cambia en los charts que empezaban con el mismo BPM; los que usan otro (un gimmick) no se tocan.")
+                            .changed()
+                        {
+                            new_bpm = Some(v);
+                        }
+                        let (lo, hi) = song.timing.bpm_range();
+                        if (hi - lo).abs() >= 1e-3 {
+                            ui.weak(format!("({:.3} – {:.3})", lo, hi));
+                        }
+                    });
+                    ui.end_row();
+                    ui.label("");
+                    ui.horizontal_wrapped(|ui| {
+                        ui.small("Mover el primer beat:");
+                        let beat = 60.0 / bpm0.max(0.001);
+                        for (lbl, k, tip) in [
+                            ("−1", -1.0, "Un beat antes (offset − 1 beat)"),
+                            ("−½", -0.5, "Medio beat antes (offset − ½ beat)"),
+                            ("+½", 0.5, "Medio beat después (offset + ½ beat)"),
+                            ("+1", 1.0, "Un beat después (offset + 1 beat)"),
+                        ] {
+                            if ui.small_button(lbl).on_hover_text(tip).clicked() {
+                                new_offset = Some(song.timing.offset + k * beat);
+                            }
+                        }
+                    });
                     ui.end_row();
                     ui.label("Formato");
                     ui.label(match song.format {
@@ -3650,6 +3666,12 @@ impl App {
                 }
                 if let Some(code) = quick_select {
                     self.select_by_code(code);
+                }
+                if let Some(v) = new_offset {
+                    self.set_song_offset(v);
+                }
+                if let Some(v) = new_bpm {
+                    self.set_song_bpm(v);
                 }
                 if open_song_props {
                     self.show_song_props = true;

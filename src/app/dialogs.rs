@@ -165,7 +165,6 @@ impl App {
         }
         let cur = self.chart();
         let style_id = cur.map(|c| c.style).filter(|s| s.game == style::Game::Pump).map(|s| s.id).unwrap_or("pump-single");
-        let own_timing = cur.map(|c| c.timing.is_some()).unwrap_or(false);
         let credit = cur.map(|c| c.credit()).unwrap_or_default();
         let st = style::find(style_id).copied().unwrap_or(style::STYLES[0]);
         self.new_chart = Some(NewChartForm {
@@ -176,7 +175,8 @@ impl App {
             credit,
             players: st.default_players.max(1),
             copy_notes: false,
-            copy_timing: own_timing,
+            // Por defecto, el timing de la canción (sin los gimmicks del chart actual).
+            copy_timing: false,
         });
     }
 
@@ -229,7 +229,8 @@ impl App {
                     .on_disabled_hover_text("El chart actual tiene otro número de columnas");
                 ui.end_row();
                 ui.label("");
-                ui.add_enabled(cur_own_timing, egui::Checkbox::new(&mut form.copy_timing, "Usar el timing propio del chart actual"))
+                ui.add_enabled(cur_own_timing, egui::Checkbox::new(&mut form.copy_timing, "Copiar el timing del chart actual (con sus gimmicks)"))
+                    .on_hover_text("Sin marcar, el chart nuevo empieza con el timing de la canción")
                     .on_disabled_hover_text("El chart actual usa el timing de la canción");
                 ui.end_row();
                 if !same_cols {

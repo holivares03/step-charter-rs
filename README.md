@@ -51,11 +51,14 @@ escrito en Rust y **basado profundamente en [ArrowVortex](https://github.com/uvc
 - **Canción y charts**: simfile nuevo desde un audio, nuevo chart (Shift+N), borrar chart
   (Ctrl+Supr), propiedades del chart (Shift+C) y de la canción (Shift+P): textos, archivos,
   Display BPM, preview y los demás tags.
-- **Editor de tempo** (Shift+T): offset (±1/±10 ms), BPM inicial, mover el primer beat
-  (±½ / ±1 beat), BPM, stops, delays y warps en el cursor y los segmentos de StepMania 5
-  (compás, ticks, combo, speed, scroll, fakes y labels),
-  lista de todos los segmentos, crear o descartar el timing propio de un chart, e insertar o
-  borrar beats en el cursor (en este chart o en todos).
+- **Timing de la canción y de cada chart**: el offset y el BPM de la canción se editan en el
+  panel izquierdo (±1/±10 ms, mover el primer beat ±½ / ±1) y se aplican a todos los charts.
+  Los gimmicks y cambios de tempo son de cada chart: al editarlos en un chart que usaba el
+  timing de la canción, se le crea uno propio.
+- **Editor de tempo** (Shift+T): BPM, stops, delays y warps en el cursor y los segmentos de
+  StepMania 5 (compás, ticks, combo, speed, scroll, fakes y labels) del chart actual, lista de
+  todos los segmentos, volver al timing de la canción, e insertar o borrar beats en el cursor
+  (en este chart o en todos).
 - **Herramientas de tempo** (menú *Tempo*): cambio de BPM límite (Ctrl+B), convertir la
   selección en stop o en stutter, y copiar y pegar cambios de tempo.
 - **Cajas de tempo seleccionables**: con un clic en una caja (BPM, stop, scroll, label…) se
