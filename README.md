@@ -71,6 +71,10 @@ escrito en Rust y **basado profundamente en [ArrowVortex](https://github.com/uvc
   aparte (*Archivo → Autoguardado* cambia el intervalo). Si Step Charter se cierra mal, al
   abrirlo ofrece recuperar esos cambios. Si falla por un error inesperado, guarda la copia al
   momento, avisa y anota el error en `%APPDATA%\Step Charter\data\errores.log`.
+- **Actualizaciones**: al abrir, consulta a GitHub si hay una versión nueva y lo avisa en la
+  barra de estado; *Ayuda → Buscar actualizaciones* la descarga, comprueba su SHA-256 y
+  reemplaza el `.exe`. También `step-charter --actualizar` desde la consola. La búsqueda al
+  abrir se desactiva en *Ayuda*.
 
 ### Extras que no tiene ArrowVortex
 
@@ -92,7 +96,8 @@ cargo build --release
 target\release\step-charter.exe [archivo.ssc | audio.ogg] [--chart N] [--beat B] [--view time|rows|game]
     [--select A:B] [--mirror h|v|hv] [--tempo] [--select-tempo tipo|todos]
     [--minimap notas|densidad] [--noteskin nombre]
-    [--dialog cancion|chart|nuevo|importar|acerca|registro] [--snap N] [--simular-error]
+    [--dialog cancion|chart|nuevo|importar|acerca|registro|actualizar] [--snap N] [--simular-error]
+target\release\step-charter.exe --actualizar     (busca e instala la última versión)
 ```
 
 También puedes abrir archivos con Ctrl+O, desde *Archivo → Recientes* o arrastrándolos a la
@@ -147,7 +152,10 @@ ventana.
   simuladores e importación.
 - `src/edit.rs`: selección, portapapeles, espejo y edición de segmentos de timing.
 - `src/app.rs`: interfaz (egui/eframe), entrada y edición; los diálogos están en
-  `src/app/dialogs.rs` y `src/app/skins_import.rs`.
+  `src/app/dialogs.rs`, `src/app/skins_import.rs`, `src/app/info.rs` (*Acerca de* y registro
+  de mensajes) y `src/app/updates.rs` (ventana de actualizaciones).
+- `src/autosave.rs`: autoguardado y recuperación; `src/crash.rs`: aviso y registro de errores;
+  `src/update.rs`: actualizador (Releases de GitHub, SHA-256 y reemplazo del `.exe`).
 - `src/check.rs`: verificador de biblioteca.
 - `assets/noteskins/pump/`: texturas del noteskin "pump" de ArrowVortex 1.0.1, incrustadas en
   el ejecutable.

@@ -19,6 +19,16 @@ Todos los cambios importantes de Step Charter. El formato sigue
   los mensajes de la sesión con hace cuánto salieron, y *Copiar todo* para compartirlos al
   reportar un problema.
 - `--dialog acerca` y `--dialog registro` abren esas ventanas al iniciar.
+- Actualizador: al abrir, Step Charter consulta a GitHub la última versión publicada y, si hay
+  una nueva, lo avisa en la barra de estado. *Ayuda → Buscar actualizaciones* (o el botón de
+  *Acerca de*) muestra las novedades y *Descargar e instalar*: baja el `.zip` de la Release,
+  comprueba su SHA-256 y reemplaza el `.exe` (el anterior queda como `step-charter.exe.old`
+  hasta el siguiente arranque). *Reiniciar ahora* vuelve a abrir la app con la misma canción,
+  después de preguntar si hay cambios sin guardar. La búsqueda al abrir se puede desactivar en
+  *Ayuda* y se recuerda. Las compilaciones de desarrollo (`cargo build`) sólo avisan.
+- `step-charter --actualizar` busca e instala la última versión sin abrir la ventana, y
+  `--dialog actualizar` abre la ventana de actualizaciones al iniciar.
+- Cada Release publica también el SHA-256 de su `.zip` (archivo `.sha256` y en las notas).
 
 ### Agregado
 - Autoguardado: mientras haya cambios sin guardar, cada 2 minutos se guarda una copia aparte
