@@ -55,6 +55,15 @@ Todos los cambios importantes de Step Charter. El formato sigue
 - Guardar ya no escribe directamente sobre el `.ssc`: primero escribe un archivo temporal y
   después lo pone en lugar del original. Si se corta la luz o la app se cae mientras guarda,
   el archivo queda como estaba en vez de quedar cortado.
+- Nueva escala del tamaño de las notas: 1 es el tamaño que antes era 1,3, y es el tamaño al
+  empezar y al restablecer (antes era 0,75). El tamaño que ya tenías guardado se convierte, así
+  las notas se ven igual que antes. Va de 0,25 a 2.
+
+### Arreglado
+- En *Vista*, el deslizador de la escala del minimapa decía *Escala (Ctrl+rueda)* justo encima
+  del zoom, y Ctrl+rueda sobre el chart cambia el zoom. Ahora dice *Escala del minimapa* (y que
+  Ctrl+rueda la cambia con el mouse sobre el minimapa), y el zoom y el tamaño de las notas dicen
+  su atajo.
 
 ## [0.4.0] - 2026-11-29
 

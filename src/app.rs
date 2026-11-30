@@ -510,6 +510,8 @@ impl App {
             None => (ViewSettings::default(), Vec::new(), None, None, 0.8, false, 0, true),
         };
 
+        let mut view = view;
+        view.migrate();
         let autosave_min = cc.storage.and_then(|st| eframe::get_value::<u32>(st, "autosave_min")).unwrap_or(AUTOSAVE_DEFAULT_MIN);
         let update_check = cc.storage.and_then(|st| eframe::get_value::<bool>(st, "update_check")).unwrap_or(true);
         let tempo_box_auto = cc.storage.and_then(|st| eframe::get_value::<bool>(st, "tempo_box_editor")).unwrap_or(true);
@@ -2608,9 +2610,9 @@ impl App {
             on!(shift, Key::ArrowDown, |a: &mut App| a.audio.set_volume(a.audio.volume() - 0.05));
             on!(shift, Key::ArrowRight, |a: &mut App| a.audio.set_speed(a.audio.speed() + 0.05));
             on!(shift, Key::ArrowLeft, |a: &mut App| a.audio.set_speed(a.audio.speed() - 0.05));
-            on!(ctrl, Key::Plus, |a: &mut App| a.view.note_scale = (a.view.note_scale * 1.1).min(2.5));
-            on!(ctrl, Key::Equals, |a: &mut App| a.view.note_scale = (a.view.note_scale * 1.1).min(2.5));
-            on!(ctrl, Key::Minus, |a: &mut App| a.view.note_scale = (a.view.note_scale / 1.1).max(0.3));
+            on!(ctrl, Key::Plus, |a: &mut App| a.view.scale_notes(1.1));
+            on!(ctrl, Key::Equals, |a: &mut App| a.view.scale_notes(1.1));
+            on!(ctrl, Key::Minus, |a: &mut App| a.view.scale_notes(1.0 / 1.1));
             on!(none, Key::Plus, |a: &mut App| a.zoom(1.2));
             on!(none, Key::Equals, |a: &mut App| a.zoom(1.2));
             on!(none, Key::Minus, |a: &mut App| a.zoom(1.0 / 1.2));
@@ -2757,7 +2759,7 @@ impl App {
                 self.zoom(1.2f32.powi(zoom_steps));
             }
             if scale_steps != 0 {
-                self.view.note_scale = (self.view.note_scale * 1.1f32.powi(scale_steps)).clamp(0.3, 2.5);
+                self.view.scale_notes(1.1f32.powi(scale_steps));
             }
             if steps != 0 {
                 let dir = if self.view.reverse { 1 } else { -1 };
@@ -3415,16 +3417,19 @@ impl App {
                         let fit = self.view.minimap_fit_active();
                         ui.add_enabled(
                             !fit,
-                            egui::Slider::new(self.view.minimap_scale_mut(), 1.0..=150.0).logarithmic(true).text("Escala (Ctrl+rueda)"),
-                        );
+                            egui::Slider::new(self.view.minimap_scale_mut(), 1.0..=150.0).logarithmic(true).text("Escala del minimapa"),
+                        )
+                        .on_hover_text("También con Ctrl+rueda con el mouse sobre el minimapa");
                     });
                     ui.separator();
-                    ui.add(egui::Slider::new(&mut self.view.zoom, 10.0..=3000.0).logarithmic(true).text("Zoom"));
-                    ui.add(egui::Slider::new(&mut self.view.note_scale, 0.3..=2.5).text("Tamaño de notas"));
+                    ui.add(egui::Slider::new(&mut self.view.zoom, 10.0..=3000.0).logarithmic(true).text("Zoom (Ctrl+rueda)"))
+                        .on_hover_text("Ctrl+rueda sobre el chart, o + y −");
+                    ui.add(egui::Slider::new(&mut self.view.note_size, notefield::NOTE_SIZE_MIN..=notefield::NOTE_SIZE_MAX).max_decimals(2).text("Tamaño de las notas (Ctrl+Alt+rueda)"))
+                        .on_hover_text("1 = tamaño normal. Ctrl+Alt+rueda sobre el chart, o Ctrl + y Ctrl −");
                     if ui.button("Restablecer el zoom y el tamaño de las notas").clicked() {
                         let d = ViewSettings::default();
                         self.view.zoom = d.zoom;
-                        self.view.note_scale = d.note_scale;
+                        self.view.note_size = d.note_size;
                     }
                     ui.add(egui::Slider::new(&mut self.view.receptor_offset, 20.0..=600.0).text("Posición receptores"));
                     ui.add(egui::Slider::new(&mut self.view.background_alpha, 0.0..=1.0).text("Opacidad del fondo"));
