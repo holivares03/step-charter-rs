@@ -92,6 +92,14 @@ Todos los cambios importantes de Step Charter. El formato sigue
     gimmicks) es una opción del diálogo, desmarcada.
 
 ### Arreglado
+- En la vista de juego, el minimapa ya no se mueve ni cambia al ritmo de los gimmicks: su
+  escala y su desplazamiento se fijan con la parte visible de la vista por filas, sin los
+  scrolls ni speeds (el recuadro sigue mostrando lo que se ve de verdad).
+- La densidad del minimapa es la misma en todas las vistas y no cambia al moverse: se mide en
+  notas por segundo reales (en el tiempo, con una ventana de ±1 s) y su máximo es el de todo el
+  chart. Antes se calculaba en tramos del minimapa que se corrían con la vista, y cerca de un
+  warp podía dar picos falsos. Las notas dentro de warps o fakes no cuentan (no se evalúan) y,
+  en la vista por filas, esas zonas quedan vacías.
 - Poner notas con las teclas 1–0 ahora funciona como en ArrowVortex:
   - Los holds se hacen hacia abajo **o hacia arriba**: la nota va desde donde se apretó la
     tecla hasta donde está el cursor al soltarla. Un hold que sube hasta dentro de otro se une

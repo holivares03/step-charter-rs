@@ -91,7 +91,7 @@ nuevas, y en la [sección 13](#13-hoja-de-ruta), la hoja de ruta de las próxima
 | Noteskin clásico por cuantización | ❌ | |
 | Chart preview (vista como en el juego) | ✅ | Vista de juego (Shift+G): `#SCROLLS` y `#SPEEDS` como en StepMania 5; al reproducir, los stops congelan y los warps saltan |
 | Notefield de vista previa al lado (C-mod, X-mod o variable con los speeds) | ❌ | La vista de juego reemplaza al notefield principal; no hay un segundo panel. De la versión actual de ArrowVortex |
-| Minimapa (notas / densidad) | ✅ | Panel derecho a escala fija que se desplaza con el chart; click/arrastre para navegar, rueda por compás, Ctrl+rueda sobre el minimapa para su escala (Shift+M) |
+| Minimapa (notas / densidad) | ✅ | Panel derecho a escala fija que se desplaza con el chart; click/arrastre para navegar, rueda por compás, Ctrl+rueda sobre el minimapa para su escala (Shift+M). La densidad, en notas por segundo reales, es la misma en todas las vistas |
 | Barra de estado (chart, snap, BPM, fila, beat, compás, posición del mouse, tiempo, modo, scroll, speed) | ✅ | *Vista → Barra de estado* elige qué se ve; la posición del mouse (compás, beat y tiempo) aparece con el mouse sobre el notefield; speed y scroll, en la vista de juego. Posición del mouse, scroll y speed son de la versión actual de ArrowVortex |
 | Brillo de receptores al pasar las notas | ✅ | También destellan en cada beat al reproducir |
 | Notas en warps / fakes marcadas | ✅ | Se dibujan atenuadas |

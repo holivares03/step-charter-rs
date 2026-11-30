@@ -3852,15 +3852,22 @@ impl App {
                     };
                     let pump = chart.style.game == Game::Pump;
                     // Parte visible del notefield con el cursor actual.
-                    let view = self.layout.as_ref().map(|l| {
-                        let lay = Layout::new(l.rect, chart.num_cols.max(1), &self.view, pump, self.cursor_time, self.cursor_beat, Some(self.scroll_map.clone()));
-                        if time_axis {
-                            let (a, b) = (lay.time_at_y(l.rect.top()), lay.time_at_y(l.rect.bottom()));
-                            (a.min(b), a.max(b))
-                        } else {
-                            lay.visible_beats(table)
-                        }
-                    });
+                    let visible = |scroll: Option<std::sync::Arc<ScrollMap>>| {
+                        self.layout.as_ref().map(|l| {
+                            let lay = Layout::new(l.rect, chart.num_cols.max(1), &self.view, pump, self.cursor_time, self.cursor_beat, scroll);
+                            if time_axis {
+                                let (a, b) = (lay.time_at_y(l.rect.top()), lay.time_at_y(l.rect.bottom()));
+                                (a.min(b), a.max(b))
+                            } else {
+                                lay.visible_beats(table)
+                            }
+                        })
+                    };
+                    let view = visible(Some(self.scroll_map.clone()));
+                    // En la vista de juego, la parte visible crece y se achica con los scrolls y
+                    // speeds; el minimapa se fija con la de la vista por filas, así no se mueve
+                    // (ni cambia la densidad) al ritmo de los gimmicks.
+                    let nav_view = if self.view.apply_scrolls && !time_axis { visible(None) } else { view };
                     let cursor = if time_axis { self.cursor_time } else { self.cursor_beat };
                     let input = MinimapInput {
                         chart,
@@ -3869,6 +3876,7 @@ impl App {
                         reverse: self.view.reverse,
                         range,
                         view,
+                        nav_view,
                         cursor,
                         selection: self.selection.as_ref().map(|s| (s.r0, s.r1)),
                         density: self.view.minimap_density,
@@ -3879,7 +3887,8 @@ impl App {
                             let s = self.view.minimap_scale_active() as f64;
                             Some(if time_axis { s } else { s * 0.5 })
                         },
-                        timing: self.view.minimap_tempo.then(|| song.chart_timing(self.chart_idx)),
+                        timing: song.chart_timing(self.chart_idx),
+                        tempo_marks: self.view.minimap_tempo,
                     };
                     let map = minimap::draw(&ui.painter_at(rect), rect, &input);
                     // Con el mouse quieto sobre una marca de tempo, qué cambio es.
@@ -3887,9 +3896,9 @@ impl App {
                         .hover_pos()
                         .filter(|_| !response.is_pointer_button_down_on())
                         .and_then(|p| minimap::tempo_hover_text(&map, &input, p.y));
-                    (map, view, cursor, hover)
+                    (map, nav_view, cursor, hover)
                 };
-                let (map, view, cursor, hover) = info;
+                let (map, nav_view, cursor, hover) = info;
                 let response = match hover {
                     Some(text) => response.on_hover_text_at_pointer(text),
                     None => response,
@@ -3898,7 +3907,7 @@ impl App {
                 // Click o arrastre: centrar la vista en el mouse.
                 if response.is_pointer_button_down_on() {
                     if let Some(pos) = response.interact_pointer_pos() {
-                        let new_cursor = map.cursor_for_pointer(pos.y, view, cursor);
+                        let new_cursor = map.cursor_for_pointer(pos.y, nav_view, cursor);
                         let beat = if time_axis { self.table.beat_at_time(new_cursor) } else { new_cursor };
                         let row = self.snap_beat(beat);
                         if row != self.cursor_row() {
