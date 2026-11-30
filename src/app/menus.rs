@@ -1,0 +1,535 @@
+//! Barra de menús (*Archivo*, *Editar*, *Tempo*, *Vista*, *Audio* y *Ayuda*).
+
+use egui::RichText;
+
+use super::{App, Pending, AUTOSAVE_CHOICES, CUSTOM_SNAP, DEFAULT_SNAP, SNAPS};
+use super::tempo::TempoTool;
+use crate::audio;
+use crate::edit::{self, Convert, SegKind};
+use crate::notefield::{self, ViewSettings};
+use crate::noteskin;
+use crate::simfile::timing::ROWS_PER_MEASURE;
+
+impl App {
+    pub(super) fn menu_bar(&mut self, ctx: &egui::Context) {
+        egui::TopBottomPanel::top("menu").show(ctx, |ui| {
+            egui::menu::bar(ui, |ui| {
+                ui.menu_button("Archivo", |ui| {
+                    if ui.add(egui::Button::new("Abrir...").shortcut_text("Ctrl+O")).clicked() {
+                        ui.close_menu();
+                        self.request(Pending::OpenDialog);
+                    }
+                    if ui.button("Nuevo simfile desde audio...").on_hover_text("Elige un .ogg/.mp3/.wav y se crea un .ssc junto a él").clicked() {
+                        ui.close_menu();
+                        self.request(Pending::NewFromAudio);
+                    }
+                    ui.menu_button("Recientes", |ui| {
+                        if self.recent.is_empty() {
+                            ui.label("(vacío)");
+                        }
+                        let mut open = None;
+                        for p in &self.recent {
+                            let name = p.parent().and_then(|d| d.file_name()).and_then(|n| n.to_str()).unwrap_or("");
+                            let file = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
+                            if ui.button(format!("{}  —  {}", name, file)).on_hover_text(p.display().to_string()).clicked() {
+                                open = Some(p.clone());
+                            }
+                        }
+                        if let Some(p) = open {
+                            ui.close_menu();
+                            self.request(Pending::Open(p));
+                        }
+                        if !self.recent.is_empty() {
+                            ui.separator();
+                            if ui.button("Limpiar lista").clicked() {
+                                ui.close_menu();
+                                self.recent.clear();
+                                self.msg("Lista de recientes vacía");
+                            }
+                        }
+                    });
+                    ui.separator();
+                    let has = self.song.is_some();
+                    if ui.add_enabled(has, egui::Button::new("Guardar").shortcut_text("Ctrl+S")).clicked() {
+                        ui.close_menu();
+                        self.save(false);
+                    }
+                    if ui.add_enabled(has, egui::Button::new("Guardar como...").shortcut_text("Ctrl+Shift+S")).clicked() {
+                        ui.close_menu();
+                        self.save(true);
+                    }
+                    if ui.add_enabled(has, egui::Button::new("Propiedades de la canción...").shortcut_text("Shift+P")).clicked() {
+                        ui.close_menu();
+                        self.show_song_props = true;
+                    }
+                    if ui.add_enabled(has, egui::Button::new("Cerrar")).clicked() {
+                        ui.close_menu();
+                        self.request(Pending::Close);
+                    }
+                    ui.separator();
+                    ui.menu_button("Autoguardado", |ui| {
+                        ui.label("Mientras haya cambios sin guardar, guarda una copia aparte para recuperarla si la app se cierra mal (no toca el archivo de la canción).");
+                        ui.separator();
+                        let mut pick = None;
+                        for m in AUTOSAVE_CHOICES {
+                            let label = match m {
+                                0 => "Desactivado".to_string(),
+                                1 => "Cada minuto".to_string(),
+                                m => format!("Cada {} minutos", m),
+                            };
+                            if ui.radio(self.autosave_min == m, label).clicked() {
+                                pick = Some(m);
+                            }
+                        }
+                        if let Some(m) = pick {
+                            ui.close_menu();
+                            self.set_autosave_min(m);
+                        }
+                    });
+                    if !self.orphans.is_empty() && ui.button(format!("Recuperar cambios sin guardar ({})...", self.orphans.len())).clicked() {
+                        ui.close_menu();
+                        self.show_recovery = true;
+                    }
+                    ui.separator();
+                    if ui.button("Salir").clicked() {
+                        ui.close_menu();
+                        self.request(Pending::Quit);
+                    }
+                });
+                ui.menu_button("Editar", |ui| {
+                    if ui.add_enabled(!self.undo.is_empty(), egui::Button::new("Deshacer").shortcut_text("Ctrl+Z")).clicked() {
+                        ui.close_menu();
+                        self.undo_redo(true);
+                    }
+                    if ui.add_enabled(!self.redo.is_empty(), egui::Button::new("Rehacer").shortcut_text("Ctrl+Y")).clicked() {
+                        ui.close_menu();
+                        self.undo_redo(false);
+                    }
+                    ui.separator();
+                    let has_sel = self.selection.is_some();
+                    let has_any = has_sel || !self.tempo_sel.is_empty();
+                    if ui.add_enabled(has_any, egui::Button::new("Cortar").shortcut_text("Ctrl+X")).clicked() {
+                        ui.close_menu();
+                        self.copy_selection(ctx, true);
+                    }
+                    if ui.add_enabled(has_any, egui::Button::new("Copiar").shortcut_text("Ctrl+C")).clicked() {
+                        ui.close_menu();
+                        self.copy_selection(ctx, false);
+                    }
+                    if ui.add_enabled(self.clipboard.is_some(), egui::Button::new("Pegar en el cursor").shortcut_text("Ctrl+V")).clicked() {
+                        ui.close_menu();
+                        self.paste(None);
+                    }
+                    if ui.add_enabled(has_any, egui::Button::new("Borrar selección").shortcut_text("Supr")).clicked() {
+                        ui.close_menu();
+                        self.delete_selection();
+                    }
+                    ui.separator();
+                    if ui.add(egui::Button::new("Seleccionar región").shortcut_text("Tab")).clicked() {
+                        ui.close_menu();
+                        self.region_key();
+                    }
+                    if ui.add(egui::Button::new("Seleccionar todo").shortcut_text("Ctrl+A")).clicked() {
+                        ui.close_menu();
+                        self.select_all();
+                    }
+                    if ui.add(egui::Button::new("Seleccionar todo y el tempo").shortcut_text("Ctrl+Shift+A")).clicked() {
+                        ui.close_menu();
+                        self.select_everything();
+                    }
+                    if ui.add(egui::Button::new("Seleccionar antes del cursor").shortcut_text("Shift+Inicio")).clicked() {
+                        ui.close_menu();
+                        self.select_from_cursor(true);
+                    }
+                    if ui.add(egui::Button::new("Seleccionar después del cursor").shortcut_text("Shift+Fin")).clicked() {
+                        ui.close_menu();
+                        self.select_from_cursor(false);
+                    }
+                    ui.menu_button("Seleccionar por tipo", |ui| {
+                        ui.weak(if has_sel { "Dentro de la región actual" } else { "En todo el chart" });
+                        let mut pick: Option<u8> = None;
+                        for (i, label) in ["Pasos", "Saltos", "Minas", "Holds", "Rolls", "Lifts", "Fakes", "Notas en warps / fakes", "Notas especiales (StepF2)"].iter().enumerate() {
+                            if ui.button(*label).clicked() {
+                                pick = Some(i as u8);
+                            }
+                        }
+                        ui.menu_button("Por cuantización", |ui| {
+                            for q in [4, 8, 12, 16, 24, 32, 48, 64, 192] {
+                                if ui.button(RichText::new(edit::quant_name(q)).color(noteskin::quant_color(q))).clicked() {
+                                    pick = Some(100 + (q.min(155)) as u8);
+                                }
+                            }
+                        });
+                        let players = self.chart().map(|c| c.players).unwrap_or(1);
+                        if players > 1 {
+                            ui.menu_button("Por jugador", |ui| {
+                                for p in 1..=players {
+                                    if ui.button(RichText::new(format!("P{}", p)).color(noteskin::player_color(p))).clicked() {
+                                        pick = Some(50 + p);
+                                    }
+                                }
+                            });
+                        }
+                        if let Some(code) = pick {
+                            ui.close_menu();
+                            self.select_by_code(code);
+                        }
+                    });
+                    ui.menu_button("Seleccionar cambios de tempo", |ui| {
+                        ui.weak(if has_sel { "Dentro de la región actual" } else { "En todo el chart" });
+                        let mut pick: Option<Option<SegKind>> = None;
+                        if ui.button("Todos").clicked() {
+                            pick = Some(None);
+                        }
+                        ui.separator();
+                        for kind in SegKind::ALL {
+                            if ui.button(RichText::new(kind.name()).color(notefield::seg_color(kind))).on_hover_text(kind.help()).clicked() {
+                                pick = Some(Some(kind));
+                            }
+                        }
+                        if let Some(kind) = pick {
+                            ui.close_menu();
+                            self.select_tempo(kind);
+                        }
+                    });
+                    if ui.add_enabled(has_any, egui::Button::new("Quitar selección").shortcut_text("Esc")).clicked() {
+                        ui.close_menu();
+                        self.clear_selection();
+                    }
+                    ui.separator();
+                    ui.checkbox(&mut self.jump_next, "Avanzar el cursor al poner una nota (Shift+J)").on_hover_text(
+                        "Con la música en pausa, al soltar las teclas de las notas el cursor baja un snap (jump to next note de ArrowVortex)",
+                    );
+                    ui.checkbox(&mut self.undo_jump, "Al deshacer o rehacer, ir al cambio").on_hover_text(
+                        "Si las notas que cambian al deshacer o rehacer no se ven en pantalla, el cursor va a esa fila (undo/redo jump de ArrowVortex)",
+                    );
+                    ui.separator();
+                    if ui.add_enabled(has_sel, egui::Button::new("Espejo horizontal").shortcut_text("Y")).clicked() {
+                        ui.close_menu();
+                        self.mirror_selection(true, false);
+                    }
+                    if ui.add_enabled(has_sel, egui::Button::new("Espejo vertical").shortcut_text("T")).clicked() {
+                        ui.close_menu();
+                        self.mirror_selection(false, true);
+                    }
+                    if ui.add_enabled(has_sel, egui::Button::new("Espejo completo").shortcut_text("G")).clicked() {
+                        ui.close_menu();
+                        self.mirror_selection(true, true);
+                    }
+                    let num_cols = self.num_cols();
+                    if ui
+                        .add_enabled(has_sel && num_cols >= 6, egui::Button::new("Cambiar de lado (izquierda ↔ derecha)"))
+                        .on_hover_text("Pasa las notas a la otra mitad del pad sin espejarlas (en double, del pad de P1 al de P2)")
+                        .clicked()
+                    {
+                        ui.close_menu();
+                        self.switch_side();
+                    }
+                    ui.separator();
+                    let mut conv: Option<Convert> = None;
+                    let mut scale: Option<(i32, i32)> = None;
+                    ui.add_enabled_ui(has_sel, |ui| {
+                        ui.menu_button("Convertir", |ui| {
+                            for (i, (a, b)) in Convert::TYPES.into_iter().enumerate() {
+                                if i == 3 || i == 6 {
+                                    ui.separator();
+                                }
+                                let c = Convert::Type(a, b);
+                                if ui.button(c.label()).clicked() {
+                                    conv = Some(c);
+                                }
+                            }
+                            ui.separator();
+                            for c in [Convert::HoldsToSteps, Convert::HoldsToMines] {
+                                if ui.button(c.label()).clicked() {
+                                    conv = Some(c);
+                                }
+                            }
+                            if ui.add(egui::Button::new(Convert::HoldsRolls.label()).shortcut_text("º / `")).clicked() {
+                                conv = Some(Convert::HoldsRolls);
+                            }
+                        });
+                        ui.menu_button("Escalar", |ui| {
+                            ui.weak("Respecto a la primera nota de la selección");
+                            for (num, den, label) in [
+                                (2, 1, "2:1  expandir al doble"),
+                                (3, 2, "3:2  expandir ×1.5"),
+                                (4, 3, "4:3  expandir ×1.33"),
+                                (1, 2, "1:2  comprimir a la mitad"),
+                                (2, 3, "2:3  comprimir ×0.67"),
+                                (3, 4, "3:4  comprimir ×0.75"),
+                            ] {
+                                if num == 1 {
+                                    ui.separator();
+                                }
+                                if ui.button(label).clicked() {
+                                    scale = Some((num, den));
+                                }
+                            }
+                        });
+                    });
+                    if let Some(c) = conv {
+                        ui.close_menu();
+                        self.convert_selection(c);
+                    }
+                    if let Some((num, den)) = scale {
+                        ui.close_menu();
+                        self.scale_selection(num, den);
+                    }
+                    if self.chart().map(|c| c.players).unwrap_or(1) > 1 {
+                        if ui.add_enabled(has_sel, egui::Button::new("Pasar la selección al jugador siguiente").shortcut_text("/")).clicked() {
+                            ui.close_menu();
+                            self.slash_key();
+                        }
+                    }
+                });
+                ui.menu_button("Tempo", |ui| {
+                    if ui.add(egui::Button::new("Editor de tempo y sincronía").shortcut_text("Shift+T")).clicked() {
+                        ui.close_menu();
+                        self.show_tempo = true;
+                    }
+                    ui.checkbox(&mut self.tempo_box_auto, "Abrir el editor al seleccionar una caja de tempo")
+                        .on_hover_text("Al seleccionar una sola caja (BPM, stop, scroll…) se abre a su lado su editor, como el Selection Tempo Editor de ArrowVortex. Desactivado, la caja se edita en el editor de tempo (Shift+T).");
+                    ui.separator();
+                    let has_sel = self.selection.is_some();
+                    let mut tool: Option<TempoTool> = None;
+                    let bpm_label = if has_sel { "Cambio de BPM que encierra la selección" } else { "Cambio de BPM límite en el cursor" };
+                    if ui
+                        .add(egui::Button::new(bpm_label).shortcut_text("Ctrl+B"))
+                        .on_hover_text("Con el mismo BPM que ya rige: no altera la sincronía y permite ajustar el tempo sólo en esa zona")
+                        .clicked()
+                    {
+                        tool = Some(TempoTool::BoundingBpm);
+                    }
+                    if ui.add_enabled(has_sel, egui::Button::new("Convertir la selección en stop")).clicked() {
+                        tool = Some(TempoTool::RegionStop);
+                    }
+                    if ui.add_enabled(has_sel, egui::Button::new("Convertir la selección en stutter")).clicked() {
+                        tool = Some(TempoTool::RegionStutter);
+                    }
+                    ui.separator();
+                    if ui.add_enabled(has_sel, egui::Button::new("Copiar tempo de la selección")).clicked() {
+                        tool = Some(TempoTool::CopyTempo);
+                    }
+                    if ui.add_enabled(self.tempo_clipboard.is_some(), egui::Button::new("Pegar tempo en el cursor")).clicked() {
+                        tool = Some(TempoTool::PasteTempo);
+                    }
+                    if let Some(t) = tool {
+                        ui.close_menu();
+                        self.tempo_tool(t);
+                    }
+                });
+                ui.menu_button("Vista", |ui| {
+                    ui.checkbox(&mut self.view.time_based, "Vista basada en tiempo (Shift+V)");
+                    let mut game = self.view.apply_scrolls && !self.view.time_based;
+                    if ui
+                        .checkbox(&mut game, "Vista de juego: #SCROLLS y #SPEEDS como en XSanity (Shift+G)")
+                        .on_hover_text("Vista por filas con los scrolls aplicados y el zoom de los speeds según la posición del cursor. Al reproducir, los stops congelan la vista y los warps saltan, igual que en el juego.")
+                        .changed()
+                    {
+                        self.view.apply_scrolls = game;
+                        if game {
+                            self.view.time_based = false;
+                        }
+                    }
+                    ui.add_enabled_ui(game, |ui| {
+                        ui.indent("speeds", |ui| ui.checkbox(&mut self.view.apply_speeds, "Aplicar #SPEEDS"));
+                    });
+                    ui.checkbox(&mut self.view.show_gimmick_zones, "Mostrar zonas de gimmicks (warps, fakes, stops, speeds, scrolls)");
+                    ui.checkbox(&mut self.view.reverse, "Reverse scroll (Shift+R)");
+                    ui.checkbox(&mut self.view.show_waveform, "Mostrar waveform");
+                    ui.checkbox(&mut self.view.show_notes, "Mostrar notas")
+                        .on_hover_text("Ocultarlas sirve para sincronizar mirando sólo el waveform y las líneas de beat");
+                    ui.checkbox(&mut self.view.show_beat_lines, "Mostrar líneas de beat");
+                    ui.checkbox(&mut self.view.show_tempo, "Mostrar cambios de tempo");
+                    ui.menu_button("Barra de estado", |ui| {
+                        for (on, name) in self.view.status.entries() {
+                            ui.checkbox(on, name);
+                        }
+                        ui.separator();
+                        if ui.button("Mostrar todo").clicked() {
+                            self.view.status = notefield::StatusItems::default();
+                        }
+                    });
+                    ui.checkbox(&mut self.view.show_background, "Mostrar fondo");
+                    ui.checkbox(&mut self.view.color_players, "Color por jugador (co-op)");
+                    ui.menu_button("Noteskin", |ui| {
+                        let mut choose: Option<(Option<String>, bool)> = None;
+                        let builtin = !self.view.vector_skin && self.view.noteskin.is_empty();
+                        if ui.radio(builtin, "ArrowVortex pump (integrado)").clicked() {
+                            choose = Some((None, false));
+                        }
+                        if ui.radio(self.view.vector_skin, "Vectorial").clicked() {
+                            choose = Some((None, true));
+                        }
+                        ui.separator();
+                        if ui.button("Importar noteskins de un simulador...").clicked() {
+                            ui.close_menu();
+                            self.open_import_skins();
+                        }
+                        if self.skin_list.is_empty() {
+                            ui.weak("Sólo está el noteskin integrado: importa los de tu simulador (XSanity, StepF2, StepMania…).");
+                        }
+                        for d in &self.skin_dirs {
+                            let n = self.skin_list.iter().filter(|(_, sd)| sd == d).count();
+                            ui.weak(format!("{} ({}): {}", self.skin_dir_label(d), n, d.display()));
+                        }
+                        let first_dir = self.skin_dirs.first().cloned();
+                        egui::ScrollArea::vertical().max_height(320.0).show(ui, |ui| {
+                            for (name, dir) in &self.skin_list {
+                                let on = !self.view.vector_skin && self.view.noteskin == *name;
+                                let label = if Some(dir) != first_dir.as_ref() { format!("{}  ({})", name, self.skin_dir_label(dir)) } else { name.clone() };
+                                if ui.radio(on, label).clicked() {
+                                    choose = Some((Some(name.clone()), false));
+                                }
+                            }
+                        });
+                        if ui.button("Leer noteskins de otra carpeta (sin copiarlos)...").clicked() {
+                            if let Some(dir) = rfd::FileDialog::new().pick_folder() {
+                                self.view.skins_dir = dir.to_string_lossy().to_string();
+                                let path = self.song.as_ref().and_then(|s| s.path.clone());
+                                let dirs = self.compute_skin_dirs(path.as_deref());
+                                self.set_skin_dirs(dirs);
+                            }
+                        }
+                        ui.separator();
+                        if ui.checkbox(&mut self.view.coop_skins, "Co-op: noteskin de cada jugador (#PRELOADNOTESKIN)").changed() {
+                            self.refresh_player_skins();
+                        }
+                        ui.checkbox(&mut self.view.beat_anim, "Animar notas, holds y receptores con el beat");
+                        if let Some((name, vector)) = choose {
+                            ui.close_menu();
+                            self.choose_skin(name, vector);
+                        }
+                    });
+                    ui.menu_button(format!("Snap: 1/{}", self.snap()), |ui| {
+                        for (i, q) in SNAPS.into_iter().enumerate() {
+                            ui.radio_value(&mut self.snap_idx, i, RichText::new(format!("1/{}  ({})", q, edit::quant_name(q))).color(noteskin::quant_color(q)));
+                        }
+                        if let Some(c) = self.custom_snap {
+                            ui.radio_value(&mut self.snap_idx, CUSTOM_SNAP, format!("1/{}  (personalizado)", c));
+                        }
+                        ui.horizontal(|ui| {
+                            ui.label("Personalizado: 1/");
+                            let r = ui
+                                .add(egui::DragValue::new(&mut self.custom_snap_edit).range(4..=ROWS_PER_MEASURE))
+                                .on_hover_text("Divisiones por compás, de 4 a 192 (p. ej. 20 = 20avos). Si es un snap estándar, se elige ése.");
+                            if r.changed() {
+                                self.set_snap_div(self.custom_snap_edit);
+                            }
+                        });
+                        ui.separator();
+                        if ui.button("Restablecer (1/16)").clicked() {
+                            ui.close_menu();
+                            self.snap_idx = DEFAULT_SNAP;
+                        }
+                        ui.weak("← → cambian el snap; después de 1/192 viene el personalizado, si hay uno");
+                    });
+                    ui.checkbox(&mut self.show_side, "Panel lateral");
+                    ui.horizontal(|ui| {
+                        ui.checkbox(&mut self.view.show_minimap, "Minimapa (Shift+M)");
+                        ui.add_enabled_ui(self.view.show_minimap, |ui| {
+                            ui.radio_value(&mut self.view.minimap_density, false, "notas");
+                            ui.radio_value(&mut self.view.minimap_density, true, "densidad");
+                        });
+                    });
+                    ui.add_enabled_ui(self.view.show_minimap, |ui| {
+                        let mode = if self.view.minimap_density { "densidad" } else { "notas" };
+                        ui.weak(format!("Minimapa en modo {} (cada modo tiene su propio zoom):", mode));
+                        ui.checkbox(self.view.minimap_fit_mut(), "Todo el chart en pantalla (sin desplazamiento)");
+                        ui.checkbox(&mut self.view.minimap_tempo, "Marcar los cambios de BPM y de gimmicks")
+                            .on_hover_text("A la izquierda de los carriles, BPM, stops, delays y warps; a la derecha, speeds, scrolls y fakes. Con el mouse quieto sobre una marca se ve qué cambio es.");
+                        let fit = self.view.minimap_fit_active();
+                        ui.add_enabled(
+                            !fit,
+                            egui::Slider::new(self.view.minimap_scale_mut(), 1.0..=150.0).logarithmic(true).text("Escala del minimapa"),
+                        )
+                        .on_hover_text("También con Ctrl+rueda con el mouse sobre el minimapa");
+                    });
+                    ui.separator();
+                    ui.add(egui::Slider::new(&mut self.view.zoom, 10.0..=3000.0).logarithmic(true).text("Zoom (Ctrl+rueda)"))
+                        .on_hover_text("Ctrl+rueda sobre el chart, o + y −");
+                    ui.add(egui::Slider::new(&mut self.view.note_size, notefield::NOTE_SIZE_MIN..=notefield::NOTE_SIZE_MAX).max_decimals(2).text("Tamaño de las notas (Ctrl+Alt+rueda)"))
+                        .on_hover_text("1 = tamaño normal. Ctrl+Alt+rueda sobre el chart, o Ctrl + y Ctrl −");
+                    if ui.button("Restablecer el zoom y el tamaño de las notas").clicked() {
+                        let d = ViewSettings::default();
+                        self.view.zoom = d.zoom;
+                        self.view.note_size = d.note_size;
+                    }
+                    ui.add(egui::Slider::new(&mut self.view.receptor_offset, 20.0..=600.0).text("Posición receptores"));
+                    ui.add(egui::Slider::new(&mut self.view.background_alpha, 0.0..=1.0).text("Opacidad del fondo"));
+                });
+                ui.menu_button("Audio", |ui| {
+                    if ui.add(egui::Button::new(if self.audio.is_playing() { "Pausa" } else { "Reproducir" }).shortcut_text("Espacio")).clicked() {
+                        ui.close_menu();
+                        self.toggle_play();
+                    }
+                    let (mut b, mut n) = self.audio.ticks_enabled();
+                    let (b0, n0) = (b, n);
+                    ui.checkbox(&mut b, "Tick de beat (F3)");
+                    ui.checkbox(&mut n, "Tick de notas (F4)");
+                    if (b, n) != (b0, n0) {
+                        self.audio.set_ticks_enabled(b, n);
+                    }
+                    ui.horizontal(|ui| {
+                        let mut ms = self.audio.tick_offset_ms();
+                        ui.label("Latencia de los ticks:");
+                        let r = ui
+                            .add(egui::DragValue::new(&mut ms).range(-audio::TICK_OFFSET_MAX_MS..=audio::TICK_OFFSET_MAX_MS).suffix(" ms"))
+                            .on_hover_text("Corre los ticks respecto a la música (tickOffsetMs de ArrowVortex): positivo = suenan más tarde, negativo = antes. Ajústalo si en tu equipo los ticks se oyen corridos.");
+                        if r.changed() {
+                            self.audio.set_tick_offset_ms(ms);
+                        }
+                        if ms != 0 && ui.small_button("0").on_hover_text("Volver a 0 ms").clicked() {
+                            self.audio.set_tick_offset_ms(0);
+                        }
+                    });
+                    let mut vol = self.audio.volume() * 100.0;
+                    if ui.add(egui::Slider::new(&mut vol, 0.0..=100.0).text("Volumen %")).changed() {
+                        self.audio.set_volume(vol / 100.0);
+                    }
+                    let mut muted = self.audio.muted();
+                    if ui
+                        .checkbox(&mut muted, "Silenciar la música (M)")
+                        .on_hover_text("Los ticks siguen sonando. Cambiar el volumen quita el silencio, como en ArrowVortex.")
+                        .changed()
+                    {
+                        self.toggle_mute();
+                    }
+                    let mut speed = self.audio.speed() * 100.0;
+                    if ui.add(egui::Slider::new(&mut speed, 10.0..=300.0).text("Velocidad %")).changed() {
+                        self.audio.set_speed(speed / 100.0);
+                    }
+                    if ui.button("Restablecer volumen y velocidad").on_hover_text("Volumen y velocidad al 100 % y sin silencio").clicked() {
+                        self.audio.set_volume(1.0);
+                        self.audio.set_muted(false);
+                        self.audio.set_speed(1.0);
+                    }
+                });
+                ui.menu_button("Ayuda", |ui| {
+                    if ui.add(egui::Button::new("Atajos de teclado").shortcut_text("F1")).clicked() {
+                        ui.close_menu();
+                        self.show_shortcuts = true;
+                    }
+                    if ui.add(egui::Button::new("Registro de mensajes").shortcut_text("F2")).clicked() {
+                        ui.close_menu();
+                        self.show_log = true;
+                    }
+                    ui.separator();
+                    if ui.button("Buscar actualizaciones...").clicked() {
+                        ui.close_menu();
+                        self.show_update = true;
+                        self.start_update_check(true);
+                    }
+                    ui.checkbox(&mut self.update_check, "Buscar actualizaciones al abrir")
+                        .on_hover_text("Consulta a GitHub la última versión publicada cada vez que se abre la app");
+                    ui.separator();
+                    if ui.button("Acerca de Step Charter...").clicked() {
+                        ui.close_menu();
+                        self.show_about = true;
+                    }
+                });
+            });
+        });
+    }
+}

@@ -283,7 +283,7 @@ pequeños; al terminar una función se marca arriba y también aquí.
 
 ### 0.6.0 — Edición para pump
 
-- [ ] Antes de empezar: partir `src/app.rs` en módulos (menús, teclado y mouse, ventana de
+- [x] Antes de empezar: partir `src/app.rs` en módulos (menús, teclado y mouse, ventana de
   tempo, paneles), sin cambios visibles.
 - [ ] Poner, mover y estirar notas con el mouse.
 - [ ] Editar los atributos StepF2 de cada nota (fake, hidden, sudden, vanish, jugador) y ver
