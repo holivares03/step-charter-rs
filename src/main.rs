@@ -12,6 +12,7 @@ mod notefield;
 mod noteskin;
 mod simfile;
 mod snap;
+mod update;
 
 /// Nombre de la app: título de la ventana y carpeta de datos
 /// (`%APPDATA%\Step Charter\data` en Windows).
@@ -35,6 +36,9 @@ fn main() {
     let args: Vec<String> = std::env::args().collect();
     if args.len() >= 3 && args[1] == "--check" {
         std::process::exit(check::run(&args[2]));
+    }
+    if args.len() >= 2 && args[1] == "--actualizar" {
+        std::process::exit(update::run_cli());
     }
     if args.len() >= 3 && args[1] == "--debug-regen" {
         std::process::exit(check::debug_regen(&args[2]));

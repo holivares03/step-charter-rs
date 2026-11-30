@@ -185,7 +185,7 @@ nuevas, y en la [sección 13](#13-hoja-de-ruta), la hoja de ruta de las próxima
 | Ventana de atajos (F1) | ✅ | |
 | Acerca de (versión, créditos y licencia) | ✅ | *Ayuda → Acerca de Step Charter*, con el enlace al repositorio y la carpeta de datos |
 | Atajos configurables (`shortcuts.txt`) | ❌ | |
-| Ajustes guardados entre sesiones | ✅ | Vista, recientes, snap, volumen, latencia de los ticks, noteskin, minimapa, avanzar al poner una nota, ir al cambio al deshacer e intervalo del autoguardado |
+| Ajustes guardados entre sesiones | ✅ | Vista, recientes, snap, volumen, latencia de los ticks, noteskin, minimapa, avanzar al poner una nota, ir al cambio al deshacer, intervalo del autoguardado y buscar actualizaciones al abrir |
 | Diálogos fijables (pin) y su posición guardada | ❌ | |
 
 ---
@@ -210,6 +210,7 @@ nuevas, y en la [sección 13](#13-hoja-de-ruta), la hoja de ruta de las próxima
 - ✅ Guardado sin pérdidas: conserva tags desconocidos (`#QUESTMODS`, `#HEARTS`…) y el texto exacto de los charts sin editar; cada guardado pasa por un archivo temporal, así un corte de luz no deja el archivo a medias.
 - ✅ Autoguardado y recuperación: con cambios sin guardar, una copia aparte cada 2 minutos (*Archivo → Autoguardado*: 1, 2, 5, 10 o desactivado); si la app se cierra mal, al abrirla ofrece recuperar o descartar esos cambios. Cada ventana tiene su copia.
 - ✅ Si la app falla por un error inesperado, guarda al momento la copia de los cambios, avisa con el error y lo anota en `errores.log`.
+- ✅ Actualizador: avisa cuando hay una versión nueva en GitHub y la instala desde la app (*Ayuda → Buscar actualizaciones*), comprobando su SHA-256; también `--actualizar` desde la consola.
 - ✅ Verificador de biblioteca: `--check <carpeta>` carga, guarda y vuelve a leer cada simfile.
 - ✅ Opciones de línea de comandos: `--chart`, `--beat`, `--view`, `--select`, `--mirror`, `--tempo`, `--select-tempo`, `--minimap`, `--noteskin`, `--dialog`, `--snap`.
 - ✅ Fuentes del sistema para títulos en coreano, japonés y chino.
@@ -253,7 +254,7 @@ Propuestas iniciales (se pueden quitar o reordenar):
 - [x] Los holds terminan visualmente en el snap donde se colocan (remate centrado en la fila final).
 - [x] Gimmicks visibles en el chart: vista de juego con speeds y scrolls, y zonas de warps, fakes, stops y delays.
 - [x] Seleccionar las cajas de BPM, scrolls, warps… en el notefield para cambiar su valor y copiarlas sin seleccionar las flechas.
-- [ ] Actualizador: avisar cuando hay una versión nueva y actualizar desde la app (para la 0.5.0, junto con el autoguardado).
+- [x] Actualizador: avisar cuando hay una versión nueva y actualizar desde la app (0.5.0).
 
 _(Se irán agregando aquí a medida que las menciones.)_
 
@@ -270,7 +271,7 @@ pequeños; al terminar una función se marca arriba y también aquí.
 - [x] Guardado seguro: escribir primero a un archivo temporal y después reemplazar el `.ssc`
   (si se corta la luz a mitad, el archivo no queda cortado).
 - [x] Si la app falla, guardar una copia de recuperación y un registro del error.
-- [ ] Actualizador: revisar las Releases de GitHub, avisar, descargar el `.zip`, comprobar su
+- [x] Actualizador: revisar las Releases de GitHub, avisar, descargar el `.zip`, comprobar su
   SHA-256 (que `release.yml` lo publique) y reemplazar el `.exe`.
 - [x] Ventana *Acerca de* (versión, créditos, licencia, buscar actualizaciones) e historial de
   mensajes (F2).

@@ -3,6 +3,7 @@
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{channel, Receiver, Sender};
+use std::sync::atomic::AtomicU64;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -24,6 +25,7 @@ use crate::snap;
 mod dialogs;
 mod info;
 mod skins_import;
+mod updates;
 
 /// Snaps de ← →, de más grueso a más fino. 1/20 no está en ArrowVortex (allí sería un snap
 /// personalizado), pero se usa en pump.
@@ -42,6 +44,10 @@ const AUTOSAVE_DEFAULT_MIN: u32 = 2;
 enum Loaded {
     Audio(u64, Result<(Arc<AudioData>, Arc<Waveform>), String>),
     Background(u64, Result<egui::ColorImage, String>),
+    /// Resultado de buscar actualizaciones (ver `updates`).
+    UpdateChecked(Result<crate::update::Release, String>),
+    /// Resultado de descargar e instalar una actualización.
+    UpdateInstalled(Result<(), String>),
 }
 
 #[derive(Clone)]
@@ -53,6 +59,8 @@ enum Pending {
     Quit,
     /// Recuperar la copia automática de esa carpeta (ver `autosave`).
     Recover(PathBuf),
+    /// Cerrar y volver a abrir la app (después de actualizarla).
+    Restart,
 }
 
 /// Estado guardado para deshacer: las notas de un chart o un timing completo.
@@ -218,7 +226,7 @@ pub struct StartOptions {
     pub minimap: Option<String>,
     /// `--noteskin <nombre>`: noteskin importado o del simulador a usar ("" = integrado).
     pub noteskin: Option<String>,
-    /// `--dialog cancion|chart|nuevo|importar|acerca|registro`: abre ese diálogo al iniciar.
+    /// `--dialog cancion|chart|nuevo|importar|acerca|registro|actualizar`: abre ese diálogo al iniciar.
     pub dialog: Option<String>,
     /// `--snap N`: snap de N divisiones por compás (16 = 1/16, 20 = personalizado de 20avos).
     pub snap: Option<i32>,
@@ -398,6 +406,19 @@ pub struct App {
     show_log: bool,
     show_about: bool,
     about_icon: Option<egui::TextureHandle>,
+    /// Actualizador (ver `updates`).
+    update_state: updates::UpdateState,
+    /// La búsqueda en curso se pidió desde el menú.
+    update_manual: bool,
+    /// Buscar actualizaciones al abrir (se guarda).
+    update_check: bool,
+    show_update: bool,
+    /// Bytes descargados de la actualización.
+    update_progress: Arc<AtomicU64>,
+    /// Ruta del `.exe` al arrancar (se reemplaza al actualizar y se relanza al reiniciar).
+    exe_path: Option<PathBuf>,
+    /// Lanzar la app otra vez al cerrarla.
+    restart_on_exit: bool,
 }
 
 fn setup_fonts(ctx: &egui::Context) {
@@ -487,6 +508,11 @@ impl App {
         };
 
         let autosave_min = cc.storage.and_then(|st| eframe::get_value::<u32>(st, "autosave_min")).unwrap_or(AUTOSAVE_DEFAULT_MIN);
+        let update_check = cc.storage.and_then(|st| eframe::get_value::<bool>(st, "update_check")).unwrap_or(true);
+        let exe_path = std::env::current_exe().ok();
+        if let Some(exe) = &exe_path {
+            crate::update::cleanup_old(exe);
+        }
         // Primero las copias de otras sesiones; después la de esta ventana.
         let (orphans, autosave_session, autosave_error) = match autosave::base_dir() {
             Some(base) => {
@@ -581,6 +607,13 @@ impl App {
             show_log: false,
             show_about: false,
             about_icon: None,
+            update_state: updates::UpdateState::Idle,
+            update_manual: false,
+            update_check,
+            show_update: false,
+            update_progress: Arc::new(AtomicU64::new(0)),
+            exe_path,
+            restart_on_exit: false,
         };
         if let Some(e) = autosave_error {
             app.msg(e);
@@ -641,7 +674,14 @@ impl App {
             Some("importar") | Some("import") => app.open_import_skins(),
             Some("acerca") | Some("about") => app.show_about = true,
             Some("registro") | Some("log") => app.show_log = true,
+            Some("actualizar") | Some("update") => {
+                app.show_update = true;
+                app.start_update_check(true);
+            }
             _ => {}
+        }
+        if app.update_check {
+            app.start_update_check(false);
         }
         match start.minimap.as_deref() {
             Some("densidad") | Some("density") => app.view.minimap_density = true,
@@ -712,6 +752,7 @@ impl App {
                 ctx.send_viewport_cmd(egui::ViewportCommand::Close);
             }
             Pending::Recover(dir) => self.recover(&dir),
+            Pending::Restart => self.restart(ctx),
         }
     }
 
@@ -989,6 +1030,8 @@ impl App {
                         self.background = Some(ctx.load_texture("background", img, egui::TextureOptions::LINEAR));
                     }
                 }
+                Loaded::UpdateChecked(r) => self.on_update_checked(r),
+                Loaded::UpdateInstalled(r) => self.on_update_installed(r),
                 _ => {}
             }
         }
@@ -3407,6 +3450,14 @@ impl App {
                         self.show_log = true;
                     }
                     ui.separator();
+                    if ui.button("Buscar actualizaciones...").clicked() {
+                        ui.close_menu();
+                        self.show_update = true;
+                        self.start_update_check(true);
+                    }
+                    ui.checkbox(&mut self.update_check, "Buscar actualizaciones al abrir")
+                        .on_hover_text("Consulta a GitHub la última versión publicada cada vez que se abre la app");
+                    ui.separator();
                     if ui.button("Acerca de Step Charter...").clicked() {
                         ui.close_menu();
                         self.show_about = true;
@@ -3686,6 +3737,7 @@ impl App {
                     };
                     ui.colored_label(Color32::from_rgb(240, 180, 80), "● sin guardar").on_hover_text(hint);
                 }
+                self.update_status_item(ui);
             });
         });
     }
@@ -4030,6 +4082,7 @@ impl App {
         self.shortcuts_window(ctx);
         self.log_window(ctx);
         self.about_window(ctx);
+        self.update_window(ctx);
         self.recovery_window(ctx);
         self.confirm_window(ctx);
         self.meta_end_frame(ctx);
@@ -4162,6 +4215,7 @@ impl eframe::App for App {
         eframe::set_value(storage, "tick_offset_ms", &self.audio.tick_offset_ms());
         eframe::set_value(storage, "undo_jump", &self.undo_jump);
         eframe::set_value(storage, "autosave_min", &self.autosave_min);
+        eframe::set_value(storage, "update_check", &self.update_check);
     }
 
     /// Cierre normal (después de guardar o descartar los cambios): se borra la copia
@@ -4172,6 +4226,10 @@ impl eframe::App for App {
             if self.crash.is_none() {
                 s.finish();
             }
+        }
+        // Reiniciar después de actualizar: los ajustes ya se guardaron.
+        if self.restart_on_exit {
+            self.spawn_restarted();
         }
     }
 }

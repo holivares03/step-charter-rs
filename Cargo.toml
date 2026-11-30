@@ -18,6 +18,13 @@ rfd = "0.15.4"
 cpal = "0.15.3"
 symphonia = { version = "0.5", default-features = false, features = ["mp3", "ogg", "vorbis", "wav", "pcm", "flac"] }
 serde = { version = "1", features = ["derive"] }
+# Actualizador (src/update.rs): HTTPS con el TLS de Windows y sus certificados, leer la
+# respuesta de GitHub, abrir el .zip de la Release y comprobar su SHA-256.
+ureq = { version = "3", default-features = false, features = ["native-tls-no-default", "json"] }
+serde_json = "1"
+zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+sha2 = "0.11"
 
 [build-dependencies]
 # Ícono y datos de versión del .exe en Windows (ver build.rs).

@@ -75,6 +75,7 @@ impl App {
         }
         let icon = self.about_icon.clone();
         let mut open = true;
+        let mut check = false;
         egui::Window::new("Acerca de Step Charter").open(&mut open).collapsible(false).resizable(false).show(ctx, |ui| {
             ui.set_max_width(480.0);
             ui.horizontal(|ui| {
@@ -83,7 +84,12 @@ impl App {
                 }
                 ui.vertical(|ui| {
                     ui.heading(crate::APP_NAME);
-                    ui.label(format!("Versión {}", env!("CARGO_PKG_VERSION")));
+                    ui.horizontal(|ui| {
+                        ui.label(format!("Versión {}", env!("CARGO_PKG_VERSION")));
+                        if ui.small_button("Buscar actualizaciones").clicked() {
+                            check = true;
+                        }
+                    });
                     ui.label("Editor de charts para Pump It Up, escrito en Rust.");
                 });
             });
@@ -121,5 +127,9 @@ impl App {
             }
         });
         self.show_about = open;
+        if check {
+            self.show_update = true;
+            self.start_update_check(true);
+        }
     }
 }
