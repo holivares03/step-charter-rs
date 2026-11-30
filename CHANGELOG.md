@@ -61,6 +61,15 @@ Todos los cambios importantes de Step Charter. El formato sigue
   amarillo, P4 verde y P5 rosado (antes P3 era verde, P4 amarillo y P5 morado).
 - El panel muestra el nombre del tipo de chart (*Pump Co-op*, *Pump Double*…); el steps type
   (`pump-double-p`…) aparece al pasar el mouse.
+- *Nuevo chart* separa el timing de los gimmicks del chart actual:
+  - *Copiar el timing del chart actual (cambios de BPM)*, **activada** por defecto: el chart
+    nuevo trae los cambios de BPM.
+  - *Copiar los gimmicks del chart actual*, **desactivada** por defecto: stops, delays, warps,
+    compases, ticks, combos, speeds, scrolls, fakes y labels. Sin marcar, quedan los de la
+    canción (normalmente ninguno, porque los gimmicks van en cada chart).
+
+  Antes había una sola casilla, desmarcada, que copiaba todo el timing con los gimmicks. Si lo
+  que queda es igual al timing de la canción, el chart nuevo usa ése y no tiene timing propio.
 
 ### Arreglado
 - Los charts Double Performance de StepF2 (`pump-double-p` sin `#PLAYERS` ni jugador en las

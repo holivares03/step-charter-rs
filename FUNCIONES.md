@@ -38,7 +38,7 @@ nuevas, y en la [sección 13](#13-hoja-de-ruta), la hoja de ruta de las próxima
 |---|---|---|
 | Lista de charts | ✅ | Panel lateral, con *+ Nuevo*, ◀ ▶ (F5/F6), *Propiedades* y *Borrar* (en ArrowVortex es un diálogo, Shift+L, y un menú *Chart*) |
 | Chart anterior / siguiente (F5/F6) | ✅ | |
-| Nuevo chart | ✅ | Shift+N; puede copiar las notas (convertidas entre single, half-double y double) o el timing propio del chart actual |
+| Nuevo chart | ✅ | Shift+N; copia los cambios de BPM del chart actual (y, si se marca, sus gimmicks) y puede copiar las notas (convertidas entre single, half-double y double) |
 | Borrar chart | ✅ | Ctrl+Supr, con confirmación y deshacer |
 | Propiedades del chart (tipo, descripción, dificultad, nivel, autor) | ✅ | Shift+C; el tipo sólo cambia entre estilos con el mismo número de columnas |
 | Estimar la dificultad analizando las notas | ❌ | |
@@ -260,6 +260,7 @@ Propuestas iniciales (se pueden quitar o reordenar):
 - [x] Seleccionar las cajas de BPM, scrolls, warps… en el notefield para cambiar su valor y copiarlas sin seleccionar las flechas.
 - [x] Actualizador: avisar cuando hay una versión nueva y actualizar desde la app (0.5.0).
 - [x] Ver los cambios de BPM y de gimmicks (speeds, scrolls, etc.) en el minimapa.
+- [x] Al crear un chart, copiar los cambios de BPM del chart actual (activado) y, aparte, sus gimmicks: stops, delays, warps, compases, ticks, combos, speeds, scrolls, fakes y labels (desactivado).
 - [x] Quitar el single co-op (casi no se usa) y llamar «Pump Co-op» al double co-op, con 2 a 5 jugadores y los colores del noteskin de Phoenix (rojo, azul, amarillo, verde y rosado).
 - [ ] Aplicación en inglés (justo antes de la 1.0).
 - [ ] Exportar un video del chart (experimental, en la 1.0).

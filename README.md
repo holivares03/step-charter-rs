@@ -54,7 +54,8 @@ escrito en Rust y **basado profundamente en [ArrowVortex](https://github.com/uvc
   al snap sin desfasar las notas (Ctrl+R); cambiar de
   lado (en double, del pad de P1 al de P2) y, en co-op, pasar la selección al jugador
   siguiente (`/`). Los tokens de StepF2 se actualizan.
-- **Canción y charts**: simfile nuevo desde un audio, nuevo chart (Shift+N, que puede copiar las
+- **Canción y charts**: simfile nuevo desde un audio, nuevo chart (Shift+N, que trae los cambios
+  de BPM del chart actual y, si se marca, sus gimmicks, y puede copiar las
   notas del chart actual convirtiéndolas entre single, half-double y double), borrar chart
   (Ctrl+Supr), propiedades del chart (Shift+C) y de la canción (Shift+P): textos, archivos,
   Display BPM, preview y los demás tags.

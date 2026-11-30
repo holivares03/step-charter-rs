@@ -25,7 +25,11 @@ pub struct NewChartForm {
     pub copy_notes: bool,
     /// Al convertir un single a double o half-double: sus notas van al pad derecho (P2).
     pub right_pad: bool,
+    /// Copiar los cambios de BPM del chart actual.
     pub copy_timing: bool,
+    /// Copiar los gimmicks del chart actual (stops, delays, warps, compases, ticks, combos,
+    /// speeds, scrolls, fakes y labels).
+    pub copy_gimmicks: bool,
 }
 
 /// Campos de texto de la canción: (tag, etiqueta).
@@ -178,8 +182,9 @@ impl App {
             players: st.default_players.max(1),
             copy_notes: false,
             right_pad: false,
-            // Por defecto, el timing de la canción (sin los gimmicks del chart actual).
-            copy_timing: false,
+            // Por defecto, los cambios de BPM del chart actual, sin sus gimmicks.
+            copy_timing: true,
+            copy_gimmicks: false,
         });
     }
 
@@ -252,16 +257,19 @@ impl App {
                     });
                     ui.end_row();
                 }
+                let same_as_song = "El chart actual usa el timing de la canción: el nuevo también";
                 ui.label("");
-                ui.add_enabled(cur_own_timing, egui::Checkbox::new(&mut form.copy_timing, "Copiar el timing del chart actual (con sus gimmicks)"))
-                    .on_hover_text("Sin marcar, el chart nuevo empieza con el timing de la canción")
-                    .on_disabled_hover_text("El chart actual usa el timing de la canción");
+                ui.add_enabled(cur_own_timing, egui::Checkbox::new(&mut form.copy_timing, "Copiar el timing del chart actual (cambios de BPM)"))
+                    .on_hover_text("Sin marcar, el chart nuevo tiene los cambios de BPM de la canción")
+                    .on_disabled_hover_text(same_as_song);
+                ui.end_row();
+                ui.label("");
+                ui.add_enabled(cur_own_timing, egui::Checkbox::new(&mut form.copy_gimmicks, "Copiar los gimmicks del chart actual"))
+                    .on_hover_text("Stops, delays, warps, compases, ticks, combos, speeds, scrolls, fakes y labels. Sin marcar, el chart nuevo tiene los de la canción (normalmente ninguno: los gimmicks van en cada chart).")
+                    .on_disabled_hover_text(same_as_song);
                 ui.end_row();
                 if !same_cols && !convert {
                     form.copy_notes = false;
-                }
-                if !cur_own_timing {
-                    form.copy_timing = false;
                 }
             });
             ui.separator();
@@ -296,8 +304,8 @@ impl App {
         }
         let mut converted: Option<(usize, Converted)> = None;
         if let Some(cur) = self.chart() {
-            if form.copy_timing {
-                chart.timing = cur.timing.clone();
+            if let (Some(own), Some(song)) = (cur.timing.as_ref(), self.song.as_ref()) {
+                chart.timing = song.timing.for_new_chart(own, form.copy_timing, form.copy_gimmicks);
             }
             let notes = if !form.copy_notes {
                 None
