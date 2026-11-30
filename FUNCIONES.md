@@ -258,6 +258,8 @@ Propuestas iniciales (se pueden quitar o reordenar):
 - [x] Seleccionar las cajas de BPM, scrolls, warps… en el notefield para cambiar su valor y copiarlas sin seleccionar las flechas.
 - [x] Actualizador: avisar cuando hay una versión nueva y actualizar desde la app (0.5.0).
 - [x] Ver los cambios de BPM y de gimmicks (speeds, scrolls, etc.) en el minimapa.
+- [ ] Aplicación en inglés (justo antes de la 1.0).
+- [ ] Exportar un video del chart (experimental, en la 1.0).
 
 _(Se irán agregando aquí a medida que las menciones.)_
 
@@ -318,8 +320,36 @@ pequeños; al terminar una función se marca arriba y también aquí.
 ### Después, hacia la 1.0
 
 Dancing Bot adaptado a pump (crossovers, brackets, twists), atajos configurables (útil con
-teclados en español), interfaz en inglés, modo práctica, plantillas de patrones y navegador
-de la biblioteca.
+teclados en español), modo práctica (jugar el chart o verlo en autoplay), plantillas de
+patrones y navegador de la biblioteca.
+
+### Justo antes de la 1.0 — Interfaz en inglés
+
+Se deja para el final porque las versiones anteriores suman muchas ventanas nuevas: con la
+interfaz casi terminada se traduce una sola vez.
+
+- [ ] Traducir la interfaz (unos 900 a 1.000 textos: menús, ventanas, mensajes, ayudas,
+  barra de estado, avisos y `--check`). Cada texto pasa por una función de traducción cuya
+  clave es el texto en español; lo que falte traducir se ve en español.
+- [ ] *Idioma* en el menú: por defecto el de Windows, y se recuerda. Cuidar las frases con
+  números y plurales ("12 notas pegadas").
+- [ ] Desde ahí, cada función nueva trae sus textos en los dos idiomas.
+- Un `README` en inglés se puede adelantar en cualquier momento (sólo es documentación).
+
+### 1.0.0 — Exportar video del chart (experimental)
+
+- [ ] Exportar un `.mp4` del chart como se juega: vista de juego con gimmicks, fondo,
+  receptores que brillan y el audio sincronizado, para compartir vistas previas.
+- [ ] Reloj propio al exportar (1/60 s por cuadro, no en tiempo real, así no se pierden
+  cuadros), con lo que ya hace el autoplay del modo práctica.
+- [ ] Cada cuadro se toma con la captura de la ventana de egui (reutiliza todo el dibujo
+  actual) y se codifica con ffmpeg junto con el audio (H.264 + AAC). Pide ffmpeg instalado o
+  lo descarga aparte la primera vez; no va en el `.zip` (unos 100 MB).
+- [ ] Diálogo: todo el chart o la selección, resolución y cuadros por segundo, con progreso y
+  cancelar.
+- Límites de esta primera versión: la resolución depende del tamaño de la ventana y ésta debe
+  quedar visible mientras exporta. Más adelante se podría dibujar fuera de pantalla, a
+  cualquier resolución.
 
 ### Al final o descartadas (poco valor para pump)
 
