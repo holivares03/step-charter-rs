@@ -274,8 +274,8 @@ impl App {
                     sep(ui);
                 }
                 if show.snap {
-                    let q = self.snap();
-                    ui.label(RichText::new(format!("Snap 1/{}", q)).color(noteskin::quant_color(q)));
+                    let q = if self.has_snap() { self.snap() } else { 0 };
+                    ui.label(RichText::new(self.snap_label(" ")).color(noteskin::quant_color(q)));
                     sep(ui);
                 }
                 if let Some(td) = self.timing() {
@@ -552,7 +552,7 @@ impl App {
                 table: &self.table,
                 cursor_time: self.cursor_time,
                 cursor_beat: self.cursor_beat,
-                snap: self.snap(),
+                snap: if self.has_snap() { self.snap() } else { 0 },
                 snap_icons: self.snap_icons.as_ref(),
                 view: &self.view,
                 skin: self.skin.as_ref(),

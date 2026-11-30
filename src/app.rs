@@ -46,10 +46,15 @@ use input::{DragSel, HeldKeys};
 const SNAPS: [i32; 11] = [4, 8, 12, 16, 20, 24, 32, 48, 64, 96, 192];
 /// Tabla de la 0.3.0: allí se guardaba el índice del snap y no sus divisiones.
 const SNAPS_0_3: [i32; 10] = [4, 8, 12, 16, 24, 32, 48, 64, 96, 192];
+/// `snap_idx` sin snap (el *None* de ArrowVortex), el primero de ← →: el cursor y las notas van
+/// fila por fila y la rueda mueve el cursor libre. Los demás son el índice en `SNAPS` + 1.
+const NO_SNAP: usize = 0;
 /// Snap al empezar y al restablecerlo: 1/16.
-const DEFAULT_SNAP: usize = 3;
+const DEFAULT_SNAP: usize = 4;
+const DEFAULT_DIV: i32 = 16;
+const _: () = assert!(SNAPS[DEFAULT_SNAP - 1] == DEFAULT_DIV);
 /// `snap_idx` del snap personalizado (va después de 1/192, como en ArrowVortex).
-const CUSTOM_SNAP: usize = SNAPS.len();
+const CUSTOM_SNAP: usize = SNAPS.len() + 1;
 const MAX_RECENT: usize = 12;
 /// Intervalos de *Archivo → Autoguardado*, en minutos (0 = desactivado).
 const AUTOSAVE_CHOICES: [u32; 5] = [1, 2, 5, 10, 0];
@@ -125,7 +130,8 @@ pub struct StartOptions {
     pub noteskin: Option<String>,
     /// `--dialog cancion|chart|nuevo|importar|acerca|registro|actualizar`: abre ese diálogo al iniciar.
     pub dialog: Option<String>,
-    /// `--snap N`: snap de N divisiones por compás (16 = 1/16, 20 = personalizado de 20avos).
+    /// `--snap N`: snap de N divisiones por compás (16 = 1/16, 20 = personalizado de 20avos,
+    /// 0 = sin snap).
     pub snap: Option<i32>,
     /// `--simular-error`: falla a propósito en el primer cuadro, para probar el aviso de errores.
     pub simulate_crash: bool,
@@ -201,7 +207,7 @@ pub struct App {
     view: ViewSettings,
     cursor_time: f64,
     cursor_beat: f64,
-    /// Índice en `SNAPS`, o `CUSTOM_SNAP` para el personalizado.
+    /// `NO_SNAP`, índice en `SNAPS` + 1, o `CUSTOM_SNAP` para el personalizado.
     snap_idx: usize,
     /// Divisiones por compás del snap personalizado (nunca uno de `SNAPS`); `None` hasta que
     /// se elige uno, y mientras tanto ← → no pasan de 1/192.
@@ -431,7 +437,7 @@ impl App {
             cursor_beat: 0.0,
             snap_idx: DEFAULT_SNAP,
             custom_snap,
-            custom_snap_edit: custom_snap.unwrap_or(SNAPS[DEFAULT_SNAP]),
+            custom_snap_edit: custom_snap.unwrap_or(DEFAULT_DIV),
             audio,
             music: None,
             waveform: None,
@@ -586,7 +592,9 @@ impl App {
         }
         if let Some(div) = start.snap {
             app.set_snap_div(div);
-            app.custom_snap_edit = div;
+            if div > 0 {
+                app.custom_snap_edit = div;
+            }
         }
         app
     }
@@ -716,21 +724,34 @@ impl App {
         self.cursor_beat = self.table.beat_at_time(t);
     }
 
-    /// Divisiones por compás del snap actual (16 = 1/16).
+    /// Divisiones por compás del snap actual (16 = 1/16). Sin snap son 192: el cursor y las
+    /// notas van fila por fila, como el *None* de ArrowVortex.
     fn snap(&self) -> i32 {
-        SNAPS.get(self.snap_idx).copied().or(self.custom_snap).unwrap_or(SNAPS[DEFAULT_SNAP])
+        snap_div(self.snap_idx, self.custom_snap)
+    }
+
+    /// `false` sin snap.
+    fn has_snap(&self) -> bool {
+        self.snap_idx != NO_SNAP
+    }
+
+    /// "Snap 1/16" (con `sep` entre las dos palabras) o "Sin snap", para el menú y la barra
+    /// de estado.
+    fn snap_label(&self, sep: &str) -> String {
+        if self.has_snap() {
+            format!("Snap{}1/{}", sep, self.snap())
+        } else {
+            "Sin snap".to_string()
+        }
     }
 
     /// Elige el snap de `div` divisiones por compás: uno de la lista o, si no está, el
-    /// personalizado (como el *Set Snap* de ArrowVortex).
+    /// personalizado (como el *Set Snap* de ArrowVortex). 0 = sin snap.
     fn set_snap_div(&mut self, div: i32) {
-        let div = div.clamp(4, ROWS_PER_MEASURE);
-        match SNAPS.iter().position(|&s| s == div) {
-            Some(i) => self.snap_idx = i,
-            None => {
-                self.custom_snap = Some(div);
-                self.snap_idx = CUSTOM_SNAP;
-            }
+        let (idx, custom) = snap_idx_of(div);
+        self.snap_idx = idx;
+        if custom.is_some() {
+            self.custom_snap = custom;
         }
     }
 
@@ -782,8 +803,14 @@ impl App {
     }
 
     fn jump_to_row(&mut self, row: i32) {
+        self.jump_to_beat(row_to_beat(row));
+    }
+
+    /// Lleva el cursor a un beat, que puede caer entre filas (la rueda sin snap). Si la música
+    /// suena, sigue desde ahí; con una región en curso (Shift), la extiende.
+    fn jump_to_beat(&mut self, beat: f64) {
         let was_playing = self.audio.is_playing();
-        self.set_cursor_beat(row_to_beat(row));
+        self.set_cursor_beat(beat);
         if was_playing {
             self.audio.play(self.cursor_time);
         }
@@ -1104,6 +1131,27 @@ impl App {
     }
 }
 
+/// Divisiones por compás del `snap_idx` (ver `NO_SNAP`): sin snap, 192 (fila por fila).
+fn snap_div(idx: usize, custom: Option<i32>) -> i32 {
+    match idx {
+        NO_SNAP => ROWS_PER_MEASURE,
+        i => SNAPS.get(i - 1).copied().or(custom).unwrap_or(DEFAULT_DIV),
+    }
+}
+
+/// `snap_idx` para `div` divisiones por compás y, si no es uno de `SNAPS`, el snap
+/// personalizado que hay que guardar. 0 (o menos) = sin snap.
+fn snap_idx_of(div: i32) -> (usize, Option<i32>) {
+    if div <= 0 {
+        return (NO_SNAP, None);
+    }
+    let div = div.clamp(4, ROWS_PER_MEASURE);
+    match SNAPS.iter().position(|&s| s == div) {
+        Some(i) => (i + 1, None),
+        None => (CUSTOM_SNAP, Some(div)),
+    }
+}
+
 /// Pin en la barra de título de una ventana, a la izquierda de la ✕, como en los diálogos de
 /// ArrowVortex: una ventana fijada no se puede mover. Devuelve el estado nuevo del pin.
 fn window_pin(ctx: &egui::Context, win: Option<&egui::Response>, id: &str, pinned: bool) -> bool {
@@ -1183,7 +1231,8 @@ impl eframe::App for App {
     fn save(&mut self, storage: &mut dyn eframe::Storage) {
         eframe::set_value(storage, "view", &self.view);
         eframe::set_value(storage, "recent", &self.recent);
-        eframe::set_value(storage, "snap_div", &self.snap());
+        // 0 = sin snap.
+        eframe::set_value(storage, "snap_div", &if self.has_snap() { self.snap() } else { 0 });
         eframe::set_value(storage, "snap_custom", &self.custom_snap);
         eframe::set_value(storage, "volume", &self.audio.volume());
         eframe::set_value(storage, "jump_next", &self.jump_next);
@@ -1213,3 +1262,28 @@ impl eframe::App for App {
     }
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn snap_indices() {
+        // Cada snap de la lista va y vuelve por su índice.
+        for &div in &SNAPS {
+            let (idx, custom) = snap_idx_of(div);
+            assert_eq!(custom, None);
+            assert_eq!(snap_div(idx, None), div);
+        }
+        assert_eq!(snap_div(DEFAULT_SNAP, None), 16);
+        // Sin snap: el primero de ← → y fila por fila.
+        assert_eq!(snap_idx_of(0), (NO_SNAP, None));
+        assert_eq!(snap_div(NO_SNAP, None), ROWS_PER_MEASURE);
+        // El personalizado va después de 1/192.
+        assert_eq!(snap_idx_of(28), (CUSTOM_SNAP, Some(28)));
+        assert_eq!(snap_div(CUSTOM_SNAP, Some(28)), 28);
+        assert_eq!(snap_div(SNAPS.len(), None), 192);
+        // Fuera de rango se ajusta a 1/4 … 1/192.
+        assert_eq!(snap_idx_of(2), (1, None));
+        assert_eq!(snap_idx_of(500), (SNAPS.len(), None));
+    }
+}

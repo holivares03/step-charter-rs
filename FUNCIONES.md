@@ -8,7 +8,7 @@ La lista de ArrowVortex sale de los menús, diálogos, atajos y textos de ArrowV
 tiene la versión actual lo dice en las notas. Al final están los extras propios y las ideas
 nuevas, y en la [sección 13](#13-hoja-de-ruta), la hoja de ruta de las próximas versiones.
 
-**Resumen de paridad con ArrowVortex:** 92 ✅ · 7 🟡 · 27 ❌ (126 funciones)
+**Resumen de paridad con ArrowVortex:** 93 ✅ · 7 🟡 · 26 ❌ (126 funciones)
 
 ---
 
@@ -106,9 +106,9 @@ nuevas, y en la [sección 13](#13-hoja-de-ruta), la hoja de ruta de las próxima
 | Inicio / fin del chart | ✅ | El final es el mismo para el cursor, el minimapa y la reproducción: lo último entre nota, cambio de tempo y música, más 2 s (ArrowVortex redondea al compás siguiente) |
 | Inicio / fin de un stream (Ctrl+↑ ↓) | ✅ | Stream = notas a la misma distancia; las de una misma fila (saltos, brackets) cuentan como una, así un salto no corta el stream |
 | Inicio / fin de la selección | ✅ | Ctrl+Inicio / Ctrl+Fin |
-| Cambiar el snap (← →) | ✅ | Con 1/20 entre 1/16 y 1/24 (ArrowVortex no lo tiene: allí sería un snap personalizado) |
+| Cambiar el snap (← →) | ✅ | Sin snap, 1/4 … 1/192 y el personalizado; con 1/20 entre 1/16 y 1/24 (ArrowVortex no lo tiene: allí sería un snap personalizado) |
 | Snap personalizado (p. ej. 20avos) y fijar/restablecer snap | ✅ | *Vista → Snap*: de 4 a 192 divisiones por compás, con las líneas en las filas redondeadas como en ArrowVortex; cuando hay uno, ← → lo alcanzan después de 1/192. *Restablecer* vuelve a 1/16 |
-| Sin snap (el cursor se mueve fila por fila y la rueda, libre) | ❌ | En ArrowVortex está en el ciclo de ← → y es a lo que vuelve *Restablecer* |
+| Sin snap (el cursor se mueve fila por fila y la rueda, libre) | ✅ | Antes de 1/4 en el ciclo de ← →, como en ArrowVortex; sin diamantes y sin avanzar al poner una nota. En ArrowVortex *Restablecer* vuelve a sin snap; aquí vuelve a 1/16 |
 | Click para mover el cursor | ✅ | Clic del medio, como en ArrowVortex (el izquierdo sólo selecciona) |
 | Avanzar el cursor un snap al poner una nota (*jump to next note*, Shift+J) | ✅ | Opción en *Editar* que se guarda entre sesiones: con la música en pausa, al soltar las teclas de las notas el cursor baja un snap (una vez por salto, desde el final del hold) |
 
@@ -289,7 +289,7 @@ pequeños; al terminar una función se marca arriba y también aquí.
 - [ ] Editar los atributos StepF2 de cada nota (fake, hidden, sudden, vanish, jugador) y ver
   las notas especiales de StepP1 con su ícono.
 - [x] Pegar sin borrar lo que hay (*Insert Paste*, Ctrl+Shift+V).
-- [ ] Cursor sin snap.
+- [x] Cursor sin snap.
 - [ ] Recuantizar.
 - [ ] Co-op: ver un solo jugador y avisar cuando dos jugadores chocan.
 - [ ] Convertir entre single, double y half-double.

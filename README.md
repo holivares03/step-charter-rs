@@ -102,7 +102,7 @@ cargo build --release
 target\release\step-charter.exe [archivo.ssc | audio.ogg] [--chart N] [--beat B] [--view time|rows|game]
     [--select A:B] [--mirror h|v|hv] [--tempo] [--select-tempo tipo|todos]
     [--minimap notas|densidad] [--noteskin nombre]
-    [--dialog cancion|chart|nuevo|importar|acerca|registro|actualizar] [--snap N] [--simular-error]
+    [--dialog cancion|chart|nuevo|importar|acerca|registro|actualizar] [--snap N (0 = sin snap)] [--simular-error]
 target\release\step-charter.exe --actualizar     (busca e instala la última versión)
 ```
 
@@ -115,8 +115,8 @@ ventana.
 |---|---|
 | Ctrl+O / Ctrl+S / Ctrl+Shift+S | Abrir / Guardar / Guardar como |
 | Espacio | Reproducir / pausa |
-| ↑ ↓ / rueda | Mover el cursor según el snap |
-| ← → | Cambiar el snap (1/4 … 1/16, 1/20, 1/24 … 1/192 y el personalizado de *Vista → Snap*) |
+| ↑ ↓ / rueda | Mover el cursor según el snap (sin snap: fila por fila y la rueda, libre) |
+| ← → | Cambiar el snap (sin snap, 1/4 … 1/16, 1/20, 1/24 … 1/192 y el personalizado de *Vista → Snap*) |
 | Re Pág / Av Pág (Shift: beat) | Compás anterior / siguiente |
 | Inicio / Fin | Inicio / final del chart |
 | Ctrl+↑ / Ctrl+↓ | Inicio / final del stream |

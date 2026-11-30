@@ -14,6 +14,11 @@ Todos los cambios importantes de Step Charter. El formato sigue
   a una nota pegada se recorta para terminar medio beat antes, igual que al poner notas con las
   teclas. Quedan seleccionadas sólo las notas pegadas (no las que ya estaban), y la selección
   las sigue al espejarlas o escalarlas.
+- Sin snap, el *None* de ArrowVortex: va antes de 1/4 en el ciclo de ← → (y en *Vista → Snap*).
+  Con él, ↑ ↓ mueven el cursor fila por fila (1/192), las notas se ponen en la fila del cursor,
+  la rueda mueve el cursor libre (como en ArrowVortex, 128 píxeles por paso) y *Avanzar el cursor
+  al poner una nota* no avanza. La barra de estado dice *Sin snap* y no hay diamantes del snap.
+  Se recuerda al cerrar, y `--snap 0` abre sin snap.
 
 ## [0.5.0] - 2026-11-30
 
