@@ -177,6 +177,7 @@ impl App {
                     ("Ctrl+Shift+V", "Pegar sin borrar lo que ya hay en la región (Insert Paste)"),
                     ("Supr", "Borrar la selección (notas y cajas de tempo)"),
                     ("Y / T / G", "Espejo horizontal / vertical / completo"),
+                    ("Ctrl+R", "Recuantizar: las notas seleccionadas fuera del snap van a la línea más cercana, sin desfasarlas"),
                     ("º (tecla bajo Esc)", "Holds ↔ rolls en la selección"),
                     ("Shift+T (o Shift+S)", "Editor de tempo y sincronía"),
                     ("Ctrl+B", "Cambio de BPM límite (en el cursor o encerrando la selección)"),

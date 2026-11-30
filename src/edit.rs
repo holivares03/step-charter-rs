@@ -981,6 +981,146 @@ pub fn scale(notes: &mut Vec<Note>, sel: &Selection, num: i32, den: i32) -> (usi
 }
 
 // ---------------------------------------------------------------------------
+// Recuantizar (Notes → Requantize de ArrowVortex, sólo para las notas fuera del snap)
+// ---------------------------------------------------------------------------
+
+/// Resultado de [`requantize`]: filas movidas (de → a) y filas que no se pudieron mover.
+#[derive(Debug, Default, PartialEq)]
+pub struct Requantized {
+    pub moved: Vec<(i32, i32)>,
+    pub skipped: usize,
+}
+
+/// ¿La fila cae en una línea del snap de `div` divisiones por compás?
+pub fn on_snap(row: i32, div: i32) -> bool {
+    crate::snap::closest(row as f64, div) == row
+}
+
+/// Filas ocupadas por notas (cabezas y colas) y por cambios de tempo de cualquier tipo.
+fn occupied_rows(notes: &[Note], td: &TimingData) -> Vec<i32> {
+    let mut rows: Vec<i32> = notes.iter().flat_map(|n| [n.row, n.end_row]).collect();
+    rows.extend(td.bpms.iter().map(|s| s.row));
+    rows.extend(td.stops.iter().map(|s| s.row));
+    rows.extend(td.delays.iter().map(|s| s.row));
+    rows.extend(td.warps.iter().map(|s| s.row));
+    rows.extend(td.time_sigs.iter().map(|s| s.row));
+    rows.extend(td.tick_counts.iter().map(|s| s.row));
+    rows.extend(td.combos.iter().map(|s| s.row));
+    rows.extend(td.speeds.iter().map(|s| s.row));
+    rows.extend(td.scrolls.iter().map(|s| s.row));
+    rows.extend(td.fakes.iter().map(|s| s.row));
+    rows.extend(td.labels.iter().map(|s| s.row));
+    rows
+}
+
+/// Scroll vigente en `row` (1 si no hay).
+fn scroll_at(td: &TimingData, row: i32) -> f64 {
+    td.scrolls.iter().take_while(|s| s.row <= row).last().map(|s| s.ratio).unwrap_or(1.0)
+}
+
+/// Recuantizar: lleva cada fila de `rows` que no cae en una línea del snap (`div` divisiones
+/// por compás) a la línea más cercana, sin que nada deje de sonar a tiempo. Como el
+/// *Requantize* de ArrowVortex, pero sin recolorear: las filas que ya están en el snap (negras
+/// o corcheas con 1/16) no se tocan.
+///
+/// Para cada fila, de la última a la primera, toma una ventana de hasta un beat a cada lado,
+/// limitada por las notas y los cambios de tempo más cercanos. Mueve todas las notas de la
+/// fila (cabezas y colas) a la línea del snap y cambia el BPM en la ventana para que la nota
+/// siga sonando en el mismo momento y lo que está en los bordes, también. Agrega scrolls que
+/// compensan el BPM nuevo, así en el juego las flechas se ven igual que antes.
+///
+/// Una fila no se mueve si no hay una línea del snap libre dentro de la ventana, si tiene otro
+/// cambio de tempo que no sea BPM o scroll (un stop, un label…) o si un warp toca la ventana.
+pub fn requantize(notes: &mut [Note], td: &mut TimingData, rows: &[i32], div: i32) -> Requantized {
+    let mut rows: Vec<i32> = rows.iter().copied().filter(|&r| r >= 0 && !on_snap(r, div)).collect();
+    rows.sort_unstable_by(|a, b| b.cmp(a));
+    rows.dedup();
+    let mut out = Requantized::default();
+    for row in rows {
+        match requantize_row(notes, td, row, div) {
+            Some(to) => out.moved.push((row, to)),
+            None => out.skipped += 1,
+        }
+    }
+    out.moved.reverse();
+    out
+}
+
+fn requantize_row(notes: &mut [Note], td: &mut TimingData, row: i32, div: i32) -> Option<i32> {
+    // Sólo el BPM y el scroll de la fila se reemplazan; otro cambio ahí quedaría separado de las
+    // notas. Las notas en warps o fakes no se evalúan.
+    let other = [&td.stops, &td.delays].iter().any(|v| v.iter().any(|s| s.row == row))
+        || [&td.warps, &td.fakes].iter().any(|v| v.iter().any(|s| s.row == row))
+        || td.time_sigs.iter().any(|s| s.row == row)
+        || td.tick_counts.iter().any(|s| s.row == row)
+        || td.combos.iter().any(|s| s.row == row)
+        || td.speeds.iter().any(|s| s.row == row)
+        || td.labels.iter().any(|s| s.row == row);
+    if other || td.is_unjudgable(row) {
+        return None;
+    }
+    // Ventana: hasta un beat a cada lado, sin pasar la nota o el cambio de tempo más cercano.
+    let (mut before, mut after) = (0, i32::MAX);
+    for r in occupied_rows(notes, td) {
+        if r < row {
+            before = before.max(r);
+        } else if r > row {
+            after = after.min(r);
+        }
+    }
+    let start = before.max(row - ROWS_PER_BEAT);
+    let end = after.min(row + ROWS_PER_BEAT);
+    // Línea del snap más cercana dentro de la ventana (sin tocar los bordes); en un empate, la
+    // de antes, como ArrowVortex.
+    let to = [crate::snap::step(row, div, false), crate::snap::step(row, div, true)]
+        .into_iter()
+        .filter(|&r| r > start && r < end)
+        .min_by_key(|&r| ((r - row).abs(), r))?;
+    // Un warp que toque la ventana congela el tiempo.
+    let warped = td.warps.iter().any(|w| w.row < end && w.row + (w.beats * ROWS_PER_BEAT as f64).round() as i32 > start);
+    if warped {
+        return None;
+    }
+    let table = td.build_table();
+    // Desde después de un stop en el borde de arriba hasta antes de un delay en el de abajo.
+    let t0 = table.time_after_beat(row_to_beat(start));
+    let t1 = table.time_at_row(row);
+    let t2 = table.time_before_beat(row_to_beat(end));
+    if t1 - t0 < 1e-9 || t2 - t1 < 1e-9 {
+        return None;
+    }
+    let bpm0 = 60.0 * row_to_beat(to - start) / (t1 - t0);
+    let bpm1 = 60.0 * row_to_beat(end - to) / (t2 - t1);
+    if !(bpm0.is_finite() && bpm1.is_finite() && bpm0 > 0.0 && bpm1 > 0.0) {
+        return None;
+    }
+    let (b0, b1, b2) = (td.bpm_at_row(start), td.bpm_at_row(row), td.bpm_at_row(end));
+    let (s0, s1, s2) = (scroll_at(td, start), scroll_at(td, row), scroll_at(td, end));
+
+    td.bpms.retain(|s| s.row != row);
+    td.scrolls.retain(|s| s.row != row);
+    seg_set(td, SegKind::Bpm, start, SegValue::Num(bpm0));
+    seg_set(td, SegKind::Bpm, to, SegValue::Num(bpm1));
+    seg_set(td, SegKind::Bpm, end, SegValue::Num(b2));
+    // Con el scroll multiplicado por BPM viejo / BPM nuevo, las flechas avanzan en la pantalla
+    // igual que antes.
+    seg_set(td, SegKind::Scroll, start, SegValue::Num(s0 * b0 / bpm0));
+    seg_set(td, SegKind::Scroll, to, SegValue::Num(s1 * b1 / bpm1));
+    seg_set(td, SegKind::Scroll, end, SegValue::Num(s2));
+
+    for n in notes.iter_mut() {
+        if n.row == row {
+            n.row = to;
+        }
+        if n.end_row == row {
+            n.end_row = to;
+        }
+    }
+    sort_notes(notes);
+    Some(to)
+}
+
+// ---------------------------------------------------------------------------
 // Insertar y borrar beats (Adjust Tempo → Insert/Delete beats de ArrowVortex)
 // ---------------------------------------------------------------------------
 
@@ -1886,6 +2026,121 @@ mod tests {
         assert!(m.matches(&tap(0, 4)) && m.matches(&tap(48, 0)) && !m.matches(&tap(0, 0)));
         assert!(NoteFilter::Mines.map_cells(|r, c| (r, c)).is_none());
         assert_eq!(f.name(), "notas pegadas");
+    }
+
+    /// Tiempo de cada nota (cabeza) según el timing.
+    fn note_times(notes: &[Note], td: &TimingData) -> Vec<f64> {
+        let table = td.build_table();
+        notes.iter().map(|n| table.time_at_row(n.row)).collect()
+    }
+
+    #[test]
+    fn requantize_keeps_time() {
+        // 1/16 = cada 12 filas. Notas en 0, 48 y 96 (en el snap) y dos de oído: en 58 y 81.
+        let mut td = TimingData { bpms: vec![BpmSeg { row: 0, bpm: 150.0 }], ..Default::default() };
+        let mut notes = vec![tap(0, 0), tap(48, 1), tap(58, 2), hold(81, 96, 3), tap(96, 4)];
+        let before = note_times(&notes, &td);
+        let r = requantize(&mut notes, &mut td, &[48, 58, 81], 16);
+        assert_eq!(r, Requantized { moved: vec![(58, 60), (81, 84)], skipped: 0 });
+        // Las notas quedan en el snap y siguen sonando en el mismo momento.
+        let rows: Vec<(i32, i32)> = notes.iter().map(|n| (n.row, n.end_row)).collect();
+        assert_eq!(rows, vec![(0, 0), (48, 48), (60, 60), (84, 96), (96, 96)]);
+        for (a, b) in before.iter().zip(note_times(&notes, &td)) {
+            assert!((a - b).abs() < 1e-9, "{} != {}", a, b);
+        }
+        // El BPM vuelve a 150 después de la última nota movida (la de 96 es el borde).
+        assert_eq!(td.bpm_at_row(96), 150.0);
+        // Con el scroll compensado, las flechas están donde se veían antes (posición = beats × scroll).
+        let map = crate::simfile::timing::ScrollMap::new(&td, &td.build_table());
+        let pos = |r: i32| map.pos(row_to_beat(r));
+        assert!((pos(60) - row_to_beat(58)).abs() < 1e-9);
+        assert!((pos(84) - row_to_beat(81)).abs() < 1e-9);
+        assert!((pos(96) - row_to_beat(96)).abs() < 1e-9);
+    }
+
+    /// Charts al azar (notas de oído, cambios de BPM, stops y delays): después de recuantizar,
+    /// cada nota suena en el mismo momento y las movidas quedan en el snap.
+    #[test]
+    fn requantize_random_charts_keep_time() {
+        let (mut moved, mut skipped) = (0, 0);
+        let mut seed: u64 = 12345;
+        let mut rnd = |n: u64| {
+            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            (seed >> 33) % n
+        };
+        for _ in 0..200 {
+            let mut td = TimingData { bpms: vec![BpmSeg { row: 0, bpm: 80.0 + rnd(160) as f64 }], ..Default::default() };
+            for _ in 0..rnd(4) {
+                td.bpms.push(BpmSeg { row: rnd(1500) as i32 + 1, bpm: 60.0 + rnd(200) as f64 });
+            }
+            for _ in 0..rnd(3) {
+                td.stops.push(StopSeg { row: rnd(1500) as i32, seconds: 0.1 + rnd(5) as f64 * 0.1 });
+            }
+            for _ in 0..rnd(2) {
+                td.delays.push(StopSeg { row: rnd(1500) as i32, seconds: 0.25 });
+            }
+            td.sort();
+            td.bpms.dedup_by_key(|b| b.row);
+            let mut notes: Vec<Note> = Vec::new();
+            for _ in 0..30 {
+                let n = tap(rnd(1536) as i32, rnd(5) as u8);
+                if note_at(&notes, n.row, n.col, 0).is_none() {
+                    notes.push(n);
+                }
+            }
+            sort_notes(&mut notes);
+            let div = [4, 8, 12, 16, 20, 24][rnd(6) as usize];
+            let before: Vec<(u8, f64)> = notes.iter().map(|n| n.col).zip(note_times(&notes, &td)).collect();
+            let rows: Vec<i32> = notes.iter().map(|n| n.row).collect();
+            let r = requantize(&mut notes, &mut td, &rows, div);
+            moved += r.moved.len();
+            skipped += r.skipped;
+            assert_eq!(r.moved.len() + r.skipped, rows.iter().filter(|&&x| !on_snap(x, div)).collect::<HashSet<_>>().len());
+            for &(_, to) in &r.moved {
+                assert!(on_snap(to, div));
+            }
+            // Mismas notas (por columna) en los mismos momentos.
+            let mut a = before.clone();
+            let mut b: Vec<(u8, f64)> = notes.iter().map(|n| n.col).zip(note_times(&notes, &td)).collect();
+            a.sort_by(|x, y| x.partial_cmp(y).unwrap());
+            b.sort_by(|x, y| x.partial_cmp(y).unwrap());
+            assert_eq!(a.len(), b.len());
+            for (x, y) in a.iter().zip(&b) {
+                assert!(x.0 == y.0 && (x.1 - y.1).abs() < 1e-6, "{:?} != {:?}", x, y);
+            }
+            assert!(td.bpms.iter().all(|s| s.bpm.is_finite() && s.bpm > 0.0));
+        }
+        eprintln!("recuantizadas {} filas, {} sin mover", moved, skipped);
+        // La mayoría se mueve (no es una prueba que pase porque no hace nada).
+        assert!(moved > 4 * skipped, "{} movidas, {} sin mover", moved, skipped);
+    }
+
+    #[test]
+    fn requantize_respects_stops_and_blocks() {
+        // Stop de 0,5 s en 48 (justo antes de la nota de 58): la ventana empieza después del stop.
+        let mut td = TimingData {
+            bpms: vec![BpmSeg { row: 0, bpm: 120.0 }],
+            stops: vec![StopSeg { row: 48, seconds: 0.5 }],
+            ..Default::default()
+        };
+        let mut notes = vec![tap(48, 0), tap(58, 1), tap(100, 2)];
+        let before = note_times(&notes, &td);
+        let r = requantize(&mut notes, &mut td, &[58, 100], 16);
+        assert_eq!(r.moved, vec![(58, 60), (100, 96)]);
+        for (a, b) in before.iter().zip(note_times(&notes, &td)) {
+            assert!((a - b).abs() < 1e-9, "{} != {}", a, b);
+        }
+        // Sin una línea libre entre las vecinas (1/4 = cada 48 filas, vecinas en 96 y 120) no se mueve.
+        let mut td = TimingData { bpms: vec![BpmSeg { row: 0, bpm: 120.0 }], ..Default::default() };
+        let mut notes = vec![tap(96, 0), tap(100, 1), tap(120, 2)];
+        let r = requantize(&mut notes, &mut td, &[100], 4);
+        assert_eq!(r, Requantized { moved: vec![], skipped: 1 });
+        assert_eq!(notes[1].row, 100);
+        assert_eq!(td.bpms.len(), 1);
+        // Una nota con un label en su fila tampoco se mueve; las que ya están en el snap, ni se cuentan.
+        td.labels.push(crate::simfile::timing::LabelSeg { row: 100, text: "x".into() });
+        let r = requantize(&mut notes, &mut td, &[96, 100], 16);
+        assert_eq!(r, Requantized { moved: vec![], skipped: 1 });
     }
 
     #[test]

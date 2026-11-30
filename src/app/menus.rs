@@ -284,6 +284,15 @@ impl App {
                         ui.close_menu();
                         self.scale_selection(num, den);
                     }
+                    let requantize = if self.has_snap() { format!("Recuantizar al snap 1/{}", self.snap()) } else { "Recuantizar (elige un snap)".to_string() };
+                    if ui
+                        .add_enabled(has_sel && self.has_snap(), egui::Button::new(requantize).shortcut_text("Ctrl+R"))
+                        .on_hover_text("Lleva las notas seleccionadas que no caen en el snap a la línea más cercana, sin desfasarlas: cambia el BPM alrededor de cada una (y agrega scrolls para que en el juego se vean igual). Las que ya están en el snap no se tocan.")
+                        .clicked()
+                    {
+                        ui.close_menu();
+                        self.requantize_selection();
+                    }
                     if self.chart().map(|c| c.players).unwrap_or(1) > 1 {
                         if ui.add_enabled(has_sel, egui::Button::new("Pasar la selección al jugador siguiente").shortcut_text("/")).clicked() {
                             ui.close_menu();

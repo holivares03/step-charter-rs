@@ -406,6 +406,59 @@ impl App {
         self.msg(format!("{} {}:{} {} notas{}", verb, num, den, n, cut));
     }
 
+    /// Recuantizar (Ctrl+R, el *Requantize* de ArrowVortex sin recolorear): las notas
+    /// seleccionadas que no caen en el snap van a la línea más cercana y el BPM cambia alrededor
+    /// para que sigan sonando a tiempo, con scrolls que lo compensan (ver `edit::requantize`).
+    /// Como cualquier cambio de tempo, queda en el timing propio del chart.
+    pub(super) fn requantize_selection(&mut self) {
+        let Some(sel) = self.need_selection() else { return };
+        if self.audio.is_playing() {
+            return;
+        }
+        if !self.has_snap() {
+            self.msg("Sin snap todas las notas están en una fila: elige un snap (← →) para recuantizar.");
+            return;
+        }
+        let div = self.snap();
+        let (Some(chart), Some(td)) = (self.chart(), self.timing()) else { return };
+        let rows: Vec<i32> = chart.notes.iter().filter(|n| sel.contains(n)).flat_map(|n| [n.row, n.end_row]).collect();
+        if rows.is_empty() {
+            self.msg("No hay notas en la selección.");
+            return;
+        }
+        // Se prueba sobre copias: si nada se mueve, no queda un paso de deshacer vacío ni un
+        // timing propio nuevo.
+        let mut notes = chart.notes.clone();
+        let mut timing = td.clone();
+        let r = edit::requantize(&mut notes, &mut timing, &rows, div);
+        let blocked = |n: usize| format!("{} no se pudieron mover (no hay una línea del snap libre entre las notas vecinas, o hay un stop, un label u otro cambio de tempo en su fila)", n);
+        if r.moved.is_empty() {
+            self.msg(if r.skipped == 0 { format!("Las notas seleccionadas ya están en el snap 1/{}.", div) } else { format!("No se recuantizó nada: {}.", blocked(r.skipped)) });
+            return;
+        }
+        self.push_undo_for(true, true);
+        if let Some(c) = self.chart_mut() {
+            c.notes = notes;
+        }
+        if let Some(td) = self.edit_timing_mut() {
+            *td = timing;
+        }
+        // La selección sigue a las notas: abarca sus filas nuevas y, si es de notas pegadas, las
+        // celdas cambian de fila.
+        let map_row = |row: i32| r.moved.iter().find(|m| m.0 == row).map(|m| m.1).unwrap_or(row);
+        let r0 = r.moved.iter().map(|m| m.1).fold(sel.r0, i32::min);
+        let r1 = r.moved.iter().map(|m| m.1).fold(sel.r1, i32::max);
+        let filter = sel.filter.as_ref().map(|f| f.map_cells(|row, c| (map_row(row), c)).unwrap_or_else(|| f.clone()));
+        self.selection = Some(Selection { r0, r1, filter, ..sel });
+        self.tempo_edit_active = false;
+        self.dirty = true;
+        self.after_timing_change();
+        self.notes_changed();
+        let n = r.moved.len();
+        let rest = if r.skipped > 0 { format!("; {}", blocked(r.skipped)) } else { String::new() };
+        self.msg(format!("Recuantizada{} {} fila{} al snap 1/{} (con cambios de BPM y scrolls para que suenen igual){}", if n == 1 { "" } else { "s" }, n, if n == 1 { "" } else { "s" }, div, rest));
+    }
+
     /// Tecla `/`: con notas seleccionadas en un chart co-op, las pasa al jugador siguiente;
     /// si no, cambia el jugador de las notas nuevas (como en ArrowVortex).
     pub(super) fn slash_key(&mut self) {

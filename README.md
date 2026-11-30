@@ -48,7 +48,8 @@ escrito en Rust y **basado profundamente en [ArrowVortex](https://github.com/uvc
   (pasos, saltos, minas, holds, rolls, fakes, cuantización, jugador), copiar/cortar/pegar,
   pegar sin borrar lo que ya hay (Ctrl+Shift+V), borrar y espejo horizontal/vertical/completo.
 - **Transformar notas** (*Editar*): convertir notas ↔ minas, fakes y lifts, holds → pasos o
-  minas y holds ↔ rolls (tecla º, bajo Esc); escalar 2:1, 3:2, 4:3, 1:2, 2:3 y 3:4; cambiar de
+  minas y holds ↔ rolls (tecla º, bajo Esc); escalar 2:1, 3:2, 4:3, 1:2, 2:3 y 3:4; recuantizar
+  al snap sin desfasar las notas (Ctrl+R); cambiar de
   lado (en double, del pad de P1 al de P2) y, en co-op, pasar la selección al jugador
   siguiente (`/`). Los tokens de StepF2 se actualizan.
 - **Canción y charts**: simfile nuevo desde un audio, nuevo chart (Shift+N), borrar chart
@@ -137,6 +138,7 @@ ventana.
 | Ctrl+C / Ctrl+X / Ctrl+V / Supr | Copiar / cortar / pegar / borrar (notas y cajas de tempo) |
 | Ctrl+Shift+V | Pegar sin borrar lo que ya hay en la región (*Insert Paste*) |
 | Y / T / G | Espejo horizontal / vertical / completo |
+| Ctrl+R | Recuantizar: las notas seleccionadas fuera del snap van a la línea más cercana, sin desfasarlas |
 | º (bajo Esc) | Holds ↔ rolls en la selección |
 | Shift+T | Editor de tempo y sincronía |
 | Ctrl+B | Cambio de BPM límite (en el cursor o encerrando la selección) |
