@@ -6,7 +6,25 @@ Todos los cambios importantes de Step Charter. El formato sigue
 
 ## [Sin publicar]
 
+## [0.5.0] - 2026-11-30
+
+No perder trabajo y actualizarse: autoguardado con recuperación tras un cierre inesperado,
+guardado seguro, copia de los cambios si la app falla, actualizador desde GitHub, *Acerca de*
+y registro de mensajes (F2). Además, el minimapa marca los cambios de tempo y de gimmicks, los
+gimmicks son de cada chart, las ventanas se pueden fijar y las teclas 1–0 ponen las notas como
+en ArrowVortex.
+
 ### Agregado
+- Autoguardado: mientras haya cambios sin guardar, cada 2 minutos se guarda una copia aparte
+  en la carpeta de datos (`%APPDATA%\Step Charter\data\autosave`), sin tocar el archivo de
+  la canción. Al guardar, cerrar la canción o salir normalmente, la copia se borra. Si Step
+  Charter se cierra mal (se cae, se corta la luz o se cierra a la fuerza), al abrirlo de nuevo
+  ofrece *Recuperar* o *Descartar* esos cambios; al recuperarlos, Ctrl+S los guarda en el
+  archivo original. El intervalo (1, 2, 5 o 10 minutos, o desactivado) se elige en
+  *Archivo → Autoguardado* y se recuerda. Con varias ventanas abiertas, cada una tiene su
+  copia y no se ofrece la de otra ventana que sigue abierta.
+- La barra de estado dice, al pasar el mouse por *sin guardar*, hace cuánto se hizo la última
+  copia automática.
 - Si Step Charter falla por un error inesperado, ya no se cierra sin más: guarda al momento
   una copia de los cambios sin guardar (aunque el autoguardado esté desactivado) y muestra un
   aviso con el error. *Cerrar Step Charter* deja la copia para recuperarla al abrirlo de nuevo;
@@ -28,6 +46,7 @@ Todos los cambios importantes de Step Charter. El formato sigue
   *Ayuda* y se recuerda. Las compilaciones de desarrollo (`cargo build`) sólo avisan.
 - `step-charter --actualizar` busca e instala la última versión sin abrir la ventana, y
   `--dialog actualizar` abre la ventana de actualizaciones al iniciar.
+- Cada Release publica también el SHA-256 de su `.zip` (archivo `.sha256` y en las notas).
 - El minimapa marca los cambios de tempo del chart, con los colores de sus cajas en el
   notefield:
   - a la izquierda de los carriles, cada cambio de BPM y cada stop, delay y warp;
@@ -38,7 +57,10 @@ Todos los cambios importantes de Step Charter. El formato sigue
   Con el mouse quieto sobre una marca se ve qué cambio es y en qué compás. Se puede desactivar
   en *Vista → Marcar los cambios de BPM y de gimmicks* (junto a las opciones del minimapa) y
   funciona también en modo densidad.
-- Cada Release publica también el SHA-256 de su `.zip` (archivo `.sha256` y en las notas).
+- Pin en la barra de título de las ventanas (tempo, propiedades de la canción y del chart,
+  nuevo chart, atajos, registro, *Acerca de*, actualizaciones, importar noteskins), como en los
+  diálogos de ArrowVortex: una ventana fijada no se puede mover. El pin se recuerda, igual que
+  la posición de cada ventana.
 - Detalles de ArrowVortex que faltaban:
   - *Archivo → Recientes → Limpiar lista*.
   - *Vista → Restablecer el zoom y el tamaño de las notas*.
@@ -48,23 +70,6 @@ Todos los cambios importantes de Step Charter. El formato sigue
     se puede desactivar y se recuerda.
   - La barra de estado muestra la posición del mouse (compás, beat y tiempo) cuando está sobre
     el notefield, y *Vista → Barra de estado* elige qué se ve. El silencio se avisa siempre.
-
-### Agregado
-- Autoguardado: mientras haya cambios sin guardar, cada 2 minutos se guarda una copia aparte
-  en la carpeta de datos (`%APPDATA%\Step Charter\data\autosave`), sin tocar el archivo de
-  la canción. Al guardar, cerrar la canción o salir normalmente, la copia se borra. Si Step
-  Charter se cierra mal (se cae, se corta la luz o se cierra a la fuerza), al abrirlo de nuevo
-  ofrece *Recuperar* o *Descartar* esos cambios; al recuperarlos, Ctrl+S los guarda en el
-  archivo original. El intervalo (1, 2, 5 o 10 minutos, o desactivado) se elige en
-  *Archivo → Autoguardado* y se recuerda. Con varias ventanas abiertas, cada una tiene su
-  copia y no se ofrece la de otra ventana que sigue abierta.
-- La barra de estado dice, al pasar el mouse por *sin guardar*, hace cuánto se hizo la última
-  copia automática.
-
-- Pin en la barra de título de las ventanas (tempo, propiedades de la canción y del chart,
-  nuevo chart, atajos, registro, *Acerca de*, actualizaciones, importar noteskins), como en los
-  diálogos de ArrowVortex: una ventana fijada no se puede mover. El pin se recuerda, igual que
-  la posición de cada ventana.
 
 ### Cambiado
 - Guardar ya no escribe directamente sobre el `.ssc`: primero escribe un archivo temporal y
@@ -268,7 +273,8 @@ Primera versión pública.
 - Reproducción sincronizada de mp3, ogg, wav y flac con volumen, velocidad y ticks.
 - Verificador de biblioteca (`--check`) y opciones de línea de comandos.
 
-[Sin publicar]: https://github.com/holivares03/step-charter-rs/compare/v0.4.0...HEAD
+[Sin publicar]: https://github.com/holivares03/step-charter-rs/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/holivares03/step-charter-rs/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/holivares03/step-charter-rs/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/holivares03/step-charter-rs/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/holivares03/step-charter-rs/compare/v0.1.0...v0.2.0
