@@ -664,7 +664,7 @@ impl App {
             return;
         }
         let len = if len > 0.0 { len } else { 12.0 };
-        self.placing.clear();
+        self.stop_placing();
         self.audio.play(start);
         self.preview_stop = Some(start + len);
         self.msg(format!("Preview: {:.2} s → {:.2} s", start, start + len));

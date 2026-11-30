@@ -5,7 +5,7 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 use crate::simfile::notes::{quantization_of_row, sort_notes, Note, NoteKind};
-use crate::simfile::timing::{row_to_beat, BpmSeg, ScrollSeg, StopSeg, TimingData, WarpSeg};
+use crate::simfile::timing::{row_to_beat, BpmSeg, ScrollSeg, StopSeg, TimingData, WarpSeg, ROWS_PER_BEAT};
 
 // ---------------------------------------------------------------------------
 // Selección
@@ -206,6 +206,166 @@ pub fn first_changed_row(a: &[Note], b: &[Note]) -> Option<i32> {
         (Some(x), Some(y)) => Some(x.row.min(y.row)),
         (Some(x), None) | (None, Some(x)) => Some(x.row),
         (None, None) => None,
+    }
+}
+
+/// Filas que quedan entre un hold recortado y la nota que lo corta: medio beat, como en
+/// ArrowVortex.
+pub const HOLD_TRIM_GAP: i32 = ROWS_PER_BEAT / 2;
+
+/// Índice de la nota que empieza en esa celda (fila, columna y bloque).
+pub fn note_at(notes: &[Note], row: i32, col: u8, block: u8) -> Option<usize> {
+    notes.iter().position(|n| n.row == row && n.col == col && n.block == block)
+}
+
+/// Agrega notas resolviendo los choques en su columna (y bloque) como ArrowVortex
+/// (`NoteList::prepareEdit`):
+/// - una nota que empieza en la misma fila se reemplaza;
+/// - las notas que empiezan dentro de un hold nuevo se borran;
+/// - un hold cuya cola llega a una nota nueva se recorta para terminar medio beat antes; si no
+///   le queda largo, queda como nota simple.
+pub fn place_notes(notes: &mut Vec<Note>, adds: &[Note]) {
+    for a in adds {
+        let same = |n: &Note| n.col == a.col && n.block == a.block;
+        notes.retain(|n| !(same(n) && n.row >= a.row && n.row <= a.end_row));
+        for n in notes.iter_mut().filter(|n| same(n) && n.row < a.row && n.end_row >= a.row) {
+            n.end_row = (a.row - HOLD_TRIM_GAP).max(n.row);
+            if n.end_row == n.row {
+                to_tap(n);
+            }
+        }
+        notes.push(a.clone());
+    }
+    sort_notes(notes);
+}
+
+/// Nota que se está poniendo con una tecla de columna: desde la fila donde se apretó
+/// (`start`) hasta el cursor (`cur`), hacia abajo o hacia arriba. Si no se movió es una nota
+/// simple; si no, un hold (o roll). Como en ArrowVortex, un hold que sube hasta dentro de otro
+/// hold de `base` se une con él. Con `tokens` lleva los tokens de StepF2 del jugador.
+#[allow(clippy::too_many_arguments)]
+pub fn placing_note(base: &[Note], col: u8, block: u8, player: u8, start: i32, cur: i32, roll: bool, tokens: bool) -> Note {
+    let (mut row, end) = (start.min(cur), start.max(cur));
+    if cur < start {
+        if let Some(h) = base.iter().find(|h| h.col == col && h.block == block && h.is_long() && h.row < row && h.end_row >= row && end > h.end_row) {
+            row = h.row;
+        }
+    }
+    let kind = if row == end {
+        NoteKind::Tap
+    } else if roll {
+        NoteKind::Roll
+    } else {
+        NoteKind::Hold
+    };
+    let mut n = Note::new(row, col, kind);
+    n.end_row = end;
+    n.player = player;
+    n.block = block;
+    if tokens {
+        let ty = match kind {
+            NoteKind::Hold => '2',
+            NoteKind::Roll => '4',
+            _ => '1',
+        };
+        n.token = Some(format!("{{{}{}0}}", ty, player));
+        if n.is_long() {
+            n.tail_token = Some(format!("{{3{}0}}", player));
+        }
+    }
+    n
+}
+
+/// Quién pone una nota con una tecla de columna: jugador, bloque `&`, roll (Shift) y si usa
+/// tokens de StepF2.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct NoteOwner {
+    pub player: u8,
+    pub block: u8,
+    pub roll: bool,
+    pub tokens: bool,
+}
+
+/// Una tecla de columna apretada que está poniendo una nota.
+#[derive(Clone, Copy, Debug)]
+struct PlacingKey {
+    col: u8,
+    start: i32,
+    owner: NoteOwner,
+    /// Se apretó sobre una nota, que se quitó: sólo se pone algo si se mueve el cursor (un
+    /// hold desde ahí), como el *place after remove* de ArrowVortex.
+    after_remove: bool,
+}
+
+/// Notas que se están poniendo con las teclas de columna, como en ArrowVortex: al apretar
+/// empieza una nota en la fila del cursor y al soltar queda puesta desde ahí hasta el cursor
+/// (hacia abajo o hacia arriba). Mientras tanto el chart se calcula con `notes` desde las notas
+/// de antes de apretar, así mover el cursor de ida y vuelta no borra nada.
+#[derive(Debug, Default)]
+pub struct Placer {
+    /// Notas del chart sin las que se están poniendo.
+    base: Vec<Note>,
+    keys: Vec<PlacingKey>,
+}
+
+impl Placer {
+    pub fn new(notes: Vec<Note>) -> Self {
+        Placer { base: notes, keys: Vec::new() }
+    }
+
+    /// Hay teclas poniendo notas.
+    pub fn is_active(&self) -> bool {
+        !self.keys.is_empty()
+    }
+
+    /// Se apretó la tecla de la columna `col` con el cursor en `row`:
+    /// - si ahí empieza una nota, se quita (y, salvo `live` o mina, mover el cursor sin soltar
+    ///   pone un hold desde ahí);
+    /// - si no, una mina o una nota con la música sonando (`live`) se ponen al instante;
+    /// - si no, empieza una nota que queda puesta al soltar.
+    pub fn press(&mut self, col: u8, row: i32, kind: NoteKind, owner: NoteOwner, live: bool) {
+        self.keys.retain(|k| k.col != col);
+        if let Some(i) = note_at(&self.base, row, col, owner.block) {
+            self.base.remove(i);
+            if !live && kind != NoteKind::Mine {
+                self.keys.push(PlacingKey { col, start: row, owner, after_remove: true });
+            }
+        } else if live || kind == NoteKind::Mine {
+            let mut n = placing_note(&self.base, col, owner.block, owner.player, row, row, false, owner.tokens);
+            if kind == NoteKind::Mine {
+                n.kind = NoteKind::Mine;
+                if owner.tokens {
+                    n.token = Some(format!("{{M{}0}}", owner.player));
+                }
+            }
+            place_notes(&mut self.base, &[n]);
+        } else {
+            self.keys.push(PlacingKey { col, start: row, owner, after_remove: false });
+        }
+    }
+
+    fn key_note(&self, k: &PlacingKey, cur: i32) -> Option<Note> {
+        if k.after_remove && cur == k.start {
+            return None;
+        }
+        Some(placing_note(&self.base, k.col, k.owner.block, k.owner.player, k.start, cur, k.owner.roll, k.owner.tokens))
+    }
+
+    /// Notas del chart con el cursor en `cur`: las de antes más las que se están poniendo.
+    pub fn notes(&self, cur: i32) -> Vec<Note> {
+        let mut notes = self.base.clone();
+        let adds: Vec<Note> = self.keys.iter().filter_map(|k| self.key_note(k, cur)).collect();
+        place_notes(&mut notes, &adds);
+        notes
+    }
+
+    /// Se soltó la tecla de la columna `col` con el cursor en `cur`: su nota queda puesta.
+    pub fn release(&mut self, col: u8, cur: i32) {
+        let Some(i) = self.keys.iter().position(|k| k.col == col) else { return };
+        let k = self.keys.remove(i);
+        if let Some(n) = self.key_note(&k, cur) {
+            place_notes(&mut self.base, &[n]);
+        }
     }
 }
 
@@ -1338,6 +1498,154 @@ pub fn copy_tempo(td: &TimingData, r0: i32, r1: i32) -> TempoClip {
 /// Pega los segmentos en `at` (reemplaza los del mismo tipo en la misma fila). Devuelve cuántos.
 pub fn paste_tempo(td: &mut TimingData, clip: &TempoClip, at: i32) -> usize {
     paste_segs(td, &clip.segs, at).len()
+}
+
+#[cfg(test)]
+mod tests_poner_notas {
+    use super::*;
+
+    fn hold(row: i32, end: i32, col: u8) -> Note {
+        let mut n = Note::new(row, col, NoteKind::Hold);
+        n.end_row = end;
+        n
+    }
+
+    #[test]
+    fn nota_al_final_de_un_hold_lo_recorta() {
+        // Hold del beat 0 al 2 y una nota en el beat 2: el hold termina medio beat antes.
+        let mut notes = vec![hold(0, 96, 0)];
+        place_notes(&mut notes, &[Note::new(96, 0, NoteKind::Tap)]);
+        assert_eq!(notes.len(), 2);
+        assert_eq!((notes[0].kind, notes[0].row, notes[0].end_row), (NoteKind::Hold, 0, 96 - HOLD_TRIM_GAP));
+        assert_eq!((notes[1].kind, notes[1].row), (NoteKind::Tap, 96));
+        // En medio también; y si no le queda largo, queda como nota simple.
+        let mut notes = vec![hold(0, 96, 1)];
+        place_notes(&mut notes, &[Note::new(12, 1, NoteKind::Mine)]);
+        assert_eq!((notes[0].kind, notes[0].end_row), (NoteKind::Tap, 0));
+        assert_eq!(notes[1].kind, NoteKind::Mine);
+    }
+
+    #[test]
+    fn un_hold_nuevo_tapa_lo_que_tiene_adentro() {
+        let mut notes = vec![Note::new(48, 2, NoteKind::Tap), Note::new(96, 2, NoteKind::Mine), Note::new(150, 2, NoteKind::Tap), Note::new(48, 3, NoteKind::Tap)];
+        place_notes(&mut notes, &[hold(24, 120, 2)]);
+        let col2: Vec<(i32, NoteKind)> = notes.iter().filter(|n| n.col == 2).map(|n| (n.row, n.kind)).collect();
+        assert_eq!(col2, vec![(24, NoteKind::Hold), (150, NoteKind::Tap)]);
+        assert!(notes.iter().any(|n| n.col == 3)); // otra columna: intacta
+        // Misma fila: se reemplaza.
+        let mut notes = vec![Note::new(48, 0, NoteKind::Mine)];
+        place_notes(&mut notes, &[Note::new(48, 0, NoteKind::Tap)]);
+        assert_eq!(notes.len(), 1);
+        assert_eq!(notes[0].kind, NoteKind::Tap);
+    }
+
+    #[test]
+    fn otro_bloque_no_choca() {
+        let mut otro = hold(0, 96, 0);
+        otro.block = 1;
+        let mut notes = vec![otro];
+        place_notes(&mut notes, &[Note::new(48, 0, NoteKind::Tap)]);
+        assert_eq!(notes[0].end_row, 96);
+    }
+
+    #[test]
+    fn holds_hacia_abajo_y_hacia_arriba() {
+        let down = placing_note(&[], 0, 0, 0, 48, 96, false, false);
+        assert_eq!((down.kind, down.row, down.end_row), (NoteKind::Hold, 48, 96));
+        let up = placing_note(&[], 0, 0, 0, 96, 48, true, false);
+        assert_eq!((up.kind, up.row, up.end_row), (NoteKind::Roll, 48, 96));
+        let tap = placing_note(&[], 0, 0, 0, 48, 48, false, false);
+        assert_eq!((tap.kind, tap.end_row), (NoteKind::Tap, 48));
+        // Con tokens de StepF2.
+        let t = placing_note(&[], 0, 0, 2, 0, 48, false, true);
+        assert_eq!((t.token.as_deref(), t.tail_token.as_deref()), (Some("{220}"), Some("{320}")));
+    }
+
+    fn owner() -> NoteOwner {
+        NoteOwner::default()
+    }
+
+    #[test]
+    fn apretar_mover_y_soltar_como_arrowvortex() {
+        // Hacia arriba: se aprieta en el beat 2, se sube al 1 y se suelta.
+        let mut p = Placer::new(Vec::new());
+        p.press(0, 96, NoteKind::Tap, owner(), false);
+        assert!(p.is_active());
+        assert_eq!(p.notes(96).len(), 1); // mientras tanto, una nota simple en el inicio
+        let during = p.notes(48);
+        assert_eq!((during[0].kind, during[0].row, during[0].end_row), (NoteKind::Hold, 48, 96));
+        p.release(0, 48);
+        assert!(!p.is_active());
+        assert_eq!(p.notes(0).len(), 1);
+
+        // Ir y volver con el cursor no borra lo que el hold tapó a medio camino.
+        let mut p = Placer::new(vec![Note::new(72, 1, NoteKind::Tap)]);
+        p.press(1, 48, NoteKind::Tap, owner(), false);
+        assert_eq!(p.notes(96).iter().filter(|n| n.col == 1).count(), 1); // tapada
+        p.release(1, 60);
+        let notes = p.notes(60);
+        assert_eq!(notes.iter().filter(|n| n.col == 1).count(), 2); // volvió a aparecer
+    }
+
+    #[test]
+    fn apretar_sobre_una_nota_la_quita_o_la_vuelve_hold() {
+        let base = vec![Note::new(48, 0, NoteKind::Tap)];
+        // Apretar y soltar sin mover: se quita.
+        let mut p = Placer::new(base.clone());
+        p.press(0, 48, NoteKind::Tap, owner(), false);
+        p.release(0, 48);
+        assert!(p.notes(48).is_empty());
+        // Apretar, mover y soltar: un hold desde ahí.
+        let mut p = Placer::new(base);
+        p.press(0, 48, NoteKind::Tap, owner(), false);
+        p.release(0, 96);
+        let n = p.notes(96);
+        assert_eq!((n.len(), n[0].kind, n[0].end_row), (1, NoteKind::Hold, 96));
+    }
+
+    #[test]
+    fn minas_y_con_musica_al_instante() {
+        let mut p = Placer::new(vec![hold(0, 96, 0)]);
+        p.press(0, 96, NoteKind::Mine, owner(), false);
+        assert!(!p.is_active());
+        let n = p.notes(0);
+        assert_eq!((n[0].end_row, n[1].kind), (96 - HOLD_TRIM_GAP, NoteKind::Mine));
+        let mut p = Placer::new(Vec::new());
+        p.press(2, 48, NoteKind::Tap, owner(), true);
+        assert!(!p.is_active());
+        assert_eq!(p.notes(0).len(), 1);
+    }
+
+    #[test]
+    fn un_salto_son_dos_teclas_a_la_vez() {
+        let mut p = Placer::new(Vec::new());
+        p.press(0, 48, NoteKind::Tap, owner(), false);
+        p.press(4, 48, NoteKind::Tap, owner(), false);
+        p.release(0, 96);
+        assert!(p.is_active());
+        p.release(4, 96);
+        let n = p.notes(96);
+        assert_eq!(n.len(), 2);
+        assert!(n.iter().all(|n| n.kind == NoteKind::Hold && n.end_row == 96));
+    }
+
+    #[test]
+    fn un_hold_que_sube_dentro_de_otro_se_une() {
+        // Hold 0–72; se aprieta en 120 y se sube hasta 48 (dentro del hold): queda uno solo 0–120.
+        let base = vec![hold(0, 72, 0)];
+        let n = placing_note(&base, 0, 0, 0, 120, 48, false, false);
+        assert_eq!((n.row, n.end_row), (0, 120));
+        let mut notes = base.clone();
+        place_notes(&mut notes, &[n]);
+        assert_eq!(notes.len(), 1);
+        assert_eq!((notes[0].row, notes[0].end_row), (0, 120));
+        // Bajando no se une: el hold de arriba se recorta.
+        let n = placing_note(&base, 0, 0, 0, 48, 120, false, false);
+        let mut notes = base.clone();
+        place_notes(&mut notes, &[n]);
+        assert_eq!((notes[0].row, notes[0].end_row), (0, 48 - HOLD_TRIM_GAP));
+        assert_eq!((notes[1].row, notes[1].end_row), (48, 120));
+    }
 }
 
 #[cfg(test)]

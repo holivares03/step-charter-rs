@@ -82,6 +82,19 @@ Todos los cambios importantes de Step Charter. El formato sigue
     gimmicks) es una opción del diálogo, desmarcada.
 
 ### Arreglado
+- Poner notas con las teclas 1–0 ahora funciona como en ArrowVortex:
+  - Los holds se hacen hacia abajo **o hacia arriba**: la nota va desde donde se apretó la
+    tecla hasta donde está el cursor al soltarla. Un hold que sube hasta dentro de otro se une
+    con él.
+  - Una nota en medio o al final de un hold lo recorta para que termine medio beat antes (si
+    no le queda largo, queda como nota simple); antes quedaba encima del hold. Un hold nuevo
+    tapa las notas que empiezan dentro de él.
+  - Mientras se mantiene la tecla, ir y volver con el cursor ya no borra las notas que el hold
+    tapó a medio camino.
+  - Apretar sobre una nota la quita; si se mueve el cursor sin soltar, pone un hold desde ahí.
+  - Con la música sonando, las teclas ponen (o quitan) notas al instante en el snap más
+    cercano, como en ArrowVortex; antes no hacían nada.
+  - Las teclas apretadas juntas (un salto, un bracket) son un solo paso de deshacer.
 - El cursor y el minimapa podían pasar varios segundos del punto donde termina la reproducción:
   el final se redondeaba al compás siguiente, como en ArrowVortex, y con BPM lentos un compás
   dura mucho (en D5 de *Rolling Christmas*, a 17,75 BPM, la reproducción terminaba en 1:41 y el

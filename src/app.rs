@@ -16,7 +16,7 @@ use crate::edit::{self, Clip, Convert, NoteFilter, SegKind, SegRef, SegValue, Se
 use crate::minimap::{self, MinimapInput};
 use crate::notefield::{self, FieldInput, Layout, ViewSettings};
 use crate::noteskin::{self, ExternalSkin, Noteskin};
-use crate::simfile::notes::{self, Note, NoteKind};
+use crate::simfile::notes::{Note, NoteKind};
 use crate::simfile::style::{Game, PlayerMode};
 use crate::simfile::timing::{self, beat_to_row, row_to_beat, ScrollMap, TimingData, TimingTable, ROWS_PER_BEAT, ROWS_PER_MEASURE};
 use crate::simfile::{self, Chart, SimFormat, Song, Tag};
@@ -325,8 +325,8 @@ pub struct App {
     dirty: bool,
     undo: Vec<UndoEntry>,
     redo: Vec<UndoEntry>,
-    /// Teclas de columna mantenidas: columna -> (fila inicial, bloque, roll).
-    placing: HashMap<usize, (i32, u8, bool)>,
+    /// Notas que se están poniendo con las teclas de columna (ver `press_note_key`).
+    placer: Option<edit::Placer>,
     /// Teclas de columna apretadas que pusieron o quitaron una nota.
     held_keys: HeldKeys,
     /// *Jump to next note* de ArrowVortex: al soltar las teclas de nota, el cursor baja un snap.
@@ -561,7 +561,7 @@ impl App {
             dirty: false,
             undo: Vec::new(),
             redo: Vec::new(),
-            placing: HashMap::new(),
+            placer: None,
             held_keys: HeldKeys::default(),
             jump_next,
             undo_jump,
@@ -1118,7 +1118,7 @@ impl App {
         }
         let beat = self.cursor_beat;
         self.chart_idx = idx;
-        self.placing.clear();
+        self.stop_placing();
         self.held_keys.clear();
         self.clear_selection();
         self.refresh_player_skins();
@@ -1136,7 +1136,7 @@ impl App {
         let beat = self.cursor_beat;
         let n = self.song.as_ref().map(|s| s.charts.len()).unwrap_or(0);
         self.chart_idx = idx.min(n.saturating_sub(1));
-        self.placing.clear();
+        self.stop_placing();
         self.held_keys.clear();
         self.clear_selection();
         let max_p = self.chart().map(|c| c.players).unwrap_or(1).max(1);
@@ -1272,7 +1272,7 @@ impl App {
         if let Some(a) = self.sel_anchor {
             self.selection = Some(Selection::rows(a, self.cursor_row(), self.num_cols()));
         }
-        self.update_placing();
+        self.apply_placing();
     }
 
     fn toggle_play(&mut self) {
@@ -1283,7 +1283,7 @@ impl App {
             let r = self.snap_beat(self.cursor_beat);
             self.set_cursor_beat(row_to_beat(r));
         } else if self.song.is_some() {
-            self.placing.clear();
+            self.stop_placing();
             self.held_keys.clear();
             self.audio.play(self.cursor_time);
         }
@@ -1322,6 +1322,7 @@ impl App {
     }
 
     fn undo_redo(&mut self, undo: bool) {
+        self.stop_placing();
         let entry = if undo { self.undo.pop() } else { self.redo.pop() };
         let Some(entry) = entry else { return };
         let Some(song) = self.song.as_mut() else { return };
@@ -2408,55 +2409,68 @@ impl App {
         }
     }
 
-    /// Pone o quita una nota en el cursor. Devuelve `false` si no hizo nada (música
-    /// sonando, sin chart o columna fuera del estilo).
-    fn toggle_note(&mut self, col: usize, kind: NoteKind, roll: bool) -> bool {
-        if self.audio.is_playing() {
-            return false;
-        }
+    /// Se apretó la tecla de una columna: pone o quita una nota como en ArrowVortex (ver
+    /// `edit::Placer`). Con la música en pausa, la nota va desde la fila del cursor (la del snap
+    /// más cercana) hasta donde esté el cursor al soltar la tecla, hacia abajo o hacia arriba;
+    /// con la música sonando se pone al instante. Las teclas apretadas juntas (un salto, un
+    /// bracket) son un solo paso de deshacer. Devuelve `false` si no hizo nada (sin chart o
+    /// columna fuera del estilo).
+    fn press_note_key(&mut self, col: usize, kind: NoteKind, roll: bool) -> bool {
         let Some(chart) = self.chart() else { return false };
         if col >= chart.num_cols {
             return false;
         }
-        let row = self.cursor_row();
+        let live = self.audio.is_playing();
         let (player, block, tokens) = self.new_note_target(chart);
-        let existing = chart.notes.iter().position(|n| n.row == row && n.col as usize == col && n.block == block);
-        self.push_undo();
-        let chart = &mut self.song.as_mut().unwrap().charts[self.chart_idx];
-        if let Some(i) = existing {
-            let same_kind = chart.notes[i].kind == kind;
-            chart.notes.remove(i);
-            if same_kind {
-                self.dirty = true;
-                self.update_ticks();
-                return true;
-            }
+        let row = self.snap_beat(self.cursor_beat).clamp(0, self.end_row());
+        if self.placer.is_none() {
+            self.push_undo();
+            let notes = self.chart().map(|c| c.notes.clone()).unwrap_or_default();
+            self.placer = Some(edit::Placer::new(notes));
         }
-        let mut n = Note::new(row, col as u8, kind);
-        n.player = player;
-        n.block = block;
-        if tokens {
-            let ch = match kind {
-                NoteKind::Mine => 'M',
-                _ => '1',
-            };
-            n.token = Some(format!("{{{}{}0}}", ch, player));
+        if !live {
+            self.set_cursor_beat(row_to_beat(row));
         }
-        chart.notes.push(n);
-        notes::sort_notes(&mut chart.notes);
-        if kind == NoteKind::Tap {
-            self.placing.insert(col, (row, block, roll));
+        if let Some(p) = self.placer.as_mut() {
+            p.press(col as u8, row, kind, edit::NoteOwner { player, block, roll, tokens }, live);
         }
-        self.dirty = true;
-        self.update_ticks();
+        self.apply_placing();
+        if !self.placer.as_ref().map(|p| p.is_active()).unwrap_or(false) {
+            self.placer = None;
+        }
         true
     }
 
-    /// Se soltó la tecla de una columna: termina el hold y, con *jump to next note*, al
+    /// Recalcula las notas del chart con las que se están poniendo, hasta la fila del cursor.
+    fn apply_placing(&mut self) {
+        let Some(p) = self.placer.as_ref() else { return };
+        let notes = p.notes(self.cursor_row());
+        let Some(chart) = self.song.as_mut().and_then(|s| s.charts.get_mut(self.chart_idx)) else { return };
+        if chart.notes != notes {
+            chart.notes = notes;
+            self.dirty = true;
+            self.update_ticks();
+        }
+    }
+
+    /// Termina de poner notas (cambio de chart, reproducción, deshacer, ventana sin foco): lo
+    /// que ya se ve en el chart queda así.
+    fn stop_placing(&mut self) {
+        self.placer = None;
+    }
+
+    /// Se soltó la tecla de una columna: su nota queda puesta y, con *jump to next note*, al
     /// soltar la última tecla el cursor baja un snap (como en ArrowVortex: con la música en
     /// pausa, una vez por salto y desde el final del hold).
     fn release_note_key(&mut self, col: usize) {
-        self.placing.remove(&col);
+        let cur = self.cursor_row();
+        if let Some(p) = self.placer.as_mut() {
+            p.release(col as u8, cur);
+            self.apply_placing();
+            if !self.placer.as_ref().map(|p| p.is_active()).unwrap_or(false) {
+                self.placer = None;
+            }
+        }
         if self.held_keys.release(col) && self.jump_next && !self.audio.is_playing() {
             self.move_snap(1);
         }
@@ -2472,52 +2486,6 @@ impl App {
     fn toggle_jump_next(&mut self) {
         self.jump_next = !self.jump_next;
         self.msg(if self.jump_next { "Avanzar al poner una nota: activado" } else { "Avanzar al poner una nota: desactivado" });
-    }
-
-    /// Mientras se mantiene una tecla de columna y se mueve el cursor, la nota se convierte en hold/roll.
-    fn update_placing(&mut self) {
-        if self.placing.is_empty() {
-            return;
-        }
-        let cur = self.cursor_row();
-        let placing: Vec<(usize, (i32, u8, bool))> = self.placing.iter().map(|(k, v)| (*k, *v)).collect();
-        let Some(song) = self.song.as_mut() else { return };
-        let chart = &mut song.charts[self.chart_idx];
-        let mut changed = false;
-        for (col, (start, block, roll)) in placing {
-            if let Some(n) = chart.notes.iter_mut().find(|n| n.row == start && n.col as usize == col && n.block == block) {
-                let player = n.player;
-                if cur > start {
-                    n.kind = if roll { NoteKind::Roll } else { NoteKind::Hold };
-                    n.end_row = cur;
-                    if let Some(t) = n.token.as_mut() {
-                        let ch = if roll { '4' } else { '2' };
-                        *t = format!("{{{}{}0}}", ch, player);
-                        n.tail_token = Some(format!("{{3{}0}}", player));
-                    }
-                } else {
-                    n.kind = NoteKind::Tap;
-                    n.end_row = start;
-                    if let Some(t) = n.token.as_mut() {
-                        *t = format!("{{1{}0}}", player);
-                        n.tail_token = None;
-                    }
-                }
-                changed = true;
-            }
-        }
-        if changed {
-            // Quitar notas tapadas por el hold recién extendido.
-            let holds: Vec<(usize, i32, i32, u8)> = chart
-                .notes
-                .iter()
-                .filter(|n| n.is_long())
-                .map(|n| (n.col as usize, n.row, n.end_row, n.block))
-                .collect();
-            chart.notes.retain(|n| !holds.iter().any(|&(c, a, b, bl)| n.col as usize == c && n.block == bl && n.row > a && n.row <= b));
-            self.dirty = true;
-            self.update_ticks();
-        }
     }
 
     // ------------------------------------------------------------------
@@ -2685,7 +2653,7 @@ impl App {
             });
             for (col, m) in presses {
                 actions.push(Box::new(move |a: &mut App| {
-                    let acted = if m.alt { a.toggle_note(col, NoteKind::Mine, false) } else { a.toggle_note(col, NoteKind::Tap, m.shift) };
+                    let acted = if m.alt { a.press_note_key(col, NoteKind::Mine, false) } else { a.press_note_key(col, NoteKind::Tap, m.shift) };
                     if acted {
                         a.held_keys.press(col);
                     }
@@ -2696,7 +2664,10 @@ impl App {
             }
             // Si la ventana pierde el foco con una tecla apretada, su "soltar" no llega.
             if i.events.iter().any(|e| matches!(e, Event::WindowFocused(false))) {
-                actions.push(Box::new(|a: &mut App| a.held_keys.clear()));
+                actions.push(Box::new(|a: &mut App| {
+                    a.held_keys.clear();
+                    a.stop_placing();
+                }));
             }
             let _ = alt;
         });
@@ -4027,7 +3998,7 @@ impl App {
                     ("F5 / F6", "Chart anterior / siguiente"),
                     ("+ / − , Ctrl+rueda", "Zoom"),
                     ("Ctrl + / Ctrl −, Ctrl+Alt+rueda", "Tamaño de las notas"),
-                    ("1..9, 0", "Poner/quitar nota en la columna (mantener + mover = hold)"),
+                    ("1..9, 0", "Poner/quitar nota en la columna (mantener + mover el cursor = hold, hacia abajo o hacia arriba; con la música sonando, al instante)"),
                     ("Shift+1..0", "Igual, pero mantener + mover crea un roll"),
                     ("Alt+1..0", "Poner/quitar mina"),
                     ("Shift+J", "Avanzar el cursor un snap al poner una nota (activar / desactivar)"),
@@ -4187,7 +4158,7 @@ impl App {
     fn after_crash(&mut self) {
         let message = crash::take_last().unwrap_or_else(|| "error desconocido".to_string());
         self.audio.stop();
-        self.placing.clear();
+        self.stop_placing();
         self.drag_start = None;
         let unsaved = self.dirty && self.song.is_some();
         let saved = unsaved && self.autosave_now();
