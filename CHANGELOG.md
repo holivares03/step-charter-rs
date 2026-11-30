@@ -28,6 +28,16 @@ Todos los cambios importantes de Step Charter. El formato sigue
   *Ayuda* y se recuerda. Las compilaciones de desarrollo (`cargo build`) sólo avisan.
 - `step-charter --actualizar` busca e instala la última versión sin abrir la ventana, y
   `--dialog actualizar` abre la ventana de actualizaciones al iniciar.
+- El minimapa marca los cambios de tempo del chart, con los colores de sus cajas en el
+  notefield:
+  - a la izquierda de los carriles, cada cambio de BPM y cada stop, delay y warp;
+  - a la derecha, cada cambio de speed, scroll y fake, con los tramos de scroll coloreados según
+    el ratio (como la franja del notefield) y las transiciones de speed;
+  - detrás de las notas, las zonas de warps y fakes (y de stops y delays en la vista por tiempo).
+
+  Con el mouse quieto sobre una marca se ve qué cambio es y en qué compás. Se puede desactivar
+  en *Vista → Marcar los cambios de BPM y de gimmicks* (junto a las opciones del minimapa) y
+  funciona también en modo densidad.
 - Cada Release publica también el SHA-256 de su `.zip` (archivo `.sha256` y en las notas).
 - Detalles de ArrowVortex que faltaban:
   - *Archivo → Recientes → Limpiar lista*.

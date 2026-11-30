@@ -2,20 +2,32 @@
 //! recuadro que marca la parte visible del notefield. Si el chart es más largo que
 //! el panel, el minimapa se desplaza en proporción al avance (como en ArrowVortex),
 //! así que al llegar al final del chart se ve el final del minimapa.
-//! Modo "notas" o "densidad".
+//! Modo "notas" o "densidad". A los lados de los carriles se marcan los cambios de tempo
+//! (BPM, stops, delays y warps a la izquierda; speeds, scrolls y fakes a la derecha, como las
+//! cajas del notefield) y detrás de las notas, las zonas de warps, fakes, stops y delays.
 
 use egui::{pos2, Align2, Color32, FontId, Mesh, Painter, Rect, Stroke};
 
+use crate::edit::SegKind;
+use crate::notefield::{scroll_color, seg_color, segment_labels, speed_end_row, with_alpha, DELAY_COLOR, FAKE_COLOR, SPEED_COLOR, STOP_COLOR, WARP_COLOR};
 use crate::noteskin;
 use crate::simfile::notes::NoteKind;
 use crate::simfile::style::{Arrow, PlayerMode};
-use crate::simfile::timing::{row_to_beat, TimingTable};
+use crate::simfile::timing::{row_to_beat, TimingData, TimingTable, ROWS_PER_BEAT, ROWS_PER_MEASURE};
 use crate::simfile::Chart;
 
 /// Ancho máximo de cada columna en el minimapa (px).
 const MAX_LANE_W: f32 = 14.0;
 /// Alto mínimo del recuadro de la vista (px).
 const MIN_VIEW_H: f32 = 12.0;
+/// Ancho de las franjas de los cambios de tempo, a cada lado de los carriles (px).
+const TEMPO_STRIP_W: f32 = 4.0;
+/// Separación entre las franjas de tempo y los carriles (px).
+const TEMPO_STRIP_GAP: f32 = 2.0;
+/// Distancia (px) hasta la que el mouse muestra los cambios de tempo de una fila.
+const TEMPO_HOVER_PX: f32 = 4.0;
+/// Filas como máximo en el texto de los cambios de tempo bajo el mouse.
+const TEMPO_HOVER_MAX: usize = 8;
 
 pub struct MinimapInput<'a> {
     pub chart: &'a Chart,
@@ -33,6 +45,9 @@ pub struct MinimapInput<'a> {
     pub density: bool,
     /// Píxeles por unidad del eje; `None` = ajustar todo el chart al alto del panel.
     pub scale: Option<f64>,
+    /// Timing del chart, para marcar los cambios de tempo y las zonas de gimmicks (`None` = no
+    /// marcarlos).
+    pub timing: Option<&'a TimingData>,
 }
 
 /// Conversión entre posiciones del eje y coordenadas y del minimapa.
@@ -159,13 +174,23 @@ pub fn draw(painter: &Painter, rect: Rect, inp: &MinimapInput) -> MinimapMap {
     let (pa, pb) = (map.p_of(inner.top()), map.p_of(inner.bottom()));
     let (p_min, p_max) = (pa.min(pb), pa.max(pb));
 
-    // Carriles: ancho máximo por columna y centrados, para que en single no se peguen.
-    let lane_w = (inner.width() / num_cols as f32).min(MAX_LANE_W);
+    // Carriles: ancho máximo por columna y centrados, para que en single no se peguen. Con
+    // los cambios de tempo, dejan lugar a cada lado para sus franjas.
+    let side = if inp.timing.is_some() { TEMPO_STRIP_W + TEMPO_STRIP_GAP } else { 0.0 };
+    let lane_w = ((inner.width() - 2.0 * side) / num_cols as f32).min(MAX_LANE_W);
     let lanes_left = inner.center().x - lane_w * num_cols as f32 * 0.5;
+    let lanes_right = lanes_left + lane_w * num_cols as f32;
     let mark_w = (lane_w * 0.68).max(1.0);
     let lane_cx = |c: usize| lanes_left + (c as f32 + 0.5) * lane_w;
     let content_top = map.y_of(chart_lo).min(map.y_of(chart_hi)).max(inner.top());
     let content_bot = map.y_of(chart_lo).max(map.y_of(chart_hi)).min(inner.bottom());
+    // Franjas de tempo: junto a los carriles en modo notas; en modo densidad, en los bordes,
+    // con las barras entre medio.
+    let geom = if inp.density {
+        TempoGeom { left_x: inner.left(), right_x: inner.right() - TEMPO_STRIP_W, body: (inner.left() + side, inner.right() - side) }
+    } else {
+        TempoGeom { left_x: lanes_left - side, right_x: lanes_right + TEMPO_STRIP_GAP, body: (lanes_left, lanes_right) }
+    };
 
     // Fondo tenue de cada carril (sólo donde hay chart, y no en modo densidad).
     for c in (0..num_cols).filter(|_| !inp.density) {
@@ -188,6 +213,11 @@ pub fn draw(painter: &Painter, rect: Rect, inp: &MinimapInput) -> MinimapMap {
         }
     }
 
+    // Zonas de gimmicks, detrás de las notas.
+    if let Some(td) = inp.timing {
+        draw_gimmick_zones(painter, &map, inp, td, geom.body);
+    }
+
     // Región seleccionada.
     if let Some((r0, r1)) = inp.selection {
         let (y0, y1) = (map.y_of(axis(inp, r0)), map.y_of(axis(inp, r1)));
@@ -196,7 +226,7 @@ pub fn draw(painter: &Painter, rect: Rect, inp: &MinimapInput) -> MinimapMap {
     }
 
     if inp.density {
-        draw_density(painter, &map, inp);
+        draw_density(painter, &map, inp, geom.body);
     } else {
         let coop = chart.players > 1 || chart.style.mode != PlayerMode::Single;
         // Si una columna tiene más notas que píxeles de alto, marcas de 1 px para que no se fundan.
@@ -244,6 +274,10 @@ pub fn draw(painter: &Painter, rect: Rect, inp: &MinimapInput) -> MinimapMap {
             mesh.add_colored_rect(Rect::from_min_max(pos2(cx - w * 0.5, y - half_h), pos2(cx + w * 0.5, y + half_h)), c);
         }
         painter.add(egui::Shape::mesh(mesh));
+    }
+
+    if let Some(td) = inp.timing {
+        draw_tempo_marks(painter, &map, inp, td, &geom, (content_top, content_bot));
     }
 
     // Cursor.
@@ -300,9 +334,9 @@ fn arrow_color(chart: &Chart, col: usize) -> Color32 {
     noteskin::arrow_color(chart.style.arrows.get(col).copied().unwrap_or(Arrow::Generic))
 }
 
-/// Barras de densidad (notas por segundo), suavizadas. La escala de color es la del
-/// chart completo, así no cambia al desplazarse.
-fn draw_density(painter: &Painter, map: &MinimapMap, inp: &MinimapInput) {
+/// Barras de densidad (notas por segundo), suavizadas, entre las x de `body`. La escala de
+/// color es la del chart completo, así no cambia al desplazarse.
+fn draw_density(painter: &Painter, map: &MinimapMap, inp: &MinimapInput, body: (f32, f32)) {
     let inner = map.rect;
     let bucket_px = 2.0f64;
     let content = map.content_h();
@@ -364,7 +398,7 @@ fn draw_density(painter: &Painter, map: &MinimapMap, inp: &MinimapInput) {
         }
         let t = (*v / max) as f32;
         mesh.add_colored_rect(
-            Rect::from_min_max(pos2(inner.left(), ya.min(yb)), pos2(inner.left() + t * inner.width(), ya.max(yb))),
+            Rect::from_min_max(pos2(body.0, ya.min(yb)), pos2(body.0 + t * (body.1 - body.0), ya.max(yb))),
             density_color(t),
         );
     }
@@ -378,9 +412,211 @@ fn draw_density(painter: &Painter, map: &MinimapMap, inp: &MinimapInput) {
     );
 }
 
+/// Dónde van las marcas de tempo: x de la franja izquierda y de la derecha, y entre qué x van
+/// las zonas de gimmicks (los carriles, o las barras de densidad).
+struct TempoGeom {
+    left_x: f32,
+    right_x: f32,
+    body: (f32, f32),
+}
+
+/// Cambios de tempo que se marcan en el minimapa, en orden de dibujo (primero los BPM, que
+/// pueden ser muchos, así los gimmicks quedan encima): los BPM, speeds y scrolls que cambian
+/// algo (no el BPM inicial ni un valor igual al anterior) y los stops, delays, warps y fakes.
+fn tempo_marks(td: &TimingData) -> Vec<(i32, SegKind)> {
+    let mut out = Vec::new();
+    // Sólo cuando el valor cambia respecto del anterior (en orden de fila).
+    let mut changes = |mut items: Vec<(i32, f64)>, start: Option<f64>, kind: SegKind| {
+        items.sort_by_key(|i| i.0);
+        let mut prev = start;
+        for (row, v) in items {
+            if prev.is_some_and(|p| (p - v).abs() > 1e-6) {
+                out.push((row, kind));
+            }
+            prev = Some(v);
+        }
+    };
+    changes(td.bpms.iter().map(|s| (s.row, s.bpm)).collect(), None, SegKind::Bpm);
+    changes(td.speeds.iter().map(|s| (s.row, s.ratio)).collect(), Some(1.0), SegKind::Speed);
+    changes(td.scrolls.iter().map(|s| (s.row, s.ratio)).collect(), Some(1.0), SegKind::Scroll);
+    out.extend(td.stops.iter().filter(|s| s.seconds != 0.0).map(|s| (s.row, SegKind::Stop)));
+    out.extend(td.delays.iter().filter(|s| s.seconds != 0.0).map(|s| (s.row, SegKind::Delay)));
+    out.extend(td.warps.iter().filter(|s| s.beats > 0.0).map(|s| (s.row, SegKind::Warp)));
+    out.extend(td.fakes.iter().filter(|s| s.beats > 0.0).map(|s| (s.row, SegKind::Fake)));
+    out
+}
+
+/// Zonas de warps y fakes (y de stops y delays en la vista por tiempo) entre las x de `body`,
+/// como las bandas del notefield.
+fn draw_gimmick_zones(painter: &Painter, map: &MinimapMap, inp: &MinimapInput, td: &TimingData, body: (f32, f32)) {
+    let rows_of = |beats: f64| (beats * ROWS_PER_BEAT as f64).round() as i32;
+    let mut mesh = Mesh::default();
+    let mut band = |a: f64, b: f64, color: Color32| {
+        let (ya, yb) = (map.y_of(a), map.y_of(b));
+        let (top, bot) = (ya.min(yb).max(map.rect.top()), ya.max(yb).min(map.rect.bottom()));
+        // Las que no llegan a un píxel quedan sólo como marca en la franja.
+        if bot - top >= 1.0 {
+            mesh.add_colored_rect(Rect::from_min_max(pos2(body.0, top), pos2(body.1, bot)), with_alpha(color, 0.22));
+        }
+    };
+    for w in td.warps.iter().filter(|w| w.beats > 0.0) {
+        band(axis(inp, w.row), axis(inp, w.row + rows_of(w.beats)), WARP_COLOR);
+    }
+    for f in td.fakes.iter().filter(|f| f.beats > 0.0) {
+        band(axis(inp, f.row), axis(inp, f.row + rows_of(f.beats)), FAKE_COLOR);
+    }
+    if inp.time_axis {
+        // Un delay ocurre antes de la nota; un stop, después.
+        for s in &td.stops {
+            let t = inp.table.time_at_row(s.row);
+            band(t, t + s.seconds, STOP_COLOR);
+        }
+        for d in &td.delays {
+            let t = inp.table.time_at_row(d.row);
+            band(t - d.seconds, t, DELAY_COLOR);
+        }
+    }
+    painter.add(egui::Shape::mesh(mesh));
+}
+
+/// Franjas de tempo a los lados de los carriles: una marca por cada cambio (con el color de
+/// su caja en el notefield), los tramos de #SCROLLS coloreados según el ratio y las
+/// transiciones de #SPEEDS.
+fn draw_tempo_marks(painter: &Painter, map: &MinimapMap, inp: &MinimapInput, td: &TimingData, g: &TempoGeom, content: (f32, f32)) {
+    let strip = |x: f32| Rect::from_min_max(pos2(x, content.0), pos2(x + TEMPO_STRIP_W, content.1));
+    let (left, right) = (strip(g.left_x), strip(g.right_x));
+    let (top, bottom) = (map.rect.top(), map.rect.bottom());
+    // Tramo vertical de una franja entre dos posiciones del eje (recortado al panel).
+    let span = |x0: f32, x1: f32, a: f64, b: f64| {
+        let (ya, yb) = (map.y_of(a), map.y_of(b));
+        let (y0, y1) = (ya.min(yb).max(top), ya.max(yb).min(bottom));
+        (y1 > y0).then(|| Rect::from_min_max(pos2(x0, y0), pos2(x1, y1.max(y0 + 1.0))))
+    };
+    let mut mesh = Mesh::default();
+    mesh.add_colored_rect(left, Color32::from_white_alpha(6));
+    mesh.add_colored_rect(right, Color32::from_white_alpha(6));
+
+    // Scrolls: cada tramo hasta el cambio siguiente (o el final del chart).
+    let mut scrolls: Vec<(i32, f64)> = td.scrolls.iter().map(|s| (s.row, s.ratio)).collect();
+    scrolls.sort_by_key(|s| s.0);
+    for (i, &(row, ratio)) in scrolls.iter().enumerate() {
+        let Some(color) = scroll_color(ratio) else { continue };
+        let end = scrolls.get(i + 1).map(|s| axis(inp, s.0)).unwrap_or(inp.range.1);
+        if let Some(r) = span(right.left(), right.right(), axis(inp, row), end) {
+            mesh.add_colored_rect(r, color);
+        }
+    }
+    // Transiciones de speeds: una línea por el borde de adentro de la franja derecha.
+    for s in &td.speeds {
+        let end = speed_end_row(inp.table, s);
+        if end > s.row {
+            if let Some(r) = span(right.left(), right.left() + 1.5, axis(inp, s.row), axis(inp, end)) {
+                mesh.add_colored_rect(r, SPEED_COLOR);
+            }
+        }
+    }
+    // Una marca por cambio, que entra un poco en la separación con los carriles para que se
+    // vea también sobre un tramo de scroll.
+    for (row, kind) in tempo_marks(td) {
+        let y = map.y_of(axis(inp, row));
+        if y < top - 1.0 || y > bottom + 1.0 {
+            continue;
+        }
+        let (x0, x1) = if kind.left_side() { (left.left(), left.right() + TEMPO_STRIP_GAP) } else { (right.left() - TEMPO_STRIP_GAP, right.right()) };
+        mesh.add_colored_rect(Rect::from_min_max(pos2(x0, y - 1.0), pos2(x1, y + 1.0)), seg_color(kind));
+    }
+    painter.add(egui::Shape::mesh(mesh));
+}
+
+/// Texto con los cambios de tempo marcados cerca de la altura `y` del minimapa (para mostrarlo
+/// con el mouse encima), una línea por fila; `None` si no hay ninguno.
+pub fn tempo_hover_text(map: &MinimapMap, inp: &MinimapInput, y: f32) -> Option<String> {
+    let td = inp.timing?;
+    let (a, b) = (map.p_of(y - TEMPO_HOVER_PX), map.p_of(y + TEMPO_HOVER_PX));
+    let (lo, hi) = (a.min(b), a.max(b));
+    let marks: Vec<(i32, SegKind)> = tempo_marks(td).into_iter().filter(|&(row, _)| (lo..=hi).contains(&axis(inp, row))).collect();
+    let row_min = marks.iter().map(|m| m.0).min()?;
+    let row_max = marks.iter().map(|m| m.0).max()?;
+    let mut rows: Vec<(i32, Vec<String>)> = Vec::new();
+    let mut labels = segment_labels(td, row_min, row_max);
+    labels.sort_by_key(|l| l.0);
+    for (row, kind, text) in labels.into_iter().filter(|(row, kind, _)| marks.contains(&(*row, *kind))) {
+        let text = if kind == SegKind::Bpm { format!("BPM {}", text) } else { text };
+        match rows.last_mut() {
+            Some((r, items)) if *r == row => items.push(text),
+            _ => rows.push((row, vec![text])),
+        }
+    }
+    let mut lines: Vec<String> = rows
+        .iter()
+        .take(TEMPO_HOVER_MAX)
+        .map(|(row, items)| {
+            let measure = row.div_euclid(ROWS_PER_MEASURE);
+            let beat = row.rem_euclid(ROWS_PER_MEASURE) as f64 / ROWS_PER_BEAT as f64;
+            format!("Compás {} · beat {:.3}: {}", measure, beat, items.join(" · "))
+        })
+        .collect();
+    if rows.len() > TEMPO_HOVER_MAX {
+        lines.push(format!("… y {} filas más (acerca el minimapa con Ctrl+rueda)", rows.len() - TEMPO_HOVER_MAX));
+    }
+    Some(lines.join("\n"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::simfile::timing::{BpmSeg, ScrollSeg, SpeedSeg, StopSeg};
+
+    #[test]
+    fn marca_solo_los_cambios() {
+        let td = TimingData {
+            bpms: vec![BpmSeg { row: 0, bpm: 150.0 }, BpmSeg { row: 192, bpm: 150.0 }, BpmSeg { row: 384, bpm: 75.0 }],
+            speeds: vec![SpeedSeg { row: 0, ratio: 1.0, duration: 0.0, unit: 0 }, SpeedSeg { row: 96, ratio: 2.0, duration: 1.0, unit: 0 }],
+            scrolls: vec![ScrollSeg { row: 48, ratio: 0.5 }, ScrollSeg { row: 0, ratio: 1.0 }],
+            stops: vec![StopSeg { row: 240, seconds: 0.5 }, StopSeg { row: 288, seconds: 0.0 }],
+            ..Default::default()
+        };
+        // El BPM inicial, uno igual al anterior, el speed y el scroll normales del inicio y
+        // el stop de 0 s no se marcan.
+        assert_eq!(
+            tempo_marks(&td),
+            vec![(384, SegKind::Bpm), (96, SegKind::Speed), (48, SegKind::Scroll), (240, SegKind::Stop)]
+        );
+    }
+
+    #[test]
+    fn texto_de_los_cambios_bajo_el_mouse() {
+        let td = TimingData {
+            bpms: vec![BpmSeg { row: 0, bpm: 150.0 }, BpmSeg { row: 384, bpm: 75.0 }],
+            scrolls: vec![ScrollSeg { row: 384, ratio: 2.0 }],
+            stops: vec![StopSeg { row: 432, seconds: 0.5 }],
+            ..Default::default()
+        };
+        let table = TimingTable::new(&td);
+        let chart = Chart::new(*crate::simfile::style::find("pump-single").unwrap());
+        let inp = MinimapInput {
+            chart: &chart,
+            table: &table,
+            time_axis: false,
+            reverse: false,
+            range: (0.0, 16.0),
+            view: None,
+            cursor: 0.0,
+            selection: None,
+            density: false,
+            scale: Some(10.0),
+            timing: Some(&td),
+        };
+        // 10 px por beat: el compás 2 (beat 8) está en y = 80 y el stop (beat 9) en y = 90.
+        let m = MinimapMap { lo: 0.0, hi: 16.0, ..map(16.0, 10.0, 0.0) };
+        let at_8 = tempo_hover_text(&m, &inp, 81.0).unwrap();
+        assert_eq!(at_8, "Compás 2 · beat 0.000: BPM 75.000 · Scroll 2.00x");
+        let both = tempo_hover_text(&MinimapMap { scale: 1.0, ..m }, &inp, 8.5).unwrap();
+        assert_eq!(both.lines().count(), 2, "{}", both);
+        assert!(tempo_hover_text(&m, &inp, 40.0).is_none());
+        let sin_timing = MinimapInput { timing: None, ..inp };
+        assert!(tempo_hover_text(&m, &sin_timing, 81.0).is_none());
+    }
 
     fn map(content_units: f64, scale: f64, offset: f64) -> MinimapMap {
         MinimapMap {

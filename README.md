@@ -29,6 +29,9 @@ escrito en Rust y **basado profundamente en [ArrowVortex](https://github.com/uvc
 - **Minimapa** a la derecha (Shift+M), en modo notas o densidad: escala fija que se desplaza
   con el chart (como en ArrowVortex), recuadro de la parte visible, click o arrastre para
   navegar, rueda para avanzar de compás en compás y Ctrl+rueda para el zoom (cada modo guarda el suyo).
+  Marca los cambios de tempo a los lados (BPM, stops, delays y warps a la izquierda; speeds,
+  scrolls y fakes a la derecha) y las zonas de warps, fakes, stops y delays; con el mouse quieto
+  sobre una marca se ve qué cambio es.
 - **Noteskins** (*Vista → Noteskin*): la app trae el noteskin pump de ArrowVortex y uno
   vectorial. Los noteskins de tu simulador se importan con *Importar noteskins de un
   simulador…*: Step Charter busca XSanity, StepF2/StepP1, StepMania, ITGmania u OutFox en
