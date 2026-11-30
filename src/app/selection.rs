@@ -472,7 +472,12 @@ impl App {
         let Some(sel) = sel else {
             self.current_player = self.current_player % players + 1;
             let p = self.current_player;
-            self.msg(format!("Jugador para notas nuevas: P{}", p));
+            if self.view_player > 0 {
+                self.view_player = p;
+                self.msg(format!("Viendo sólo a P{} (las notas nuevas van a P{})", p, p));
+            } else {
+                self.msg(format!("Jugador para notas nuevas: P{}", p));
+            }
             return;
         };
         if self.audio.is_playing() {

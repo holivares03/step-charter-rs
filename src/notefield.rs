@@ -238,6 +238,10 @@ pub struct FieldInput<'a> {
     pub tempo_sel: &'a [SegRef],
     /// Posición del mouse (para resaltar la caja de tempo bajo él).
     pub hover: Option<Pos2>,
+    /// En co-op, el único jugador que se ve (0 = todos): los demás se dibujan atenuados.
+    pub view_player: u8,
+    /// Celdas (fila, columna) de notas que chocan entre jugadores, ordenadas: se marcan en rojo.
+    pub collisions: &'a [(i32, u8)],
 }
 
 /// Caja de un cambio de tempo dibujada a un lado del notefield.
@@ -655,6 +659,8 @@ pub fn draw(painter: &Painter, rect: Rect, inp: &FieldInput) -> Layout {
     let visible: &[Note] = if view.show_notes { &chart.notes[start..end.max(start)] } else { &[] };
     let coop = chart.players > 1 || chart.style.mode != PlayerMode::Single;
     let builtin = inp.skin.filter(|_| use_tex);
+    // Viendo un solo jugador (co-op), las notas de los demás se atenúan.
+    let other_player = |n: &Note| if inp.view_player > 0 && n.player != inp.view_player { 0.22 } else { 1.0 };
 
     // Cuerpos de holds/rolls primero.
     for n in visible.iter().filter(|n| n.is_long()) {
@@ -665,7 +671,7 @@ pub fn draw(painter: &Painter, rect: Rect, inp: &FieldInput) -> Layout {
         let x = lay.col_x(n.col as usize);
         let y0 = lay.y_of_row(table, n.row);
         let y1 = lay.y_of_row(table, n.end_row);
-        let alpha = note_alpha(n, inp.timing);
+        let alpha = note_alpha(n, inp.timing) * other_player(n);
         draw_hold_body(painter, builtin, ext_for(n.player), anim, arrow, n, x, y0, y1, note_size, alpha);
     }
 
@@ -676,7 +682,7 @@ pub fn draw(painter: &Painter, rect: Rect, inp: &FieldInput) -> Layout {
         }
         let arrow = chart.style.arrows.get(n.col as usize).copied().unwrap_or(Arrow::Generic);
         let center = pos2(lay.col_x(n.col as usize), lay.y_of_row(table, n.row));
-        let alpha = note_alpha(n, inp.timing);
+        let alpha = note_alpha(n, inp.timing) * other_player(n);
         // Con noteskin propio del jugador no hace falta el halo de color.
         let own_skin = view.coop_skins && n.player > 0 && inp.player_skins.get(n.player as usize - 1).is_some() && !view.vector_skin;
         if coop && view.color_players && n.player > 0 && !own_skin {
@@ -690,8 +696,13 @@ pub fn draw(painter: &Painter, rect: Rect, inp: &FieldInput) -> Layout {
         if coop && n.player > 0 {
             let bc = center + vec2(note_size * 0.32, note_size * 0.30);
             let r = (note_size * 0.17).max(6.0);
-            painter.circle(bc, r, noteskin::player_color(n.player), Stroke::new(1.0f32, Color32::BLACK));
-            painter.text(bc, Align2::CENTER_CENTER, n.player.to_string(), FontId::proportional(r * 1.5), Color32::BLACK);
+            painter.circle(bc, r, with_alpha(noteskin::player_color(n.player), alpha), Stroke::new(1.0f32, with_alpha(Color32::BLACK, alpha)));
+            painter.text(bc, Align2::CENTER_CENTER, n.player.to_string(), FontId::proportional(r * 1.5), with_alpha(Color32::BLACK, alpha));
+        }
+        // Choque entre jugadores: dos en la misma flecha.
+        if inp.collisions.binary_search(&(n.row, n.col)).is_ok() {
+            let r = Rect::from_center_size(center, egui::Vec2::splat(note_size * 1.06));
+            painter.rect_stroke(r, note_size * 0.2, Stroke::new(3.0f32, Color32::from_rgb(255, 60, 50)), egui::StrokeKind::Outside);
         }
     }
 

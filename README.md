@@ -91,7 +91,10 @@ escrito en Rust y **basado profundamente en [ArrowVortex](https://github.com/uvc
 - **Zonas de gimmicks**: warps (morado), fakes (rayado), stops y delays (rojo / naranja, con su
   duración en la vista por tiempo), transiciones de speed (franja azul a la derecha) y scrolls
   (franja a la izquierda: cian > 1, verde < 1, amarillo = 0, magenta = hacia atrás).
-- **Co-op**: cada nota lleva un color y una insignia con el número de su jugador.
+- **Co-op**: cada nota lleva un color y una insignia con el número de su jugador. En el panel
+  izquierdo se puede ver un solo jugador (los demás quedan atenuados y las notas nuevas van a
+  ése), y avisa de los choques entre jugadores (dos en la misma flecha), marcados en rojo y
+  con ◀ ▶ para recorrerlos.
 - **Importar noteskins** desde el simulador instalado, en vez de distribuirlos con la app.
 - **Verificador de biblioteca**: `step-charter --check <carpeta>` carga todos los simfiles,
   prueba guardar y volver a leer cada uno e informa de cualquier diferencia.
@@ -103,7 +106,7 @@ cargo build --release
 target\release\step-charter.exe [archivo.ssc | audio.ogg] [--chart N] [--beat B] [--view time|rows|game]
     [--select A:B] [--mirror h|v|hv] [--tempo] [--select-tempo tipo|todos]
     [--minimap notas|densidad] [--noteskin nombre]
-    [--dialog cancion|chart|nuevo|importar|acerca|registro|actualizar] [--snap N (0 = sin snap)] [--simular-error]
+    [--dialog cancion|chart|nuevo|importar|acerca|registro|actualizar] [--snap N (0 = sin snap)] [--player N] [--simular-error]
 target\release\step-charter.exe --actualizar     (busca e instala la última versión)
 ```
 

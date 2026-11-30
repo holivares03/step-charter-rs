@@ -18,6 +18,7 @@ impl App {
         if !self.show_side {
             return;
         }
+        let collisions = self.collisions();
         egui::SidePanel::left("side").resizable(true).default_width(310.0).show(ctx, |ui| {
             egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
                 let Some(song) = self.song.as_ref() else {
@@ -130,6 +131,7 @@ impl App {
                 }
                 let mut select = None;
                 let mut quick_select: Option<u8> = None;
+                let (mut view_player, mut new_player, mut jump_collision): (Option<u8>, Option<u8>, Option<bool>) = (None, None, None);
                 for (i, c) in song.charts.iter().enumerate() {
                     let mut text = format!("{:<9} {}", c.short_name(), c.difficulty());
                     let desc = c.description();
@@ -220,16 +222,56 @@ impl App {
                     if c.players > 1 {
                         ui.separator();
                         ui.horizontal_wrapped(|ui| {
+                            ui.label("Ver:");
+                            if ui.selectable_label(self.view_player == 0, "Todos").clicked() {
+                                view_player = Some(0);
+                            }
+                            for p in 1..=c.players {
+                                let txt = RichText::new(format!("P{}", p)).color(noteskin::player_color(p)).strong();
+                                if ui.selectable_label(self.view_player == p, txt).on_hover_text(format!("Ver sólo a P{} (los demás, atenuados); las notas nuevas van a P{}", p, p)).clicked() {
+                                    view_player = Some(p);
+                                }
+                            }
+                        });
+                        ui.horizontal_wrapped(|ui| {
                             ui.label("Notas nuevas para:");
                             for p in 1..=c.players {
                                 let txt = RichText::new(format!("P{}", p)).color(noteskin::player_color(p)).strong();
                                 if ui.selectable_label(self.current_player == p, txt).clicked() {
-                                    self.current_player = p;
+                                    new_player = Some(p);
                                 }
                             }
                         });
                         ui.small("Tecla / para cambiar de jugador.");
+                        let n = collisions.len();
+                        if n == 0 {
+                            ui.colored_label(Color32::from_rgb(120, 200, 120), "Sin choques entre jugadores");
+                        } else {
+                            ui.horizontal_wrapped(|ui| {
+                                ui.colored_label(Color32::from_rgb(240, 110, 90), format!("⚠ {} nota{} en choque entre jugadores", n, if n == 1 { "" } else { "s" }))
+                                    .on_hover_text("Notas de distintos jugadores en la misma flecha: el mismo panel en la misma fila, o una nota en un panel que otro jugador mantiene con un hold. Se marcan en rojo en el chart.");
+                                if ui.small_button("◀").on_hover_text("Choque anterior").clicked() {
+                                    jump_collision = Some(false);
+                                }
+                                if ui.small_button("▶").on_hover_text("Choque siguiente").clicked() {
+                                    jump_collision = Some(true);
+                                }
+                            });
+                        }
                     }
+                }
+                if let Some(p) = view_player {
+                    self.set_view_player(p);
+                }
+                if let Some(p) = new_player {
+                    self.current_player = p;
+                    // Mientras se ve un solo jugador, las notas nuevas van a ése: cambian juntos.
+                    if self.view_player > 0 {
+                        self.view_player = p;
+                    }
+                }
+                if let Some(forward) = jump_collision {
+                    self.jump_to_collision(forward);
                 }
                 if let Some(i) = select {
                     self.select_chart(i);
@@ -522,6 +564,7 @@ impl App {
     }
 
     pub(super) fn central(&mut self, ctx: &egui::Context) {
+        let collisions = self.collisions();
         egui::CentralPanel::default().frame(egui::Frame::default().fill(Color32::from_rgb(18, 18, 22))).show(ctx, |ui| {
             let rect = ui.max_rect();
             let response = ui.allocate_rect(rect, egui::Sense::click_and_drag());
@@ -564,6 +607,8 @@ impl App {
                 player_skins: &self.player_skins,
                 tempo_sel: &self.tempo_sel,
                 hover: response.hover_pos(),
+                view_player: self.view_player,
+                collisions: &collisions,
             };
             let layout = notefield::draw(&painter, rect, &input);
             self.handle_field_mouse(ui, &response, &layout);

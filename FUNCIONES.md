@@ -195,6 +195,7 @@ nuevas, y en la [sección 13](#13-hoja-de-ruta), la hoja de ruta de las próxima
 - ✅ Formato de notas StepF2/StepP1: `{110}`, `{2m8}`, `{2|n|1|0}`; los tipos desconocidos se conservan.
 - ✅ Co-op de StepF2: `pump-single-p` / `pump-double-p` con `#PLAYERS`, bloques `&` (`#SEPARATENOTES`).
 - ✅ Colores e insignia con el número de jugador en cada nota co-op.
+- ✅ Co-op: ver un solo jugador (los demás atenuados; las notas nuevas van a él) y aviso de choques entre jugadores (dos en la misma flecha: mismo panel y fila, o una nota en el hold de otro), marcados en rojo y con ◀ ▶ para recorrerlos. Para cualquier número de jugadores.
 - ✅ Noteskins pump de StepMania/XSanity/StepF2, con sprite sheets animados, `.redir`, fallback a `default` y noteskins "rhythm" coloreados por cuantización y, en co-op, el noteskin de cada jugador según `#PRELOADNOTESKIN`.
 - ✅ Importar noteskins del simulador instalado (*Vista → Noteskin → Importar…*): busca XSanity, StepF2/P1, StepMania, ITGmania u OutFox en las unidades, o una carpeta elegida, y los copia a la carpeta de datos de la app. No se distribuyen noteskins de terceros.
 - ✅ Notas, holds y receptores animados y con brillo al ritmo del BPM durante la reproducción.
@@ -213,7 +214,7 @@ nuevas, y en la [sección 13](#13-hoja-de-ruta), la hoja de ruta de las próxima
 - ✅ Si la app falla por un error inesperado, guarda al momento la copia de los cambios, avisa con el error y lo anota en `errores.log`.
 - ✅ Actualizador: avisa cuando hay una versión nueva en GitHub y la instala desde la app (*Ayuda → Buscar actualizaciones*), comprobando su SHA-256; también `--actualizar` desde la consola.
 - ✅ Verificador de biblioteca: `--check <carpeta>` carga, guarda y vuelve a leer cada simfile.
-- ✅ Opciones de línea de comandos: `--chart`, `--beat`, `--view`, `--select`, `--mirror`, `--tempo`, `--select-tempo`, `--minimap`, `--noteskin`, `--dialog`, `--snap`.
+- ✅ Opciones de línea de comandos: `--chart`, `--beat`, `--view`, `--select`, `--mirror`, `--tempo`, `--select-tempo`, `--minimap`, `--noteskin`, `--dialog`, `--snap`, `--player`.
 - ✅ Fuentes del sistema para títulos en coreano, japonés y chino.
 - ✅ Panel con conteo de pasos, saltos, holds, rolls, minas y fakes, y avisos de lectura (colas sin hold, etc.).
 
@@ -226,7 +227,7 @@ Propuestas iniciales (se pueden quitar o reordenar):
 - ~~Poner, mover y estirar notas con el mouse.~~ Descartada: ArrowVortex no lo tiene, los holds
   ya se ponen y recortan con las teclas y las notas se mueven cortando y pegando.
 - [x] Co-op: reasignar el jugador de una selección (`/` con notas seleccionadas).
-- [ ] Co-op: mostrar sólo un jugador y avisar si dos jugadores chocan.
+- [x] Co-op: mostrar sólo un jugador y avisar si dos jugadores chocan (0.6.0).
 - [ ] Importar / exportar formato UCS (Andamiro).
 - [ ] Convertir entre estilos pump: single ↔ double ↔ half-double.
 - [ ] Validador de charts con lista navegable (holds sin cola, notas en warps, saltos imposibles…).
@@ -293,7 +294,7 @@ pequeños; al terminar una función se marca arriba y también aquí.
 - [x] Pegar sin borrar lo que hay (*Insert Paste*, Ctrl+Shift+V).
 - [x] Cursor sin snap.
 - [x] Recuantizar.
-- [ ] Co-op: ver un solo jugador y avisar cuando dos jugadores chocan.
+- [x] Co-op: ver un solo jugador y avisar cuando dos jugadores chocan.
 - [ ] Convertir entre single, double y half-double.
 
 ### 0.7.0 — Sincronía

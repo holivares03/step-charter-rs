@@ -952,6 +952,32 @@ pub fn cycle_players(notes: &mut Vec<Note>, sel: &Selection, players: u8, separa
     (count, target.flatten())
 }
 
+/// Choques entre jugadores en co-op: notas de distintos jugadores en la misma flecha. En co-op
+/// cada flecha es de un solo jugador, así que choca el mismo panel en la misma fila (sólo
+/// posible con bloques `&`) y una nota en un panel que otro jugador mantiene con un hold o un
+/// roll, también en la fila donde termina. Las fakes no cuentan (no se evalúan).
+/// Devuelve las celdas (fila, columna) de las notas que chocan, ordenadas.
+pub fn player_collisions(notes: &[Note]) -> Vec<(i32, u8)> {
+    let mut out: std::collections::BTreeSet<(i32, u8)> = std::collections::BTreeSet::new();
+    let mut cols: std::collections::BTreeMap<u8, Vec<&Note>> = std::collections::BTreeMap::new();
+    for n in notes.iter().filter(|n| !n.fake) {
+        cols.entry(n.col).or_default().push(n);
+    }
+    for list in cols.values_mut() {
+        list.sort_by_key(|n| (n.row, n.end_row));
+        for (i, a) in list.iter().enumerate() {
+            // Las que empiezan en la fila de `a` o dentro de su hold.
+            for b in list[i + 1..].iter().take_while(|b| b.row <= a.end_row) {
+                if a.player != b.player {
+                    out.insert((a.row, a.col));
+                    out.insert((b.row, b.col));
+                }
+            }
+        }
+    }
+    out.into_iter().collect()
+}
+
 // ---------------------------------------------------------------------------
 // Escalar (Edit → Scale de ArrowVortex)
 // ---------------------------------------------------------------------------
@@ -2141,6 +2167,37 @@ mod tests {
         td.labels.push(crate::simfile::timing::LabelSeg { row: 100, text: "x".into() });
         let r = requantize(&mut notes, &mut td, &[96, 100], 16);
         assert_eq!(r, Requantized { moved: vec![], skipped: 1 });
+    }
+
+    #[test]
+    fn coop_collisions() {
+        let p = |mut n: Note, player: u8| {
+            n.player = player;
+            n.block = player - 1;
+            n
+        };
+        let mut fake = p(tap(150, 4), 2);
+        fake.fake = true;
+        let notes = vec![
+            // Misma flecha y misma fila (bloques &).
+            p(tap(48, 2), 1),
+            p(tap(48, 2), 2),
+            // Una nota de P2 dentro del hold de P1 y otra justo donde termina.
+            p(hold(0, 96, 3), 1),
+            p(tap(60, 3), 2),
+            p(tap(96, 3), 3),
+            // Después del hold, el panel ya está libre.
+            p(tap(100, 3), 2),
+            // Una fake no se evalúa: no choca.
+            p(tap(150, 4), 1),
+            fake,
+            // El mismo jugador en su propio hold no es un choque entre jugadores.
+            p(hold(200, 300, 0), 1),
+            p(tap(250, 0), 1),
+        ];
+        assert_eq!(player_collisions(&notes), vec![(0, 3), (48, 2), (60, 3), (96, 3)]);
+        // Un chart de un jugador nunca choca.
+        assert!(player_collisions(&[tap(0, 0), tap(0, 1), hold(0, 48, 2)]).is_empty());
     }
 
     #[test]
