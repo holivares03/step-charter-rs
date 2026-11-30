@@ -37,17 +37,23 @@ pub struct MinimapInput<'a> {
     pub reverse: bool,
     /// Rango completo del eje (inicio y fin del chart).
     pub range: (f64, f64),
-    /// Parte visible del notefield, en unidades del eje.
+    /// Parte visible del notefield, en unidades del eje (el recuadro).
     pub view: Option<(f64, f64)>,
+    /// La parte visible sin los scrolls ni speeds de la vista de juego (en las demás vistas,
+    /// igual a `view`). Con ella se fijan el eje y el desplazamiento del minimapa, así no se
+    /// mueve (ni cambia la densidad) al ritmo de los gimmicks; también va en
+    /// `MinimapMap::cursor_for_pointer`.
+    pub nav_view: Option<(f64, f64)>,
     pub cursor: f64,
     /// Filas de la región seleccionada.
     pub selection: Option<(i32, i32)>,
     pub density: bool,
     /// Píxeles por unidad del eje; `None` = ajustar todo el chart al alto del panel.
     pub scale: Option<f64>,
-    /// Timing del chart, para marcar los cambios de tempo y las zonas de gimmicks (`None` = no
-    /// marcarlos).
-    pub timing: Option<&'a TimingData>,
+    /// Timing del chart.
+    pub timing: &'a TimingData,
+    /// Marcar los cambios de tempo y las zonas de gimmicks.
+    pub tempo_marks: bool,
 }
 
 /// Conversión entre posiciones del eje y coordenadas y del minimapa.
@@ -148,13 +154,13 @@ pub fn draw(painter: &Painter, rect: Rect, inp: &MinimapInput) -> MinimapMap {
     if chart_hi - chart_lo < 1e-6 {
         chart_hi = chart_lo + 1.0;
     }
-    let (lo, hi) = axis_range((chart_lo, chart_hi), inp.view, inp.cursor);
+    let (lo, hi) = axis_range((chart_lo, chart_hi), inp.nav_view, inp.cursor);
     let inner = rect.shrink2(egui::vec2(4.0, 6.0));
     let panel = inner.height() as f64;
     let scale = inp.scale.unwrap_or(panel / (hi - lo)).max(1e-6);
     let content = (hi - lo) * scale;
     // Desplazamiento proporcional al avance de la vista.
-    let offset = match inp.view {
+    let offset = match inp.nav_view {
         Some((v0, v1)) if content > panel => {
             let view_len = v1 - v0;
             let view_px = (view_len * scale).max(MIN_VIEW_H as f64);
@@ -176,7 +182,7 @@ pub fn draw(painter: &Painter, rect: Rect, inp: &MinimapInput) -> MinimapMap {
 
     // Carriles: ancho máximo por columna y centrados, para que en single no se peguen. Con
     // los cambios de tempo, dejan lugar a cada lado para sus franjas.
-    let side = if inp.timing.is_some() { TEMPO_STRIP_W + TEMPO_STRIP_GAP } else { 0.0 };
+    let side = if inp.tempo_marks { TEMPO_STRIP_W + TEMPO_STRIP_GAP } else { 0.0 };
     let lane_w = ((inner.width() - 2.0 * side) / num_cols as f32).min(MAX_LANE_W);
     let lanes_left = inner.center().x - lane_w * num_cols as f32 * 0.5;
     let lanes_right = lanes_left + lane_w * num_cols as f32;
@@ -214,8 +220,8 @@ pub fn draw(painter: &Painter, rect: Rect, inp: &MinimapInput) -> MinimapMap {
     }
 
     // Zonas de gimmicks, detrás de las notas.
-    if let Some(td) = inp.timing {
-        draw_gimmick_zones(painter, &map, inp, td, geom.body);
+    if inp.tempo_marks {
+        draw_gimmick_zones(painter, &map, inp, inp.timing, geom.body);
     }
 
     // Región seleccionada.
@@ -276,8 +282,8 @@ pub fn draw(painter: &Painter, rect: Rect, inp: &MinimapInput) -> MinimapMap {
         painter.add(egui::Shape::mesh(mesh));
     }
 
-    if let Some(td) = inp.timing {
-        draw_tempo_marks(painter, &map, inp, td, &geom, (content_top, content_bot));
+    if inp.tempo_marks {
+        draw_tempo_marks(painter, &map, inp, inp.timing, &geom, (content_top, content_bot));
     }
 
     // Cursor.
@@ -334,72 +340,80 @@ fn arrow_color(chart: &Chart, col: usize) -> Color32 {
     noteskin::arrow_color(chart.style.arrows.get(col).copied().unwrap_or(Arrow::Generic))
 }
 
-/// Barras de densidad (notas por segundo), suavizadas, entre las x de `body`. La escala de
-/// color es la del chart completo, así no cambia al desplazarse.
-fn draw_density(painter: &Painter, map: &MinimapMap, inp: &MinimapInput, body: (f32, f32)) {
-    let inner = map.rect;
-    let bucket_px = 2.0f64;
-    let content = map.content_h();
-    let nb = ((content / bucket_px).ceil() as usize).clamp(1, 200_000);
-    let mut counts = vec![0f64; nb];
-    let mut rows: Vec<(u8, i32)> = Vec::new();
-    for n in &inp.chart.notes {
-        if n.fake || matches!(n.kind, NoteKind::Mine | NoteKind::Special(_) | NoteKind::AutoKeysound) {
-            continue;
-        }
-        rows.push((n.player, n.row));
-    }
-    // Un salto cuenta como una sola pisada.
+/// Media ventana (s) con la que se cuentan las notas por segundo de la densidad.
+const DENSITY_WINDOW_SECS: f64 = 1.0;
+/// Cada cuánto (s) se mide la densidad para buscar su máximo.
+const DENSITY_MAX_STEP_SECS: f64 = 0.1;
+
+/// Momentos (s) de las pisadas del chart, en orden: sin minas, fakes, notas especiales ni
+/// notas dentro de warps o fakes (no se evalúan), y un salto cuenta como una sola pisada.
+fn step_times(inp: &MinimapInput) -> Vec<f64> {
+    let mut rows: Vec<(u8, i32)> = inp
+        .chart
+        .notes
+        .iter()
+        .filter(|n| !n.fake && !matches!(n.kind, NoteKind::Mine | NoteKind::Special(_) | NoteKind::AutoKeysound))
+        .filter(|n| !inp.timing.is_unjudgable(n.row))
+        .map(|n| (n.player, n.row))
+        .collect();
     rows.sort_unstable();
     rows.dedup();
-    let unit = (map.hi - map.lo) / nb as f64; // unidades del eje por cubeta
-    for (_, r) in rows {
-        let b = ((axis(inp, r) - map.lo) / unit).floor();
-        if b >= 0.0 && (b as usize) < nb {
-            counts[b as usize] += 1.0;
-        }
-    }
-    // Notas por segundo de cada cubeta.
-    let nps: Vec<f64> = counts
-        .iter()
-        .enumerate()
-        .map(|(i, c)| {
-            let pa = map.lo + i as f64 * unit;
-            let secs = if inp.time_axis { unit } else { (inp.table.time_at_beat(pa + unit) - inp.table.time_at_beat(pa)).abs() };
-            if secs > 1e-6 {
-                c / secs
-            } else {
-                0.0
-            }
-        })
-        .collect();
-    // Suavizado con una ventana de ~1 segundo (al menos 5 cubetas).
-    let unit_secs = if inp.time_axis { unit } else { unit * 0.5 };
-    let half = ((0.5 / unit_secs.max(1e-6)) as usize).clamp(2, 200);
-    let smooth: Vec<f64> = (0..nb)
-        .map(|i| {
-            let a = i.saturating_sub(half);
-            let b = (i + half + 1).min(nb);
-            nps[a..b].iter().sum::<f64>() / (b - a) as f64
-        })
-        .collect();
-    let max = smooth.iter().cloned().fold(0.0, f64::max);
+    let mut times: Vec<f64> = rows.iter().map(|&(_, r)| inp.table.time_at_row(r)).collect();
+    times.sort_by(f64::total_cmp);
+    times
+}
+
+/// Notas por segundo alrededor del momento `t`: cada pisada a menos de
+/// `DENSITY_WINDOW_SECS` pesa según lo cerca que esté (un triángulo), así la curva sale suave y
+/// una nota por beat a 120 BPM da 2. Se mide en el tiempo, no en el eje del minimapa: no cambia
+/// con la vista (por tiempo, por filas o de juego) ni con los warps, stops o scrolls.
+fn nps_at(times: &[f64], t: f64) -> f64 {
+    let w = DENSITY_WINDOW_SECS;
+    let first = times.partition_point(|&x| x <= t - w);
+    times[first..].iter().take_while(|&&x| x < t + w).map(|&x| 1.0 - (x - t).abs() / w).sum::<f64>() / w
+}
+
+/// Máximo de notas por segundo del chart, medido cada `DENSITY_MAX_STEP_SECS` (no depende de
+/// la vista ni del zoom del minimapa, así los colores no cambian).
+fn max_nps(times: &[f64]) -> f64 {
+    let (Some(&first), Some(&last)) = (times.first(), times.last()) else { return 0.0 };
+    let n = (((last - first) / DENSITY_MAX_STEP_SECS).ceil() as usize).min(1_000_000);
+    (0..=n).map(|i| nps_at(times, first + i as f64 * DENSITY_MAX_STEP_SECS)).fold(0.0, f64::max)
+}
+
+/// Barras de densidad (notas por segundo) entre las x de `body`, en cubetas de 2 px desde el
+/// inicio del chart. La escala de color es la del chart completo, así no cambia al desplazarse.
+fn draw_density(painter: &Painter, map: &MinimapMap, inp: &MinimapInput, body: (f32, f32)) {
+    let inner = map.rect;
+    let times = step_times(inp);
+    let max = max_nps(&times);
     if max <= 0.0 {
         return;
     }
+    // Sólo las cubetas visibles, de una grilla fija desde el inicio del chart.
+    let (origin, end) = inp.range;
+    let unit = (2.0 / map.scale).max(1e-9);
+    let (pa, pb) = (map.p_of(inner.top()), map.p_of(inner.bottom()));
+    let (p_min, p_max) = (pa.min(pb).max(origin), pa.max(pb).min(end));
+    let (i0, i1) = (((p_min - origin) / unit).floor() as i64, ((p_max - origin) / unit).ceil() as i64);
     let mut mesh = Mesh::default();
-    for (i, v) in smooth.iter().enumerate() {
-        if *v <= 0.0 {
+    for i in i0.max(0)..i1.min(i0.max(0) + 100_000) {
+        let a = origin + i as f64 * unit;
+        let center = a + unit * 0.5;
+        // En el eje por filas, dentro de un warp o un fake no hay notas que se evalúen.
+        if !inp.time_axis && inp.timing.is_unjudgable(crate::simfile::timing::beat_to_row(center)) {
             continue;
         }
-        let (ya, yb) = (map.y_of(map.lo + i as f64 * unit), map.y_of(map.lo + (i + 1) as f64 * unit));
-        if ya.max(yb) < inner.top() || ya.min(yb) > inner.bottom() {
+        let t = if inp.time_axis { center } else { inp.table.time_at_beat(center) };
+        let v = nps_at(&times, t);
+        if v <= 0.0 {
             continue;
         }
-        let t = (*v / max) as f32;
+        let (ya, yb) = (map.y_of(a), map.y_of(a + unit));
+        let k = (v / max).min(1.0) as f32;
         mesh.add_colored_rect(
-            Rect::from_min_max(pos2(body.0, ya.min(yb)), pos2(body.0 + t * (body.1 - body.0), ya.max(yb))),
-            density_color(t),
+            Rect::from_min_max(pos2(body.0, ya.min(yb)), pos2(body.0 + k * (body.1 - body.0), ya.max(yb))),
+            density_color(k),
         );
     }
     painter.add(egui::Shape::mesh(mesh));
@@ -531,7 +545,10 @@ fn draw_tempo_marks(painter: &Painter, map: &MinimapMap, inp: &MinimapInput, td:
 /// Texto con los cambios de tempo marcados cerca de la altura `y` del minimapa (para mostrarlo
 /// con el mouse encima), una línea por fila; `None` si no hay ninguno.
 pub fn tempo_hover_text(map: &MinimapMap, inp: &MinimapInput, y: f32) -> Option<String> {
-    let td = inp.timing?;
+    if !inp.tempo_marks {
+        return None;
+    }
+    let td = inp.timing;
     let (a, b) = (map.p_of(y - TEMPO_HOVER_PX), map.p_of(y + TEMPO_HOVER_PX));
     let (lo, hi) = (a.min(b), a.max(b));
     let marks: Vec<(i32, SegKind)> = tempo_marks(td).into_iter().filter(|&(row, _)| (lo..=hi).contains(&axis(inp, row))).collect();
@@ -566,6 +583,7 @@ pub fn tempo_hover_text(map: &MinimapMap, inp: &MinimapInput, y: f32) -> Option<
 mod tests {
     use super::*;
     use crate::simfile::timing::{BpmSeg, ScrollSeg, SpeedSeg, StopSeg};
+    use crate::simfile::timing::ROWS_PER_BEAT;
 
     #[test]
     fn marca_solo_los_cambios() {
@@ -605,7 +623,9 @@ mod tests {
             selection: None,
             density: false,
             scale: Some(10.0),
-            timing: Some(&td),
+            timing: &td,
+            tempo_marks: true,
+            nav_view: None,
         };
         // 10 px por beat: el compás 2 (beat 8) está en y = 80 y el stop (beat 9) en y = 90.
         let m = MinimapMap { lo: 0.0, hi: 16.0, ..map(16.0, 10.0, 0.0) };
@@ -614,8 +634,8 @@ mod tests {
         let both = tempo_hover_text(&MinimapMap { scale: 1.0, ..m }, &inp, 8.5).unwrap();
         assert_eq!(both.lines().count(), 2, "{}", both);
         assert!(tempo_hover_text(&m, &inp, 40.0).is_none());
-        let sin_timing = MinimapInput { timing: None, ..inp };
-        assert!(tempo_hover_text(&m, &sin_timing, 81.0).is_none());
+        let sin_marcas = MinimapInput { tempo_marks: false, ..inp };
+        assert!(tempo_hover_text(&m, &sin_marcas, 81.0).is_none());
     }
 
     fn map(content_units: f64, scale: f64, offset: f64) -> MinimapMap {
@@ -670,6 +690,45 @@ mod tests {
         assert!(m.cursor_for_pointer(500.0, view, 11.0) >= 30.0);
         // Sin vista, el eje es el del chart.
         assert_eq!(axis_range((0.0, 300.0), None, 5.0), (0.0, 300.0));
+    }
+
+    #[test]
+    fn densidad_en_notas_por_segundo_sin_picos_en_los_warps() {
+        // Una nota por beat a 120 BPM = 2 notas por segundo; un warp de 4 beats en el beat 32.
+        let td = TimingData {
+            bpms: vec![BpmSeg { row: 0, bpm: 120.0 }],
+            warps: vec![crate::simfile::timing::WarpSeg { row: 32 * ROWS_PER_BEAT, beats: 4.0 }],
+            ..Default::default()
+        };
+        let table = TimingTable::new(&td);
+        let mut chart = Chart::new(*crate::simfile::style::find("pump-single").unwrap());
+        chart.notes = (0..64).map(|b| crate::simfile::notes::Note::new(b * ROWS_PER_BEAT, (b % 5) as u8, NoteKind::Tap)).collect();
+        let inp = MinimapInput {
+            chart: &chart,
+            table: &table,
+            time_axis: false,
+            reverse: false,
+            range: (0.0, 64.0),
+            view: None,
+            nav_view: None,
+            cursor: 0.0,
+            selection: None,
+            density: true,
+            scale: None,
+            timing: &td,
+            tempo_marks: false,
+        };
+        let times = step_times(&inp);
+        // Las 3 notas dentro del warp (beats 33 a 35) no cuentan.
+        assert_eq!(times.len(), 61);
+        assert!((nps_at(&times, 5.0) - 2.0).abs() < 1e-9);
+        assert!((nps_at(&times, 5.2) - 2.0).abs() < 1e-9);
+        // Sin picos: el máximo es 3, donde la nota del inicio del warp y la que sigue al warp
+        // caen en el mismo momento (como un salto), más las dos vecinas a medio segundo.
+        let max = max_nps(&times);
+        assert!((max - 3.0).abs() < 1e-9, "{}", max);
+        assert_eq!(nps_at(&[], 1.0), 0.0);
+        assert_eq!(max_nps(&[]), 0.0);
     }
 
     #[test]
