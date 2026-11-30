@@ -38,6 +38,16 @@ Todos los cambios importantes de Step Charter. El formato sigue
     marcan en rojo en el chart, y ◀ ▶ llevan el cursor al choque anterior o siguiente. Las
     fakes no cuentan. Sirve para cualquier número de jugadores.
   - `--player N` abre viendo sólo al jugador N.
+- Convertir entre single, half-double y double: en *Nuevo chart* (Shift+N), *Copiar las notas*
+  también sirve cuando el chart actual es de otro de esos tipos, y las convierte. El chart
+  original queda como estaba. Cada nota conserva su flecha (una ↙ sigue siendo ↙):
+  - de un single a double, las notas van al pad que se elija (izquierdo o derecho);
+  - de double a single se juntan los dos pads: si dos notas caen en la misma flecha y fila
+    queda una, y un hold que pisa otra nota se recorta para terminar medio beat antes;
+  - half-double son las 6 flechas del centro del double; al pasar a half-double, las esquinas de
+    afuera (↙↖ de P1 y ↗↘ de P2) van a la misma flecha del otro pad.
+
+  El mensaje dice cuántas notas se juntaron y cuántos holds se recortaron.
 
 ## [0.5.0] - 2026-11-30
 

@@ -979,6 +979,90 @@ pub fn player_collisions(notes: &[Note]) -> Vec<(i32, u8)> {
 }
 
 // ---------------------------------------------------------------------------
+// Convertir entre single, double y half-double (pump)
+// ---------------------------------------------------------------------------
+
+/// Lo que pasó al convertir: notas que coincidían en la misma flecha (quedó una) y holds
+/// recortados porque pisaban otra nota.
+#[derive(Debug, Default, PartialEq)]
+pub struct Converted {
+    pub merged: usize,
+    pub trimmed: usize,
+}
+
+/// ¿Se pueden convertir las notas de `from` a `to` columnas? Pump single (5), half-double (6)
+/// y double (10), entre estilos distintos.
+pub fn pump_convertible(from: usize, to: usize) -> bool {
+    from != to && [5, 6, 10].contains(&from) && [5, 6, 10].contains(&to)
+}
+
+/// Columna del double (0 a 9) de una columna de pump. Half-double son las 6 del centro del
+/// double; un single va al pad izquierdo o, con `right_pad`, al derecho.
+fn to_double_col(col: usize, from: usize, right_pad: bool) -> usize {
+    match from {
+        5 => col + if right_pad { 5 } else { 0 },
+        6 => col + 2,
+        _ => col,
+    }
+}
+
+/// Columna de destino de una columna del double. Cada nota conserva su tipo de flecha: a single
+/// se juntan los dos pads, y a half-double las esquinas de afuera (↙↖ de P1, ↗↘ de P2), que no
+/// existen ahí, pasan a la misma flecha del otro pad.
+fn from_double_col(d: usize, to: usize) -> usize {
+    match to {
+        5 => d % 5,
+        6 => match d {
+            0 | 1 => d + 3,
+            8 | 9 => d - 7,
+            _ => d - 2,
+        },
+        _ => d,
+    }
+}
+
+/// Convierte notas de pump entre single, half-double y double (ver `pump_convertible`).
+/// Si dos notas caen en la misma flecha y fila queda una (la más larga), y un hold que pisa
+/// otra nota de su flecha se recorta para terminar medio beat antes, como al poner notas.
+pub fn pump_convert(notes: &[Note], from: usize, to: usize, right_pad: bool) -> Option<(Vec<Note>, Converted)> {
+    if !pump_convertible(from, to) {
+        return None;
+    }
+    let mut out: Vec<Note> = notes
+        .iter()
+        .filter(|n| (n.col as usize) < from)
+        .map(|n| {
+            let mut c = n.clone();
+            c.col = from_double_col(to_double_col(n.col as usize, from, right_pad), to) as u8;
+            c
+        })
+        .collect();
+    let mut rep = Converted::default();
+    // En la misma celda, primero la más larga: es la que queda.
+    out.sort_by_key(|n| (n.row, n.col, n.block, std::cmp::Reverse(n.end_row)));
+    let before = out.len();
+    out.dedup_by(|b, a| a.row == b.row && a.col == b.col && a.block == b.block);
+    rep.merged = before - out.len();
+    // Holds que pisan la nota siguiente de su flecha.
+    let mut next_row: std::collections::HashMap<(u8, u8), i32> = std::collections::HashMap::new();
+    for n in out.iter_mut().rev() {
+        let key = (n.col, n.block);
+        if let Some(&next) = next_row.get(&key) {
+            if n.is_long() && n.end_row >= next {
+                n.end_row = (next - HOLD_TRIM_GAP).max(n.row);
+                if n.end_row == n.row {
+                    to_tap(n);
+                }
+                rep.trimmed += 1;
+            }
+        }
+        next_row.insert(key, n.row);
+    }
+    sort_notes(&mut out);
+    Some((out, rep))
+}
+
+// ---------------------------------------------------------------------------
 // Escalar (Edit → Scale de ArrowVortex)
 // ---------------------------------------------------------------------------
 
@@ -2198,6 +2282,44 @@ mod tests {
         assert_eq!(player_collisions(&notes), vec![(0, 3), (48, 2), (60, 3), (96, 3)]);
         // Un chart de un jugador nunca choca.
         assert!(player_collisions(&[tap(0, 0), tap(0, 1), hold(0, 48, 2)]).is_empty());
+    }
+
+    #[test]
+    fn pump_style_conversion() {
+        let cols = |notes: &[Note]| notes.iter().map(|n| n.col).collect::<Vec<_>>();
+        // Una nota por columna, cada una en su fila.
+        let each = |n: usize| (0..n).map(|c| tap(c as i32 * 12, c as u8)).collect::<Vec<_>>();
+        let conv = |from: usize, to: usize, right: bool| pump_convert(&each(from), from, to, right).unwrap().0;
+        // Single → double: al pad elegido.
+        assert_eq!(cols(&conv(5, 10, false)), vec![0, 1, 2, 3, 4]);
+        assert_eq!(cols(&conv(5, 10, true)), vec![5, 6, 7, 8, 9]);
+        // Half-double → double: las 6 del centro.
+        assert_eq!(cols(&conv(6, 10, false)), vec![2, 3, 4, 5, 6, 7]);
+        // Double → half-double: ↙↖ de P1 a ↙↖ de P2 (3, 4) y ↗↘ de P2 a ↗↘ de P1 (1, 2).
+        assert_eq!(cols(&conv(10, 6, false)), vec![3, 4, 0, 1, 2, 3, 4, 5, 1, 2]);
+        // Double → single y half-double → single: cada flecha a la suya.
+        assert_eq!(cols(&conv(10, 5, false)), vec![0, 1, 2, 3, 4, 0, 1, 2, 3, 4]);
+        assert_eq!(cols(&conv(6, 5, false)), vec![2, 3, 4, 0, 1, 2]);
+        // Single → half-double: centro, ↗ y ↘ de P1 más ↙ y ↖ de P2 (el centro de P2 con el pad derecho).
+        assert_eq!(cols(&conv(5, 6, false)), vec![3, 4, 0, 1, 2]);
+        assert_eq!(cols(&conv(5, 6, true)), vec![3, 4, 5, 1, 2]);
+        // Ida y vuelta single → double → single.
+        let back = pump_convert(&conv(5, 10, true), 10, 5, false).unwrap().0;
+        assert_eq!(back, each(5));
+        // Sin conversión: mismo número de columnas o estilos que no son de pump.
+        assert!(pump_convert(&each(5), 5, 5, false).is_none());
+        assert!(pump_convert(&each(4), 4, 8, false).is_none());
+    }
+
+    #[test]
+    fn double_to_single_merges_pads() {
+        // ↙ de P1 y ↙ de P2 en la misma fila: queda una (el hold, que es más largo).
+        // El hold de P1 en ↖ pisa un ↖ de P2: se recorta medio beat antes.
+        let notes = vec![hold(0, 24, 0), tap(0, 5), hold(48, 144, 1), tap(96, 6), tap(200, 3)];
+        let (out, rep) = pump_convert(&notes, 10, 5, false).unwrap();
+        let got: Vec<(i32, i32, u8)> = out.iter().map(|n| (n.row, n.end_row, n.col)).collect();
+        assert_eq!(got, vec![(0, 24, 0), (48, 96 - HOLD_TRIM_GAP, 1), (96, 96, 1), (200, 200, 3)]);
+        assert_eq!(rep, Converted { merged: 1, trimmed: 1 });
     }
 
     #[test]
