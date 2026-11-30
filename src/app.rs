@@ -1186,11 +1186,14 @@ impl App {
     }
 
     /// Fila final: la última nota, el último cambio de tempo o el final de la música, más 2 s.
-    /// Hasta ahí llegan el cursor y el minimapa, y ahí se detiene la reproducción.
+    /// Hasta ahí llegan el cursor y el minimapa, y ahí se detiene la reproducción. Las notas que
+    /// se están poniendo con las teclas no cuentan: un hold que se alarga con la música sonando
+    /// no corre el final (y la reproducción no seguiría para siempre).
     fn end_row(&self) -> i32 {
         let (Some(chart), Some(td)) = (self.chart(), self.timing()) else { return 0 };
         let music = self.music.as_ref().map(|m| m.duration());
-        timing::end_row(chart.last_row(), td, &self.table, music)
+        let last = self.placer.as_ref().map(|p| p.last_row()).unwrap_or_else(|| chart.last_row());
+        timing::end_row(last, td, &self.table, music)
     }
 
     fn set_cursor_time(&mut self, t: f64) {
@@ -1282,9 +1285,10 @@ impl App {
             // Al detener, el cursor vuelve a la fila más cercana del snap.
             let r = self.snap_beat(self.cursor_beat);
             self.set_cursor_beat(row_to_beat(r));
+            self.apply_placing();
         } else if self.song.is_some() {
-            self.stop_placing();
-            self.held_keys.clear();
+            // Las teclas de columna que se mantienen siguen poniendo su nota: el hold crece con
+            // la música hasta soltarlas, como en ArrowVortex.
             self.audio.play(self.cursor_time);
         }
     }
@@ -2441,10 +2445,20 @@ impl App {
         true
     }
 
-    /// Recalcula las notas del chart con las que se están poniendo, hasta la fila del cursor.
+    /// Fila hasta donde llegan las notas que se están poniendo: la del cursor; con la música
+    /// sonando, la del snap más cercana (como las notas que se ponen al instante).
+    fn placing_row(&self) -> i32 {
+        if self.audio.is_playing() {
+            self.snap_beat(self.cursor_beat).clamp(0, self.end_row())
+        } else {
+            self.cursor_row()
+        }
+    }
+
+    /// Recalcula las notas del chart con las que se están poniendo, hasta `placing_row`.
     fn apply_placing(&mut self) {
         let Some(p) = self.placer.as_ref() else { return };
-        let notes = p.notes(self.cursor_row());
+        let notes = p.notes(self.placing_row());
         let Some(chart) = self.song.as_mut().and_then(|s| s.charts.get_mut(self.chart_idx)) else { return };
         if chart.notes != notes {
             chart.notes = notes;
@@ -2453,8 +2467,8 @@ impl App {
         }
     }
 
-    /// Termina de poner notas (cambio de chart, reproducción, deshacer, ventana sin foco): lo
-    /// que ya se ve en el chart queda así.
+    /// Termina de poner notas (cambio de chart, preview, deshacer, ventana sin foco): lo que ya
+    /// se ve en el chart queda así.
     fn stop_placing(&mut self) {
         self.placer = None;
     }
@@ -2463,7 +2477,7 @@ impl App {
     /// soltar la última tecla el cursor baja un snap (como en ArrowVortex: con la música en
     /// pausa, una vez por salto y desde el final del hold).
     fn release_note_key(&mut self, col: usize) {
-        let cur = self.cursor_row();
+        let cur = self.placing_row();
         if let Some(p) = self.placer.as_mut() {
             p.release(col as u8, cur);
             self.apply_placing();
@@ -4127,6 +4141,8 @@ impl App {
             let stop_at = self.preview_stop.unwrap_or(end_time).min(end_time);
             let t = self.audio.time();
             self.set_cursor_time(t.min(stop_at));
+            // Un hold que se empezó con la música en pausa sigue creciendo.
+            self.apply_placing();
             if t > stop_at {
                 self.audio.stop();
                 self.preview_stop = None;

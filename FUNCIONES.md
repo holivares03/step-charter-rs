@@ -116,7 +116,7 @@ nuevas, y en la [sección 13](#13-hoja-de-ruta), la hoja de ruta de las próxima
 
 | Función | Estado | Notas |
 |---|---|---|
-| Poner / quitar notas con el teclado | ✅ | Teclas 1–0, como ArrowVortex: la nota queda al soltar la tecla; sobre una nota, la quita; una nota en medio o al final de un hold lo recorta (medio beat antes) y un hold nuevo tapa lo que tiene adentro. Con la música sonando se ponen al instante |
+| Poner / quitar notas con el teclado | ✅ | Teclas 1–0, como ArrowVortex: la nota queda al soltar la tecla; sobre una nota, la quita; una nota en medio o al final de un hold lo recorta (medio beat antes) y un hold nuevo tapa lo que tiene adentro. Con la música sonando se ponen al instante, y un hold empezado en pausa sigue creciendo al reproducir hasta soltar la tecla |
 | Holds manteniendo la tecla y moviendo el cursor | ✅ | Hacia abajo o hacia arriba; un hold que sube dentro de otro se une con él |
 | Rolls y minas | ✅ | Shift / Alt + tecla (atajos propios) |
 | Deshacer / rehacer | ✅ | Si las notas que cambian no se ven, el cursor va a esa fila (opción en *Editar*, activada; como en ArrowVortex, los cambios de tempo no lo mueven) |

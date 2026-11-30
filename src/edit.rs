@@ -318,6 +318,11 @@ impl Placer {
         !self.keys.is_empty()
     }
 
+    /// Última fila ocupada sin contar las notas que se están poniendo (0 si no hay notas).
+    pub fn last_row(&self) -> i32 {
+        self.base.iter().map(|n| n.end_row.max(n.row)).max().unwrap_or(0)
+    }
+
     /// Se apretó la tecla de la columna `col` con el cursor en `row`:
     /// - si ahí empieza una nota, se quita (y, salvo `live` o mina, mover el cursor sin soltar
     ///   pone un hold desde ahí);
@@ -1614,6 +1619,18 @@ mod tests_poner_notas {
         p.press(2, 48, NoteKind::Tap, owner(), true);
         assert!(!p.is_active());
         assert_eq!(p.notes(0).len(), 1);
+    }
+
+    #[test]
+    fn el_final_no_cuenta_lo_que_se_esta_poniendo() {
+        let mut p = Placer::new(vec![hold(0, 96, 0)]);
+        p.press(1, 48, NoteKind::Tap, owner(), false);
+        // Mientras se mantiene la tecla, el hold que se alarga no corre el final.
+        assert_eq!(p.notes(400).iter().map(|n| n.end_row).max(), Some(400));
+        assert_eq!(p.last_row(), 96);
+        // Al soltarla, sí cuenta.
+        p.release(1, 400);
+        assert_eq!(p.last_row(), 400);
     }
 
     #[test]
