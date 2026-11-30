@@ -290,13 +290,13 @@ pequeños; al terminar una función se marca arriba y también aquí.
 
 - [x] Antes de empezar: partir `src/app.rs` en módulos (menús, teclado y mouse, ventana de
   tempo, paneles), sin cambios visibles.
-- [ ] Editar los atributos StepF2 de cada nota (fake, hidden, sudden, vanish, jugador) y ver
-  las notas especiales de StepP1 con su ícono.
 - [x] Pegar sin borrar lo que hay (*Insert Paste*, Ctrl+Shift+V).
 - [x] Cursor sin snap.
 - [x] Recuantizar.
 - [x] Co-op: ver un solo jugador y avisar cuando dos jugadores chocan.
 - [x] Convertir entre single, double y half-double.
+- Los atributos StepF2 y las notas especiales de StepP1 pasaron a la 0.9.0 (falta entender el
+  formato).
 
 ### 0.7.0 — Sincronía
 
@@ -318,6 +318,12 @@ pequeños; al terminar una función se marca arriba y también aquí.
 - [ ] Importar y exportar UCS (Andamiro).
 - [ ] Guardar `.sm` y *Guardar como* `.sm`.
 - [ ] Simfile anterior / siguiente de la carpeta (Shift+F5/F6).
+- [ ] Editar los atributos StepF2 de cada nota (fake, hidden, sudden, vanish, jugador) y ver
+  las notas especiales de StepP1 con su ícono. Antes hay que investigar el formato con StepF2
+  y StepP1 instalados: lo único documentado es la forma con barras `{tipo|atributo|fake|x}`,
+  que en la biblioteca sólo usan 3 canciones, mientras que casi todas usan la forma compacta de
+  tres caracteres (`{110}`, `{108}`, `{M08}`, `{h08}`, `{1m8}`, `{10a}`…), que no está
+  documentada en ninguna parte. Mientras tanto, esos tokens se leen y se guardan sin cambios.
 
 ### Después, hacia la 1.0
 
