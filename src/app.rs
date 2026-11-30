@@ -130,6 +130,8 @@ pub struct StartOptions {
     pub noteskin: Option<String>,
     /// `--dialog cancion|chart|nuevo|importar|acerca|registro|actualizar`: abre ese diálogo al iniciar.
     pub dialog: Option<String>,
+    /// `--player N`: en un chart co-op, ver sólo al jugador N (y ponerle las notas nuevas).
+    pub player: Option<u8>,
     /// `--snap N`: snap de N divisiones por compás (16 = 1/16, 20 = personalizado de 20avos,
     /// 0 = sin snap).
     pub snap: Option<i32>,
@@ -183,6 +185,10 @@ impl StartOptions {
                 }
                 "--dialog" => {
                     o.dialog = next.cloned();
+                    i += 1;
+                }
+                "--player" => {
+                    o.player = next.and_then(|v| v.parse().ok());
                     i += 1;
                 }
                 "--snap" => {
@@ -239,6 +245,9 @@ pub struct App {
     /// va a esa fila.
     undo_jump: bool,
     current_player: u8,
+    /// Jugador que se ve en un chart co-op (0 = todos); los demás se ven atenuados. Mientras
+    /// se ve uno, las notas nuevas van a ese jugador.
+    view_player: u8,
     show_shortcuts: bool,
     show_side: bool,
     recent: Vec<PathBuf>,
@@ -457,6 +466,7 @@ impl App {
             jump_next,
             undo_jump,
             current_player: 1,
+            view_player: 0,
             show_shortcuts: false,
             show_side: true,
             recent,
@@ -542,6 +552,9 @@ impl App {
             app.open_path(&p);
             if let Some(c) = start.chart {
                 app.select_chart(c);
+            }
+            if let Some(p) = start.player {
+                app.set_view_player(p);
             }
             if let Some(b) = start.beat {
                 app.set_cursor_beat(b);
@@ -645,8 +658,7 @@ impl App {
         self.held_keys.clear();
         self.clear_selection();
         self.refresh_player_skins();
-        let max_p = self.chart().map(|c| c.players).unwrap_or(1).max(1);
-        self.current_player = self.current_player.clamp(1, max_p);
+        self.clamp_players();
         self.rebuild_timing();
         self.set_cursor_beat(beat);
         if self.audio.is_playing() {
@@ -662,11 +674,56 @@ impl App {
         self.stop_placing();
         self.held_keys.clear();
         self.clear_selection();
-        let max_p = self.chart().map(|c| c.players).unwrap_or(1).max(1);
-        self.current_player = self.current_player.clamp(1, max_p);
+        self.clamp_players();
         self.refresh_player_skins();
         self.rebuild_timing();
         self.set_cursor_beat(beat);
+    }
+
+    /// El jugador de las notas nuevas y el que se ve no pasan de los que tiene el chart.
+    fn clamp_players(&mut self) {
+        let max_p = self.chart().map(|c| c.players).unwrap_or(1).max(1);
+        self.current_player = self.current_player.clamp(1, max_p);
+        if self.view_player > max_p || max_p <= 1 {
+            self.view_player = 0;
+        }
+    }
+
+    /// Ver sólo al jugador `p` (0 = todos). Al ver uno, las notas nuevas van a ese jugador.
+    fn set_view_player(&mut self, p: u8) {
+        let max_p = self.chart().map(|c| c.players).unwrap_or(1).max(1);
+        self.view_player = if max_p > 1 && p <= max_p { p } else { 0 };
+        if self.view_player > 0 {
+            self.current_player = self.view_player;
+        }
+    }
+
+    /// Choques entre jugadores del chart actual (ver `edit::player_collisions`); vacío si no
+    /// es co-op.
+    fn collisions(&self) -> Vec<(i32, u8)> {
+        match self.chart() {
+            Some(c) if c.players > 1 => edit::player_collisions(&c.notes),
+            _ => Vec::new(),
+        }
+    }
+
+    /// Lleva el cursor al choque siguiente (o anterior) entre jugadores.
+    fn jump_to_collision(&mut self, forward: bool) {
+        let rows: Vec<i32> = self.collisions().iter().map(|c| c.0).collect();
+        if rows.is_empty() {
+            self.msg("No hay choques entre jugadores.");
+            return;
+        }
+        let cur = self.cursor_row();
+        let target = if forward { rows.iter().copied().find(|&r| r > cur) } else { rows.iter().rev().copied().find(|&r| r < cur) };
+        // Al pasar el último (o el primero), vuelve a empezar.
+        let row = target.unwrap_or(if forward { rows[0] } else { rows[rows.len() - 1] });
+        self.jump_to_row(row);
+        let mut distinct = rows.clone();
+        distinct.dedup();
+        let k = distinct.iter().position(|&r| r == row).map(|k| k + 1).unwrap_or(0);
+        let beat = row_to_beat(row);
+        self.msg(format!("Choque {} de {}: compás {}, beat {:.2}", k, distinct.len(), (beat / 4.0).floor() as i64, beat));
     }
 
     fn rebuild_timing(&mut self) {

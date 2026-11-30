@@ -29,6 +29,15 @@ Todos los cambios importantes de Step Charter. El formato sigue
   se tocan. Una nota no se mueve si no hay una línea del snap libre entre sus vecinas o si
   tiene un stop, un label u otro cambio de tempo en su fila. Los cambios van al timing propio
   del chart y se deshacen con un solo Ctrl+Z.
+- Co-op, en el panel izquierdo:
+  - *Ver*: todos los jugadores o uno solo. Con uno, las notas de los demás se ven atenuadas y
+    las notas nuevas van a ese jugador (`/` cambia los dos a la vez).
+  - Aviso de **choques entre jugadores**: en co-op cada flecha es de un solo jugador, así que
+    choca el mismo panel en la misma fila para dos jugadores, o una nota en un panel que otro
+    jugador mantiene con un hold o un roll (también donde termina). Las notas que chocan se
+    marcan en rojo en el chart, y ◀ ▶ llevan el cursor al choque anterior o siguiente. Las
+    fakes no cuentan. Sirve para cualquier número de jugadores.
+  - `--player N` abre viendo sólo al jugador N.
 
 ## [0.5.0] - 2026-11-30
 

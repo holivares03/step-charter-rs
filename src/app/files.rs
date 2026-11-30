@@ -102,6 +102,7 @@ impl App {
         self.song = Some(song);
         self.chart_idx = first_pump;
         self.current_player = 1;
+        self.view_player = 0;
         self.rebuild_timing();
         // La canción puede estar en otro simulador con más noteskins.
         let dirs = self.compute_skin_dirs(path.as_deref());
