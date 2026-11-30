@@ -51,6 +51,11 @@ Todos los cambios importantes de Step Charter. El formato sigue
 - La barra de estado dice, al pasar el mouse por *sin guardar*, hace cuánto se hizo la última
   copia automática.
 
+- Pin en la barra de título de las ventanas (tempo, propiedades de la canción y del chart,
+  nuevo chart, atajos, registro, *Acerca de*, actualizaciones, importar noteskins), como en los
+  diálogos de ArrowVortex: una ventana fijada no se puede mover. El pin se recuerda, igual que
+  la posición de cada ventana.
+
 ### Cambiado
 - Guardar ya no escribe directamente sobre el `.ssc`: primero escribe un archivo temporal y
   después lo pone en lugar del original. Si se corta la luz o la app se cae mientras guarda,
