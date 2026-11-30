@@ -223,7 +223,8 @@ Propuestas iniciales (se pueden quitar o reordenar):
 
 - [ ] Interpretar las notas especiales de StepP1 (`h`, `p`, `Y`, `v`, `w`…) con icono y descripción.
 - [ ] Editar los atributos StepF2 de cada nota (fake, hidden, sudden, vanish, jugador).
-- [ ] Poner, mover y estirar notas con el mouse.
+- ~~Poner, mover y estirar notas con el mouse.~~ Descartada: ArrowVortex no lo tiene, los holds
+  ya se ponen y recortan con las teclas y las notas se mueven cortando y pegando.
 - [x] Co-op: reasignar el jugador de una selección (`/` con notas seleccionadas).
 - [ ] Co-op: mostrar sólo un jugador y avisar si dos jugadores chocan.
 - [ ] Importar / exportar formato UCS (Andamiro).
@@ -285,7 +286,6 @@ pequeños; al terminar una función se marca arriba y también aquí.
 
 - [x] Antes de empezar: partir `src/app.rs` en módulos (menús, teclado y mouse, ventana de
   tempo, paneles), sin cambios visibles.
-- [ ] Poner, mover y estirar notas con el mouse.
 - [ ] Editar los atributos StepF2 de cada nota (fake, hidden, sudden, vanish, jugador) y ver
   las notas especiales de StepP1 con su ícono.
 - [ ] Pegar sin borrar lo que hay (*Insert Paste*, Ctrl+Shift+V), cursor sin snap y recuantizar.
@@ -321,9 +321,10 @@ de la biblioteca.
 
 ### Al final o descartadas (poco valor para pump)
 
-Abrir `.dwi` y `.osu`, exportar notas como Lua, convertir ITG couples ↔ routine, noteskins
-propios de ArrowVortex y clásico por cuantización, estilos configurables, convertir la
-música a otros formatos y notefield de vista previa al lado.
+Poner, mover y estirar notas con el mouse (sacado de la 0.6.0 el 2026-11-30), abrir `.dwi` y
+`.osu`, exportar notas como Lua, convertir ITG couples ↔ routine, noteskins propios de
+ArrowVortex y clásico por cuantización, estilos configurables, convertir la música a otros
+formatos y notefield de vista previa al lado.
 
 ### En paralelo (PRs `chore:`)
 
