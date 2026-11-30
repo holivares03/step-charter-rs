@@ -203,6 +203,7 @@ nuevas, y en la [sección 13](#13-hoja-de-ruta), la hoja de ruta de las próxima
 - ✅ Vista de juego (Shift+G): vista por filas con `#SCROLLS` y el zoom de `#SPEEDS` según la posición, con speed y scroll actuales en la barra de estado.
 - ✅ Zonas de gimmicks sobre el chart: warps (morado), fakes (rayado), stops y delays (rojo / naranja, con su duración en la vista por tiempo), transiciones de speed (franja azul a la derecha) y scrolls (franja a la izquierda: cian > 1, verde < 1, amarillo = 0, magenta = hacia atrás).
 - ✅ Minimapa con zoom propio para *Notas* y para *Densidad* (Ctrl+rueda) y opción de ver todo el chart en pantalla.
+- ✅ Cambios de tempo en el minimapa: marcas de BPM, stops, delays y warps a la izquierda de los carriles y de speeds, scrolls y fakes a la derecha (con los tramos de scroll coloreados según el ratio y las transiciones de speed), zonas de warps, fakes, stops y delays detrás de las notas, y con el mouse quieto encima, qué cambio es y en qué compás.
 - ✅ Editor de tempo: crear o descartar el timing propio de un chart y lista de todos los segmentos con "ir" y borrar.
 - ✅ Editor junto a la caja de tempo seleccionada: valor, ×2 / ÷2, borrar, ir al beat y **mover la caja a otro beat** (ArrowVortex no permite moverla).
 - ✅ Propiedades de la canción con editor de los demás tags (los de XSanity/StepF2: `#CATEGORY`, `#SONGTYPE`…).
@@ -255,6 +256,7 @@ Propuestas iniciales (se pueden quitar o reordenar):
 - [x] Gimmicks visibles en el chart: vista de juego con speeds y scrolls, y zonas de warps, fakes, stops y delays.
 - [x] Seleccionar las cajas de BPM, scrolls, warps… en el notefield para cambiar su valor y copiarlas sin seleccionar las flechas.
 - [x] Actualizador: avisar cuando hay una versión nueva y actualizar desde la app (0.5.0).
+- [x] Ver los cambios de BPM y de gimmicks (speeds, scrolls, etc.) en el minimapa.
 
 _(Se irán agregando aquí a medida que las menciones.)_
 
