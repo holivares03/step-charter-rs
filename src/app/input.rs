@@ -13,6 +13,9 @@ use crate::simfile::notes::NoteKind;
 use crate::simfile::timing::{beat_to_row, row_to_beat, ROWS_PER_BEAT, ROWS_PER_MEASURE};
 use crate::simfile::Chart;
 
+/// Píxeles que mueve el cursor cada paso de la rueda sin snap (los mismos que ArrowVortex).
+const FREE_WHEEL_PX: f32 = 128.0;
+
 /// Rectángulo de selección con el mouse: dónde empezó (beat y x en pantalla) y las cajas de
 /// tempo que ya estaban seleccionadas si se empezó con Shift (se suman).
 pub(super) struct DragSel {
@@ -139,7 +142,8 @@ impl App {
                 self.placer = None;
             }
         }
-        if self.held_keys.release(col) && self.jump_next && !self.audio.is_playing() {
+        // Sin snap no avanza (como en ArrowVortex).
+        if self.held_keys.release(col) && self.jump_next && !self.audio.is_playing() && self.has_snap() {
             self.move_snap(1);
         }
     }
@@ -348,6 +352,9 @@ impl App {
             let mut steps = 0i32;
             let mut zoom_steps = 0i32;
             let mut scale_steps = 0i32;
+            // Sin snap, la rueda mueve el cursor libre (en pasos de la rueda, con fracciones).
+            let free = !self.has_snap();
+            let mut free_steps = 0.0f32;
             ui.input(|i| {
                 for e in &i.events {
                     if let Event::MouseWheel { unit, delta, modifiers } = e {
@@ -356,6 +363,10 @@ impl App {
                             egui::MouseWheelUnit::Line => delta.y,
                             egui::MouseWheelUnit::Page => delta.y * 4.0,
                         };
+                        if free && !modifiers.command {
+                            free_steps += d;
+                            continue;
+                        }
                         self.wheel_accum += d;
                         let whole = self.wheel_accum.trunc() as i32;
                         self.wheel_accum -= whole as f32;
@@ -378,6 +389,13 @@ impl App {
             if steps != 0 {
                 let dir = if self.view.reverse { 1 } else { -1 };
                 self.move_snap(steps * dir);
+            }
+            if free_steps != 0.0 {
+                // Como ArrowVortex: 128 px por paso de la rueda, hacia arriba en la pantalla con
+                // la rueda hacia arriba (en reverse, hacia adelante en el chart).
+                let y = layout.base_y - free_steps * FREE_WHEEL_PX;
+                let beat = layout.beat_at_y(&self.table, y);
+                self.jump_to_beat(beat);
             }
         }
         // Caja de tempo bajo el mouse: cursor de mano y ayuda (como el *tempo help* de ArrowVortex).

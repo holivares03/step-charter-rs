@@ -2,7 +2,7 @@
 
 use egui::RichText;
 
-use super::{App, Pending, AUTOSAVE_CHOICES, CUSTOM_SNAP, DEFAULT_SNAP, SNAPS};
+use super::{App, Pending, AUTOSAVE_CHOICES, CUSTOM_SNAP, DEFAULT_SNAP, NO_SNAP, SNAPS};
 use super::tempo::TempoTool;
 use crate::audio;
 use crate::edit::{self, Convert, SegKind};
@@ -410,9 +410,10 @@ impl App {
                             self.choose_skin(name, vector);
                         }
                     });
-                    ui.menu_button(format!("Snap: 1/{}", self.snap()), |ui| {
+                    ui.menu_button(self.snap_label(": "), |ui| {
+                        ui.radio_value(&mut self.snap_idx, NO_SNAP, "Sin snap").on_hover_text("El cursor y las notas van fila por fila (1/192) y la rueda mueve el cursor libre");
                         for (i, q) in SNAPS.into_iter().enumerate() {
-                            ui.radio_value(&mut self.snap_idx, i, RichText::new(format!("1/{}  ({})", q, edit::quant_name(q))).color(noteskin::quant_color(q)));
+                            ui.radio_value(&mut self.snap_idx, i + 1, RichText::new(format!("1/{}  ({})", q, edit::quant_name(q))).color(noteskin::quant_color(q)));
                         }
                         if let Some(c) = self.custom_snap {
                             ui.radio_value(&mut self.snap_idx, CUSTOM_SNAP, format!("1/{}  (personalizado)", c));
@@ -431,7 +432,7 @@ impl App {
                             ui.close_menu();
                             self.snap_idx = DEFAULT_SNAP;
                         }
-                        ui.weak("← → cambian el snap; después de 1/192 viene el personalizado, si hay uno");
+                        ui.weak("← → cambian el snap: antes de 1/4 está «sin snap» y después de 1/192, el personalizado si hay uno");
                     });
                     ui.checkbox(&mut self.show_side, "Panel lateral");
                     ui.horizontal(|ui| {

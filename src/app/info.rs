@@ -148,7 +148,7 @@ impl App {
                     ("Ctrl+O / Ctrl+S / Ctrl+Shift+S", "Abrir / Guardar / Guardar como"),
                     ("Espacio", "Reproducir / pausa"),
                     ("↑ ↓ / rueda del mouse", "Mover el cursor según el snap"),
-                    ("← →", "Cambiar snap (… 1/16, 1/20, 1/24 …; tras 1/192, el personalizado de Vista → Snap)"),
+                    ("← →", "Cambiar snap (sin snap, 1/4 … 1/16, 1/20, 1/24 … 1/192 y el personalizado de Vista → Snap)"),
                     ("Re Pág / Av Pág", "Compás anterior / siguiente"),
                     ("Shift+Re Pág / Shift+Av Pág", "Beat anterior / siguiente"),
                     ("Inicio / Fin", "Inicio / final del chart"),

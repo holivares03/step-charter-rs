@@ -219,6 +219,7 @@ pub struct FieldInput<'a> {
     pub table: &'a TimingTable,
     pub cursor_time: f64,
     pub cursor_beat: f64,
+    /// Divisiones por compás del snap (16 = 1/16); 0 = sin snap (sin líneas ni diamantes).
     pub snap: i32,
     /// Textura de los diamantes del snap.
     pub snap_icons: Option<&'a crate::noteskin::Tex>,
@@ -542,7 +543,8 @@ pub fn draw(painter: &Painter, rect: Rect, inp: &FieldInput) -> Layout {
 
     // --- Diamantes del snap ---------------------------------------------------
     // Antes que las cajas de tempo: si una cae en la fila de los receptores, queda encima.
-    if let Some(tex) = inp.snap_icons {
+    // Sin snap (0) no hay diamantes: en ArrowVortex su ícono está vacío.
+    if let Some(tex) = inp.snap_icons.filter(|_| inp.snap > 0) {
         draw_snap_diamonds(painter, &lay, tex, inp.snap);
     }
 
