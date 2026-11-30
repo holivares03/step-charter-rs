@@ -95,6 +95,9 @@ Todos los cambios importantes de Step Charter. El formato sigue
   - Con la música sonando, las teclas ponen (o quitan) notas al instante en el snap más
     cercano, como en ArrowVortex; antes no hacían nada.
   - Las teclas apretadas juntas (un salto, un bracket) son un solo paso de deshacer.
+  - Si se mantiene la tecla y se empieza a reproducir (Espacio), la nota ya no se cancela: el
+    hold sigue creciendo con la música hasta soltar la tecla (termina en la fila del snap más
+    cercana), como en ArrowVortex.
 - El cursor y el minimapa podían pasar varios segundos del punto donde termina la reproducción:
   el final se redondeaba al compás siguiente, como en ArrowVortex, y con BPM lentos un compás
   dura mucho (en D5 de *Rolling Christmas*, a 17,75 BPM, la reproducción terminaba en 1:41 y el
