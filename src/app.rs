@@ -419,6 +419,9 @@ pub struct App {
     exe_path: Option<PathBuf>,
     /// Lanzar la app otra vez al cerrarla.
     restart_on_exit: bool,
+    /// Abrir el editor junto a la caja de tempo al seleccionar una sola (el *Selection Tempo
+    /// Editor* de ArrowVortex; se guarda).
+    tempo_box_auto: bool,
 }
 
 fn setup_fonts(ctx: &egui::Context) {
@@ -509,6 +512,7 @@ impl App {
 
         let autosave_min = cc.storage.and_then(|st| eframe::get_value::<u32>(st, "autosave_min")).unwrap_or(AUTOSAVE_DEFAULT_MIN);
         let update_check = cc.storage.and_then(|st| eframe::get_value::<bool>(st, "update_check")).unwrap_or(true);
+        let tempo_box_auto = cc.storage.and_then(|st| eframe::get_value::<bool>(st, "tempo_box_editor")).unwrap_or(true);
         let exe_path = std::env::current_exe().ok();
         if let Some(exe) = &exe_path {
             crate::update::cleanup_old(exe);
@@ -614,6 +618,7 @@ impl App {
             update_progress: Arc::new(AtomicU64::new(0)),
             exe_path,
             restart_on_exit: false,
+            tempo_box_auto,
         };
         if let Some(e) = autosave_error {
             app.msg(e);
@@ -2883,7 +2888,7 @@ impl App {
     fn tempo_box_editor(&mut self, ctx: &egui::Context) {
         let mut actions: Vec<TempoAction> = Vec::new();
         let target = match (&self.selection, self.tempo_sel.as_slice(), &self.drag_start) {
-            (None, [one], None) => Some(*one),
+            (None, [one], None) if self.tempo_box_auto => Some(*one),
             _ => None,
         };
         let rect = target.and_then(|(k, r)| self.layout.as_ref()?.boxes.iter().find(|b| b.kind == k && b.row == r).map(|b| b.rect));
@@ -2972,6 +2977,14 @@ impl App {
                         if let Some(p) = open {
                             ui.close_menu();
                             self.request(Pending::Open(p));
+                        }
+                        if !self.recent.is_empty() {
+                            ui.separator();
+                            if ui.button("Limpiar lista").clicked() {
+                                ui.close_menu();
+                                self.recent.clear();
+                                self.msg("Lista de recientes vacía");
+                            }
                         }
                     });
                     ui.separator();
@@ -3214,6 +3227,8 @@ impl App {
                         ui.close_menu();
                         self.show_tempo = true;
                     }
+                    ui.checkbox(&mut self.tempo_box_auto, "Abrir el editor al seleccionar una caja de tempo")
+                        .on_hover_text("Al seleccionar una sola caja (BPM, stop, scroll…) se abre a su lado su editor, como el Selection Tempo Editor de ArrowVortex. Desactivado, la caja se edita en el editor de tempo (Shift+T).");
                     ui.separator();
                     let has_sel = self.selection.is_some();
                     let mut tool: Option<TempoTool> = None;
@@ -3298,8 +3313,19 @@ impl App {
                     ui.checkbox(&mut self.view.show_gimmick_zones, "Mostrar zonas de gimmicks (warps, fakes, stops, speeds, scrolls)");
                     ui.checkbox(&mut self.view.reverse, "Reverse scroll (Shift+R)");
                     ui.checkbox(&mut self.view.show_waveform, "Mostrar waveform");
+                    ui.checkbox(&mut self.view.show_notes, "Mostrar notas")
+                        .on_hover_text("Ocultarlas sirve para sincronizar mirando sólo el waveform y las líneas de beat");
                     ui.checkbox(&mut self.view.show_beat_lines, "Mostrar líneas de beat");
                     ui.checkbox(&mut self.view.show_tempo, "Mostrar cambios de tempo");
+                    ui.menu_button("Barra de estado", |ui| {
+                        for (on, name) in self.view.status.entries() {
+                            ui.checkbox(on, name);
+                        }
+                        ui.separator();
+                        if ui.button("Mostrar todo").clicked() {
+                            self.view.status = notefield::StatusItems::default();
+                        }
+                    });
                     ui.checkbox(&mut self.view.show_background, "Mostrar fondo");
                     ui.checkbox(&mut self.view.color_players, "Color por jugador (co-op)");
                     ui.menu_button("Noteskin", |ui| {
@@ -3395,6 +3421,11 @@ impl App {
                     ui.separator();
                     ui.add(egui::Slider::new(&mut self.view.zoom, 10.0..=3000.0).logarithmic(true).text("Zoom"));
                     ui.add(egui::Slider::new(&mut self.view.note_scale, 0.3..=2.5).text("Tamaño de notas"));
+                    if ui.button("Restablecer el zoom y el tamaño de las notas").clicked() {
+                        let d = ViewSettings::default();
+                        self.view.zoom = d.zoom;
+                        self.view.note_scale = d.note_scale;
+                    }
                     ui.add(egui::Slider::new(&mut self.view.receptor_offset, 20.0..=600.0).text("Posición receptores"));
                     ui.add(egui::Slider::new(&mut self.view.background_alpha, 0.0..=1.0).text("Opacidad del fondo"));
                 });
@@ -3438,6 +3469,11 @@ impl App {
                     let mut speed = self.audio.speed() * 100.0;
                     if ui.add(egui::Slider::new(&mut speed, 10.0..=300.0).text("Velocidad %")).changed() {
                         self.audio.set_speed(speed / 100.0);
+                    }
+                    if ui.button("Restablecer volumen y velocidad").on_hover_text("Volumen y velocidad al 100 % y sin silencio").clicked() {
+                        self.audio.set_volume(1.0);
+                        self.audio.set_muted(false);
+                        self.audio.set_speed(1.0);
                     }
                 });
                 ui.menu_button("Ayuda", |ui| {
@@ -3660,49 +3696,71 @@ impl App {
                 let sep = |ui: &mut egui::Ui| {
                     ui.separator();
                 };
-                if let Some(c) = self.chart() {
+                let show = self.view.status;
+                if let Some(c) = self.chart().filter(|_| show.chart) {
                     ui.label(RichText::new(c.display_name()).color(style_color(c)));
                     sep(ui);
                 }
-                let q = self.snap();
-                ui.label(RichText::new(format!("Snap 1/{}", q)).color(noteskin::quant_color(q)));
-                sep(ui);
+                if show.snap {
+                    let q = self.snap();
+                    ui.label(RichText::new(format!("Snap 1/{}", q)).color(noteskin::quant_color(q)));
+                    sep(ui);
+                }
                 if let Some(td) = self.timing() {
                     let row = self.cursor_row();
-                    ui.label(format!("BPM {:.3}", td.bpm_at_row(row)));
-                    sep(ui);
-                    let measure = row.div_euclid(ROWS_PER_MEASURE);
-                    let beat_in = (self.cursor_beat - measure as f64 * 4.0).max(0.0);
-                    ui.label(format!("Compás {} · beat {:.3}", measure, beat_in));
-                    sep(ui);
-                    ui.label(format!("Fila {}", row));
-                    sep(ui);
-                }
-                ui.label(format!("Tiempo {}", fmt_time(self.cursor_time)));
-                sep(ui);
-                if self.view.time_based {
-                    ui.label("Vista: tiempo");
-                } else if self.view.apply_scrolls {
-                    ui.label("Vista: juego");
-                    let scroll = self.scroll_map.ratio_at(self.cursor_beat);
-                    let speed = if self.view.apply_speeds { self.scroll_map.speed_at(self.cursor_beat, self.cursor_time) } else { 1.0 };
-                    let color = |v: f64| if (v - 1.0).abs() < 1e-6 { Color32::from_gray(170) } else { Color32::from_rgb(110, 220, 240) };
-                    if self.view.apply_speeds {
-                        ui.label(RichText::new(format!("Speed {}x", fmt_ratio(speed))).color(color(speed)));
+                    if show.bpm {
+                        ui.label(format!("BPM {:.3}", td.bpm_at_row(row)));
+                        sep(ui);
                     }
-                    ui.label(RichText::new(format!("Scroll {}x", fmt_ratio(scroll))).color(color(scroll)));
-                } else {
-                    ui.label("Vista: filas");
+                    if show.beat {
+                        let measure = row.div_euclid(ROWS_PER_MEASURE);
+                        let beat_in = (self.cursor_beat - measure as f64 * 4.0).max(0.0);
+                        ui.label(format!("Compás {} · beat {:.3}", measure, beat_in));
+                        sep(ui);
+                    }
+                    if show.row {
+                        ui.label(format!("Fila {}", row));
+                        sep(ui);
+                    }
                 }
-                sep(ui);
-                if self.audio.muted() {
-                    ui.label(RichText::new(format!("Vol {:.0}% (silencio)", self.audio.volume() * 100.0)).color(Color32::from_rgb(240, 180, 80)));
-                    ui.label(format!("Vel {:.0}%", self.audio.speed() * 100.0));
-                } else {
-                    ui.label(format!("Vol {:.0}%  Vel {:.0}%", self.audio.volume() * 100.0, self.audio.speed() * 100.0));
+                if show.time {
+                    ui.label(format!("Tiempo {}", fmt_time(self.cursor_time)));
+                    sep(ui);
+                }
+                if show.mouse {
+                    if let Some(txt) = self.mouse_position_text(ctx) {
+                        ui.label(RichText::new(txt).color(Color32::from_gray(170)));
+                        sep(ui);
+                    }
+                }
+                if show.view {
+                    if self.view.time_based {
+                        ui.label("Vista: tiempo");
+                    } else if self.view.apply_scrolls {
+                        ui.label("Vista: juego");
+                        let scroll = self.scroll_map.ratio_at(self.cursor_beat);
+                        let speed = if self.view.apply_speeds { self.scroll_map.speed_at(self.cursor_beat, self.cursor_time) } else { 1.0 };
+                        let color = |v: f64| if (v - 1.0).abs() < 1e-6 { Color32::from_gray(170) } else { Color32::from_rgb(110, 220, 240) };
+                        if self.view.apply_speeds {
+                            ui.label(RichText::new(format!("Speed {}x", fmt_ratio(speed))).color(color(speed)));
+                        }
+                        ui.label(RichText::new(format!("Scroll {}x", fmt_ratio(scroll))).color(color(scroll)));
+                    } else {
+                        ui.label("Vista: filas");
+                    }
+                    sep(ui);
+                }
+                // El silencio se avisa siempre.
+                if show.audio || self.audio.muted() {
+                    if self.audio.muted() {
+                        ui.label(RichText::new(format!("Vol {:.0}% (silencio)", self.audio.volume() * 100.0)).color(Color32::from_rgb(240, 180, 80)));
+                        ui.label(format!("Vel {:.0}%", self.audio.speed() * 100.0));
+                    } else {
+                        ui.label(format!("Vol {:.0}%  Vel {:.0}%", self.audio.volume() * 100.0, self.audio.speed() * 100.0));
+                    }
                 }
                 let (b, n) = self.audio.ticks_enabled();
-                if b || n {
+                if show.ticks && (b || n) {
                     sep(ui);
                     ui.label(format!("Ticks:{}{}", if b { " beat" } else { "" }, if n { " notas" } else { "" }));
                 }
@@ -3740,6 +3798,20 @@ impl App {
                 self.update_status_item(ui);
             });
         });
+    }
+
+    /// "Mouse: compás 3 · beat 1.500 · 00:12.345" si el mouse está sobre el notefield.
+    fn mouse_position_text(&self, ctx: &egui::Context) -> Option<String> {
+        self.song.as_ref()?;
+        let pos = ctx.pointer_hover_pos()?;
+        let layout = self.layout.as_ref()?;
+        if !layout.rect.contains(pos) {
+            return None;
+        }
+        let beat = layout.beat_at_y(&self.table, pos.y).max(0.0);
+        let row = beat_to_row(beat);
+        let measure = row.div_euclid(ROWS_PER_MEASURE);
+        Some(format!("Mouse: compás {} · beat {:.3} · {}", measure, beat - measure as f64 * 4.0, fmt_time(self.table.time_at_beat(beat))))
     }
 
     /// Minimapa a la derecha: todo el chart, recuadro de la vista y navegación con el mouse.
@@ -4216,6 +4288,7 @@ impl eframe::App for App {
         eframe::set_value(storage, "undo_jump", &self.undo_jump);
         eframe::set_value(storage, "autosave_min", &self.autosave_min);
         eframe::set_value(storage, "update_check", &self.update_check);
+        eframe::set_value(storage, "tempo_box_editor", &self.tempo_box_auto);
     }
 
     /// Cierre normal (después de guardar o descartar los cambios): se borra la copia

@@ -29,6 +29,15 @@ Todos los cambios importantes de Step Charter. El formato sigue
 - `step-charter --actualizar` busca e instala la última versión sin abrir la ventana, y
   `--dialog actualizar` abre la ventana de actualizaciones al iniciar.
 - Cada Release publica también el SHA-256 de su `.zip` (archivo `.sha256` y en las notas).
+- Detalles de ArrowVortex que faltaban:
+  - *Archivo → Recientes → Limpiar lista*.
+  - *Vista → Restablecer el zoom y el tamaño de las notas*.
+  - *Audio → Restablecer volumen y velocidad* (al 100 % y sin silencio).
+  - *Vista → Mostrar notas*: ocultarlas sirve para sincronizar mirando sólo el waveform.
+  - *Tempo → Abrir el editor al seleccionar una caja de tempo* (el *Selection Tempo Editor*):
+    se puede desactivar y se recuerda.
+  - La barra de estado muestra la posición del mouse (compás, beat y tiempo) cuando está sobre
+    el notefield, y *Vista → Barra de estado* elige qué se ve. El silencio se avisa siempre.
 
 ### Agregado
 - Autoguardado: mientras haya cambios sin guardar, cada 2 minutos se guarda una copia aparte

@@ -8,7 +8,7 @@ La lista de ArrowVortex sale de los menús, diálogos, atajos y textos de ArrowV
 tiene la versión actual lo dice en las notas. Al final están los extras propios y las ideas
 nuevas, y en la [sección 13](#13-hoja-de-ruta), la hoja de ruta de las próximas versiones.
 
-**Resumen de paridad con ArrowVortex:** 84 ✅ · 10 🟡 · 32 ❌ (126 funciones)
+**Resumen de paridad con ArrowVortex:** 90 ✅ · 7 🟡 · 29 ❌ (126 funciones)
 
 ---
 
@@ -24,7 +24,7 @@ nuevas, y en la [sección 13](#13-hoja-de-ruta), la hoja de ruta de las próxima
 | Guardar `.ssc` | ✅ | Sin pérdidas; `.bak` del original la primera vez |
 | Guardar `.sm` | ❌ | |
 | Guardar como | 🟡 | Sólo a `.ssc` |
-| Archivos recientes | 🟡 | Falta "Limpiar lista" |
+| Archivos recientes | ✅ | Con *Limpiar lista* |
 | Cerrar archivo | ✅ | |
 | Simfile anterior / siguiente de la carpeta (Shift+F5/F6) | ❌ | |
 | Convertir la música a `.ogg` (oggenc2) | ❌ | |
@@ -75,7 +75,7 @@ nuevas, y en la [sección 13](#13-hoja-de-ruta), la hoja de ruta de las próxima
 | Vista por filas (X-mod) | ✅ | |
 | Zoom | ✅ | |
 | Escala de las notas | ✅ | |
-| Restablecer el zoom | ❌ | Zoom y tamaño de las notas se ajustan con deslizadores en *Vista* (como el diálogo de zoom de ArrowVortex), pero no hay un comando para volver al valor inicial |
+| Restablecer el zoom | ✅ | *Vista → Restablecer el zoom y el tamaño de las notas*; también hay deslizadores en *Vista* (como el diálogo de zoom de ArrowVortex) |
 | Reverse scroll | ✅ | |
 | Posición de los receptores | 🟡 | Sólo la vertical |
 | Líneas de beat y números de compás | ✅ | Respeta las time signatures |
@@ -92,10 +92,10 @@ nuevas, y en la [sección 13](#13-hoja-de-ruta), la hoja de ruta de las próxima
 | Chart preview (vista como en el juego) | ✅ | Vista de juego (Shift+G): `#SCROLLS` y `#SPEEDS` como en StepMania 5; al reproducir, los stops congelan y los warps saltan |
 | Notefield de vista previa al lado (C-mod, X-mod o variable con los speeds) | ❌ | La vista de juego reemplaza al notefield principal; no hay un segundo panel. De la versión actual de ArrowVortex |
 | Minimapa (notas / densidad) | ✅ | Panel derecho a escala fija que se desplaza con el chart; click/arrastre para navegar, rueda por compás, Ctrl+rueda para zoom (Shift+M) |
-| Barra de estado (chart, snap, BPM, fila, beat, compás, posición del mouse, tiempo, modo, scroll, speed) | 🟡 | Se ve todo menos la posición del mouse (speed y scroll, sólo en la vista de juego) y no se puede elegir qué mostrar. Posición del mouse, scroll y speed son de la versión actual de ArrowVortex |
+| Barra de estado (chart, snap, BPM, fila, beat, compás, posición del mouse, tiempo, modo, scroll, speed) | ✅ | *Vista → Barra de estado* elige qué se ve; la posición del mouse (compás, beat y tiempo) aparece con el mouse sobre el notefield; speed y scroll, en la vista de juego. Posición del mouse, scroll y speed son de la versión actual de ArrowVortex |
 | Brillo de receptores al pasar las notas | ✅ | También destellan en cada beat al reproducir |
 | Notas en warps / fakes marcadas | ✅ | Se dibujan atenuadas |
-| Mostrar / ocultar las notas | ❌ | |
+| Mostrar / ocultar las notas | ✅ | *Vista → Mostrar notas* (se recuerda) |
 
 ## 6. Cursor y navegación
 
@@ -156,7 +156,7 @@ nuevas, y en la [sección 13](#13-hoja-de-ruta), la hoja de ruta de las próxima
 | Sync mode: cerrar el chart y sincronizar sólo con la música y el tempo | ❌ | |
 | Convertir la selección en stop / stutter | ✅ | Menú *Tempo* y editor de tempo; el stutter no desfasa lo que sigue |
 | Seleccionar segmentos de tempo por tipo | ✅ | *Editar → Seleccionar cambios de tempo*, dentro de la región o en todo el chart; también con el mouse (clic, Shift+clic, rectángulo) |
-| Abrir el editor al seleccionar una sola caja de tempo, como opción (*Selection Tempo Editor*) | 🟡 | Se abre siempre; no se puede desactivar. De la versión actual de ArrowVortex |
+| Abrir el editor al seleccionar una sola caja de tempo, como opción (*Selection Tempo Editor*) | ✅ | *Tempo → Abrir el editor al seleccionar una caja de tempo* (se recuerda). De la versión actual de ArrowVortex |
 | Copiar / pegar datos de tempo | ✅ | Ctrl+C / Ctrl+V con cajas de tempo seleccionadas (solas o con notas, también entre ventanas) y menú *Tempo* |
 | Tempo breakdown / stream breakdown (copiar al portapapeles) | ❌ | |
 | Lista de labels: ir a cada uno y copiarlos al portapapeles (*Labels…*) | ❌ | De la versión actual de ArrowVortex |
@@ -170,7 +170,7 @@ nuevas, y en la [sección 13](#13-hoja-de-ruta), la hoja de ruta de las próxima
 | Volumen | ✅ | |
 | Silenciar (mute) | ✅ | Tecla M o *Audio → Silenciar la música*: como en ArrowVortex, calla sólo la música (los ticks siguen sonando) y cambiar el volumen quita el silencio |
 | Velocidad de reproducción | ✅ | |
-| Restablecer volumen y velocidad (al 100 %) | ❌ | Hay deslizadores en *Audio* y Shift+flechas (±5 %), pero no un comando para volver al 100 % |
+| Restablecer volumen y velocidad (al 100 %) | ✅ | *Audio → Restablecer volumen y velocidad* (también quita el silencio) |
 | Tick de beat / tick de notas | ✅ | Sonidos sintetizados |
 | Ajuste de latencia de los ticks (tickOffsetMs) | ✅ | *Audio → Latencia de los ticks*, de −500 a 500 ms, se oye al momento y se guarda (en ArrowVortex sólo se cambia en `settings.txt`) |
 
@@ -185,7 +185,7 @@ nuevas, y en la [sección 13](#13-hoja-de-ruta), la hoja de ruta de las próxima
 | Ventana de atajos (F1) | ✅ | |
 | Acerca de (versión, créditos y licencia) | ✅ | *Ayuda → Acerca de Step Charter*, con el enlace al repositorio y la carpeta de datos |
 | Atajos configurables (`shortcuts.txt`) | ❌ | |
-| Ajustes guardados entre sesiones | ✅ | Vista, recientes, snap, volumen, latencia de los ticks, noteskin, minimapa, avanzar al poner una nota, ir al cambio al deshacer, intervalo del autoguardado y buscar actualizaciones al abrir |
+| Ajustes guardados entre sesiones | ✅ | Vista, recientes, snap, volumen, latencia de los ticks, noteskin, minimapa, avanzar al poner una nota, ir al cambio al deshacer, intervalo del autoguardado, buscar actualizaciones al abrir, notas visibles, elementos de la barra de estado y abrir el editor de la caja de tempo |
 | Diálogos fijables (pin) y su posición guardada | ❌ | |
 
 ---
@@ -275,7 +275,7 @@ pequeños; al terminar una función se marca arriba y también aquí.
   SHA-256 (que `release.yml` lo publique) y reemplazar el `.exe`.
 - [x] Ventana *Acerca de* (versión, créditos, licencia, buscar actualizaciones) e historial de
   mensajes (F2).
-- [ ] Detalles de ArrowVortex: limpiar recientes, restablecer el zoom, restablecer volumen y
+- [x] Detalles de ArrowVortex: limpiar recientes, restablecer el zoom, restablecer volumen y
   velocidad, mostrar u ocultar las notas, opción para no abrir el editor al seleccionar una
   caja de tempo y la posición del mouse en la barra de estado.
 
