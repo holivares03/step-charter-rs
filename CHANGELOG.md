@@ -6,6 +6,13 @@ Todos los cambios importantes de Step Charter. El formato sigue
 
 ## [Sin publicar]
 
+### Agregado
+- *Vista → Tamaño de la interfaz*: agranda los menús, las ventanas, los paneles, la barra de
+  estado y los mensajes, de 100 % (el de antes) a 150 %: el texto y los controles que van con él
+  (botones, casillas, márgenes). Se elige entre 100, 110, 120, 130, 140 y 150 % o se escribe
+  otro valor, y se recuerda. El notefield y el minimapa no cambian: para eso está el tamaño de
+  las notas (Ctrl + / Ctrl −). `--interfaz N` abre con la interfaz al N %.
+
 ## [0.6.0] - 2026-12-01
 
 Edición para pump: pegar sin borrar (*Insert Paste*), cursor sin snap, recuantizar al snap sin

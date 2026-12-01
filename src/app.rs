@@ -4,7 +4,7 @@
 //! y mouse), `menus`, `panels` (panel izquierdo, barra de estado, minimapa y notefield),
 //! `selection` (selección, portapapeles y transformaciones), `tempo` (edición de tempo),
 //! `noteskins`, `dialogs` (canción y charts), `info` (atajos, registro y *Acerca de*),
-//! `updates` y `skins_import`.
+//! `updates`, `skins_import` y `appearance` (tamaño de la interfaz).
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -27,6 +27,7 @@ use crate::simfile::timing::{self, beat_to_row, row_to_beat, ScrollMap, TimingDa
 use crate::simfile::{self, Chart, Song, Tag};
 use crate::snap;
 
+mod appearance;
 mod dialogs;
 mod files;
 mod info;
@@ -137,6 +138,8 @@ pub struct StartOptions {
     pub snap: Option<i32>,
     /// `--simular-error`: falla a propósito en el primer cuadro, para probar el aviso de errores.
     pub simulate_crash: bool,
+    /// `--interfaz N`: tamaño de la interfaz en porcentaje (100 a 150).
+    pub ui_percent: Option<f32>,
 }
 
 impl StartOptions {
@@ -193,6 +196,10 @@ impl StartOptions {
                 }
                 "--snap" => {
                     o.snap = next.and_then(|v| v.parse().ok());
+                    i += 1;
+                }
+                "--interfaz" => {
+                    o.ui_percent = next.and_then(|v| v.trim_end_matches('%').parse().ok());
                     i += 1;
                 }
                 "--simular-error" => o.simulate_crash = true,
@@ -335,6 +342,8 @@ pub struct App {
     /// Abrir el editor junto a la caja de tempo al seleccionar una sola (el *Selection Tempo
     /// Editor* de ArrowVortex; se guarda).
     tempo_box_auto: bool,
+    /// Tamaño de la interfaz aplicado a egui (se vuelve a aplicar cuando `view.ui_scale` cambia).
+    applied_ui_scale: f32,
 }
 
 fn setup_fonts(ctx: &egui::Context) {
@@ -412,6 +421,10 @@ impl App {
 
         let mut view = view;
         view.migrate();
+        if let Some(p) = start.ui_percent {
+            view.ui_scale = p / 100.0;
+        }
+        view.ui_scale = appearance::clamp_ui_scale(view.ui_scale);
         let autosave_min = cc.storage.and_then(|st| eframe::get_value::<u32>(st, "autosave_min")).unwrap_or(AUTOSAVE_DEFAULT_MIN);
         let update_check = cc.storage.and_then(|st| eframe::get_value::<bool>(st, "update_check")).unwrap_or(true);
         let tempo_box_auto = cc.storage.and_then(|st| eframe::get_value::<bool>(st, "tempo_box_editor")).unwrap_or(true);
@@ -523,6 +536,7 @@ impl App {
             restart_on_exit: false,
             tempo_box_auto,
             pinned,
+            applied_ui_scale: 0.0,
         };
         if let Some(e) = autosave_error {
             app.msg(e);
@@ -1042,6 +1056,11 @@ impl App {
 impl App {
     /// Un cuadro de la app: entrada, reproducción, paneles y ventanas.
     fn frame(&mut self, ctx: &egui::Context) {
+        if self.view.ui_scale != self.applied_ui_scale {
+            self.view.ui_scale = appearance::clamp_ui_scale(self.view.ui_scale);
+            appearance::apply_ui_scale(ctx, self.view.ui_scale);
+            self.applied_ui_scale = self.view.ui_scale;
+        }
         self.poll_loaders(ctx);
         if std::mem::take(&mut self.simulate_crash) {
             panic!("error simulado con --simular-error");
