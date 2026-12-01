@@ -585,11 +585,11 @@ impl App {
             }
 
             let Some(song) = self.song.as_ref() else {
-                painter.text(rect.center(), egui::Align2::CENTER_CENTER, "Arrastra un .ssc aquí o pulsa Ctrl+O", egui::FontId::proportional(20.0), Color32::from_gray(140));
+                painter.text(rect.center(), egui::Align2::CENTER_CENTER, "Arrastra un .ssc aquí o pulsa Ctrl+O", egui::FontId::proportional(20.0 * self.view.text_scale), Color32::from_gray(140));
                 return;
             };
             let Some(chart) = song.charts.get(self.chart_idx) else {
-                painter.text(rect.center(), egui::Align2::CENTER_CENTER, "Esta canción no tiene charts: «+ Nuevo» en el panel izquierdo (Shift+N)", egui::FontId::proportional(20.0), Color32::from_gray(140));
+                painter.text(rect.center(), egui::Align2::CENTER_CENTER, "Esta canción no tiene charts: «+ Nuevo» en el panel izquierdo (Shift+N)", egui::FontId::proportional(20.0 * self.view.text_scale), Color32::from_gray(140));
                 return;
             };
             let input = FieldInput {
@@ -620,10 +620,11 @@ impl App {
             // Mensajes temporales.
             let now = Instant::now();
             self.messages.retain(|(t, _)| now.duration_since(*t).as_secs_f32() < 4.0);
+            let s = self.view.text_scale;
             let mut y = rect.top() + 8.0;
             for (_, m) in &self.messages {
-                painter.text(egui::pos2(rect.right() - 10.0, y), egui::Align2::RIGHT_TOP, m, egui::FontId::proportional(14.0), Color32::from_rgb(230, 230, 160));
-                y += 18.0;
+                painter.text(egui::pos2(rect.right() - 10.0, y), egui::Align2::RIGHT_TOP, m, egui::FontId::proportional(14.0 * s), Color32::from_rgb(230, 230, 160));
+                y += 18.0 * s;
             }
             if !self.messages.is_empty() {
                 ctx.request_repaint_after(std::time::Duration::from_millis(250));

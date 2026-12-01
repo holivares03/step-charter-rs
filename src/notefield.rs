@@ -76,6 +76,8 @@ pub struct ViewSettings {
     /// Marcar en el minimapa los cambios de BPM y de gimmicks (stops, delays, warps, fakes,
     /// speeds y scrolls).
     pub minimap_tempo: bool,
+    /// Tamaño del texto de la interfaz (1 = el de egui; de 1 a 2). Ver `app::appearance`.
+    pub text_scale: f32,
 }
 
 impl ViewSettings {
@@ -143,6 +145,7 @@ impl Default for ViewSettings {
             minimap_density_scale: 4.0,
             minimap_density_fit: false,
             minimap_tempo: true,
+            text_scale: 1.0,
         }
     }
 }

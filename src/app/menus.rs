@@ -3,6 +3,7 @@
 use egui::RichText;
 
 use super::{App, Pending, AUTOSAVE_CHOICES, CUSTOM_SNAP, DEFAULT_SNAP, NO_SNAP, SNAPS};
+use super::appearance;
 use super::tempo::TempoTool;
 use crate::audio;
 use crate::edit::{self, Convert, SegKind};
@@ -337,6 +338,25 @@ impl App {
                     }
                 });
                 ui.menu_button("Vista", |ui| {
+                    ui.menu_button(format!("Tamaño del texto: {}", appearance::text_scale_label(self.view.text_scale)), |ui| {
+                        ui.weak("Menús, ventanas, paneles y barra de estado. El notefield no cambia: para eso está el tamaño de las notas.");
+                        ui.separator();
+                        for p in appearance::TEXT_SCALE_PRESETS {
+                            let label = if p == 1.0 { format!("{} (normal)", appearance::text_scale_label(p)) } else { appearance::text_scale_label(p) };
+                            if ui.radio((self.view.text_scale - p).abs() < 0.001, label).clicked() {
+                                self.view.text_scale = p;
+                            }
+                        }
+                        ui.horizontal(|ui| {
+                            ui.label("Otro:");
+                            let mut pct = (self.view.text_scale * 100.0).round() as i32;
+                            let (min, max) = ((appearance::TEXT_SCALE_MIN * 100.0) as i32, (appearance::TEXT_SCALE_MAX * 100.0) as i32);
+                            if ui.add(egui::DragValue::new(&mut pct).range(min..=max).suffix(" %")).on_hover_text("De 100 % a 200 %").changed() {
+                                self.view.text_scale = pct as f32 / 100.0;
+                            }
+                        });
+                    });
+                    ui.separator();
                     ui.checkbox(&mut self.view.time_based, "Vista basada en tiempo (Shift+V)");
                     let mut game = self.view.apply_scrolls && !self.view.time_based;
                     if ui

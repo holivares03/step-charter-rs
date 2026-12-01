@@ -27,7 +27,9 @@ escrito en Rust y **basado profundamente en [ArrowVortex](https://github.com/uvc
   StepMania 5. Se dibujan también time signatures, tickcounts, combos, speeds, scrolls,
   fakes y labels.
 - **Vista**: por tiempo (como ArrowVortex) o por filas, zoom, tamaño de notas, reverse,
-  waveform, fondo de la canción y compases según las time signatures.
+  waveform, fondo de la canción y compases según las time signatures. El texto de los menús,
+  las ventanas, los paneles y la barra de estado se agranda en *Vista → Tamaño del texto* (de
+  100 % a 200 %).
 - **Minimapa** a la derecha (Shift+M), en modo notas o densidad: escala fija que se desplaza
   con el chart (como en ArrowVortex), recuadro de la parte visible, click o arrastre para
   navegar, rueda para avanzar de compás en compás y Ctrl+rueda para el zoom (cada modo guarda el suyo).
@@ -110,7 +112,8 @@ cargo build --release
 target\release\step-charter.exe [archivo.ssc | audio.ogg] [--chart N] [--beat B] [--view time|rows|game]
     [--select A:B] [--mirror h|v|hv] [--tempo] [--select-tempo tipo|todos]
     [--minimap notas|densidad] [--noteskin nombre]
-    [--dialog cancion|chart|nuevo|importar|acerca|registro|actualizar] [--snap N (0 = sin snap)] [--player N] [--simular-error]
+    [--dialog cancion|chart|nuevo|importar|acerca|registro|actualizar] [--snap N (0 = sin snap)] [--player N] [--texto 100..200]
+    [--simular-error]
 target\release\step-charter.exe --actualizar     (busca e instala la última versión)
 ```
 
