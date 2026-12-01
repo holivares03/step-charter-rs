@@ -372,6 +372,11 @@ pub struct App {
     side_min_w: f32,
     /// Ancho mínimo del panel del minimapa: el del minimapa completo (ver `panels`).
     minimap_min_w: f32,
+    /// Los paneles izquierdo y del minimapa van pegados a su ancho mínimo (así abren, para dejarle
+    /// al notefield todo el espacio) hasta que el usuario los ensancha; al volver a angostarlos
+    /// hasta el mínimo se pegan de nuevo (ver `panels::stuck_to_min`).
+    side_stick: bool,
+    minimap_stick: bool,
 }
 
 fn setup_fonts(ctx: &egui::Context) {
@@ -572,6 +577,8 @@ impl App {
             show_theme_colors: false,
             side_min_w: panels::SIDE_MIN_W,
             minimap_min_w: panels::MINIMAP_MIN_W,
+            side_stick: true,
+            minimap_stick: true,
         };
         if let Some(e) = autosave_error {
             app.msg(e);

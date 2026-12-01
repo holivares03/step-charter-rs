@@ -32,6 +32,10 @@ Todos los cambios importantes de Step Charter. El formato sigue
   carriles se achicaban hasta la mitad (en single) o un cuarto (en double) de su ancho. El
   mínimo depende del número de columnas del chart y de si se marcan los cambios de tempo, y no
   corta las pestañas *Notas / Densidad*.
+- Los paneles izquierdo y del minimapa abren en su ancho mínimo, así el notefield tiene todo el
+  espacio posible, y lo siguen cuando cambia (al pasar de un single a un double, o con otro
+  tamaño de la interfaz). Si ensanchas uno, queda como lo dejes hasta que lo vuelvas a angostar
+  hasta el mínimo; al abrir la app vuelven al mínimo.
 - *Atajos de teclado* (F1): la lista se recorre con la rueda cuando no cabe en la pantalla
   (antes se salía por abajo, sobre todo con la interfaz agrandada) y las descripciones largas
   pasan a dos líneas en vez de estirar la ventana. El editor de tempo también se recorre con la

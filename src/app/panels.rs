@@ -13,6 +13,20 @@ use crate::simfile::style::Game;
 use crate::simfile::timing::{beat_to_row, row_to_beat, ScrollMap, ROWS_PER_MEASURE};
 use crate::simfile::SimFormat;
 
+/// Olvida el ancho guardado de un panel: egui usa entonces su `default_width`, que es el mínimo.
+/// Así un panel pegado al mínimo abre en el mínimo y lo sigue cuando cambia (otro chart, otro
+/// tamaño de la interfaz).
+fn forget_width(ctx: &egui::Context, id: egui::Id) {
+    ctx.data_mut(|d| d.remove::<egui::containers::panel::PanelState>(id));
+}
+
+/// Si un panel queda pegado a su mínimo después de este cuadro: sí mientras mida el mínimo con
+/// que se dibujó (también si el usuario lo angostó hasta ahí, o si el mínimo creció hasta su
+/// ancho); no si el usuario lo ensanchó.
+fn stuck_to_min(width: f32, min: f32) -> bool {
+    width <= min + 1.0
+}
+
 /// Ancho mínimo del panel izquierdo sin canción abierta (el de egui por defecto).
 pub(super) const SIDE_MIN_W: f32 = 96.0;
 /// Ancho mínimo y máximo del panel del minimapa (el mínimo real es el del minimapa completo:
@@ -39,12 +53,20 @@ impl App {
         // cada cuadro y se aplica en el siguiente (crece con el tamaño de la interfaz).
         let mut need = 0.0f32;
         let mut inner_w = 0.0f32;
-        let panel = egui::SidePanel::left("side").resizable(true).default_width(310.0).min_width(self.side_min_w).show(ctx, |ui| {
+        let min_w = self.side_min_w;
+        let id = egui::Id::new("side");
+        if self.side_stick {
+            forget_width(ctx, id);
+        }
+        let panel = egui::SidePanel::left(id).resizable(true).default_width(min_w).min_width(min_w).show(ctx, |ui| {
             egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
                 inner_w = ui.max_rect().width();
                 let Some(song) = self.song.as_ref() else {
                     ui.add_space(8.0);
-                    ui.heading(crate::APP_NAME);
+                    // Sin canción, el mínimo es el del título entero (o 200 px, para que el texto de
+                    // abajo no quede en una columna angosta).
+                    let title = ui.add(egui::Label::new(RichText::new(crate::APP_NAME).heading()).extend());
+                    need = title.rect.width().max(200.0 * self.view.ui_scale);
                     ui.label("Abre un archivo .ssc o .sm con Ctrl+O, desde Archivo → Recientes, o arrastrándolo a la ventana.");
                     return;
                 };
@@ -342,6 +364,7 @@ impl App {
         // Mínimo = la fila más ancha más lo que ocupan los márgenes del panel y del scroll.
         let extra = (panel.response.rect.width() - inner_w).max(0.0);
         self.side_min_w = if need > 0.0 { (need + extra).ceil() } else { SIDE_MIN_W };
+        self.side_stick = stuck_to_min(panel.response.rect.width(), min_w);
     }
 
     pub(super) fn status_bar(&mut self, ctx: &egui::Context) {
@@ -479,9 +502,13 @@ impl App {
         let mut need = 0.0f32;
         let mut inner_w = 0.0f32;
         let min_w = self.minimap_min_w;
-        let panel = egui::SidePanel::right("minimap")
+        let id = egui::Id::new("minimap");
+        if self.minimap_stick {
+            forget_width(ctx, id);
+        }
+        let panel = egui::SidePanel::right(id)
             .resizable(true)
-            .default_width(110.0)
+            .default_width(min_w)
             .width_range(min_w..=MINIMAP_MAX_W.max(min_w))
             .frame(egui::Frame::default().fill(Color32::from_rgb(14, 14, 18)).inner_margin(egui::Margin::same(2)))
             .show(ctx, |ui| {
@@ -617,6 +644,7 @@ impl App {
             });
         let extra = (panel.response.rect.width() - inner_w).max(0.0);
         self.minimap_min_w = (need + extra).ceil().max(MINIMAP_MIN_W);
+        self.minimap_stick = stuck_to_min(panel.response.rect.width(), min_w);
     }
 
     pub(super) fn central(&mut self, ctx: &egui::Context) {
