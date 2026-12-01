@@ -3,7 +3,7 @@
 
 use egui::RichText;
 
-use super::{App, UndoEntry, fmt_beats, text_input_active, window_pin};
+use super::{App, fmt_beats, text_input_active, window_pin};
 use crate::edit::{self, SegKind, SegValue, TempoClip};
 use crate::notefield;
 use crate::simfile::timing::{beat_to_row, row_to_beat, TimingData, ROWS_PER_BEAT};
@@ -16,8 +16,6 @@ enum TempoAction {
     Move(SegKind, i32, i32),
     Tool(TempoTool),
     Jump(i32),
-    /// Volver al timing de la canción (descarta el propio del chart).
-    DropOwn,
     /// Insertar (filas > 0) o borrar (filas < 0) en el cursor; `true` = en todos los charts.
     InsertRows(i32, bool),
 }
@@ -316,18 +314,6 @@ impl App {
                     changed = true;
                 }
                 TempoAction::Tool(tool) => self.tempo_tool(tool),
-                TempoAction::DropOwn => {
-                    let idx = self.chart_idx;
-                    let Some(song) = self.song.as_ref() else { continue };
-                    let prev = song.charts.get(idx).map(|c| c.timing.clone());
-                    let Some(prev) = prev else { continue };
-                    self.push_entry(UndoEntry::Timing { chart: Some(idx), timing: prev });
-                    let song = self.song.as_mut().unwrap();
-                    song.charts[idx].timing = None;
-                    self.tempo_sel.clear();
-                    self.tempo_edit_active = true;
-                    changed = true;
-                }
                 TempoAction::Move(k, from, to) => {
                     let Some(td) = self.timing() else { continue };
                     let mut probe = td.clone();
@@ -408,24 +394,8 @@ impl App {
                     ui.label("Esta canción no tiene charts.");
                     return;
                 };
-                let own = chart.timing.is_some();
                 let td = song.chart_timing(self.chart_idx);
                 ui.label(RichText::new(format!("Gimmicks y cambios de tempo de {}", chart.display_name())).strong());
-                if own {
-                    ui.horizontal_wrapped(|ui| {
-                        ui.weak("Este chart tiene su propio timing.");
-                        if ui
-                            .small_button("Volver al timing de la canción")
-                            .on_hover_text("Descarta los gimmicks y cambios de tempo de este chart y vuelve a usar los de la canción (Ctrl+Z lo deshace)")
-                            .clicked()
-                        {
-                            actions.push(TempoAction::DropOwn);
-                        }
-                    });
-                } else {
-                    ui.weak("Usa el timing de la canción: al cambiar algo aquí se le crea uno propio y el cambio queda sólo en este chart.");
-                }
-                ui.small("El offset y el BPM inicial de la canción (para todos los charts) se editan en el panel izquierdo.");
                 ui.separator();
 
                 ui.label(format!("En el cursor: beat {:.3}  (fila {})", row_to_beat(row), row));

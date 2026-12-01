@@ -67,8 +67,7 @@ escrito en Rust y **basado profundamente en [ArrowVortex](https://github.com/uvc
   timing de la canción, se le crea uno propio.
 - **Editor de tempo** (Shift+T): BPM, stops, delays y warps en el cursor y los segmentos de
   StepMania 5 (compás, ticks, combo, speed, scroll, fakes y labels) del chart actual, lista de
-  todos los segmentos, volver al timing de la canción, e insertar o borrar beats en el cursor
-  (en este chart o en todos).
+  todos los segmentos e insertar o borrar beats en el cursor (en este chart o en todos).
 - **Herramientas de tempo** (menú *Tempo*): cambio de BPM límite (Ctrl+B), convertir la
   selección en stop o en stutter, y copiar y pegar cambios de tempo.
 - **Cajas de tempo seleccionables**: con un clic en una caja (BPM, stop, scroll, label…) se

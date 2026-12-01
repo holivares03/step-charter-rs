@@ -13,6 +13,13 @@ Todos los cambios importantes de Step Charter. El formato sigue
   otro valor, y se recuerda. El notefield y el minimapa no cambian: para eso está el tamaño de
   las notas (Ctrl + / Ctrl −). `--interfaz N` abre con la interfaz al N %.
 
+### Eliminado
+- Editor de tempo (Shift+T): el botón *Volver al timing de la canción*, que borraba de una vez
+  todos los gimmicks y cambios de tempo del chart (para quitarlos, se borran como cualquier
+  cambio de tempo), y los textos de arriba sobre el timing propio del chart y sobre dónde se
+  editan el offset y el BPM inicial. El panel izquierdo sigue diciendo si el chart tiene timing
+  propio.
+
 ## [0.6.0] - 2026-12-01
 
 Edición para pump: pegar sin borrar (*Insert Paste*), cursor sin snap, recuantizar al snap sin
