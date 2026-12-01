@@ -1,5 +1,6 @@
-//! Tema de la interfaz (*Vista → Tema*): oscuro (el de siempre), claro, el de Windows o uno
-//! personalizado con el color de fondo y el de acento.
+//! Tema de la interfaz (*Vista → Tema*): oscuro (el de siempre), claro, el de Windows, seis
+//! temas con nombre (cuatro oscuros y dos claros) o uno personalizado con el color de fondo y el
+//! de acento.
 //!
 //! El tema cambia los `Visuals` de egui (fondos, texto, botones, selección) y la [`Palette`], que
 //! junta los colores con significado que egui no tiene (errores, avisos, *sin guardar*, el color
@@ -83,6 +84,73 @@ pub fn theme_label(theme: UiTheme) -> &'static str {
         UiTheme::Light => "Claro",
         UiTheme::System => "El de Windows",
         UiTheme::Custom => "Personalizado",
+        UiTheme::Slate => "Pizarra Ejecutiva",
+        UiTheme::Forest => "Bosque Nocturno",
+        UiTheme::Amber => "Grafito y Ámbar",
+        UiTheme::Indigo => "Índigo Profundo",
+        UiTheme::Paper => "Papel Tinta",
+        UiTheme::Sand => "Arena Suave",
+    }
+}
+
+/// Los temas con nombre, en el orden del menú: primero los oscuros.
+pub const PRESETS: [UiTheme; 6] = [UiTheme::Slate, UiTheme::Forest, UiTheme::Amber, UiTheme::Indigo, UiTheme::Paper, UiTheme::Sand];
+
+/// Para qué es cada tema con nombre (tooltip del menú).
+pub fn preset_hint(theme: UiTheme) -> &'static str {
+    match theme {
+        UiTheme::Slate => "Profesional: azul cobalto sobre gris pizarra",
+        UiTheme::Forest => "Calma y flujo: verde menta sobre verde casi negro",
+        UiTheme::Amber => "Energía cálida: ámbar sobre grafito",
+        UiTheme::Indigo => "Creativo y moderno: violeta sobre índigo oscuro",
+        UiTheme::Paper => "Minimalista clásico: azul real sobre blanco",
+        UiTheme::Sand => "Cálido, tipo papel: ocre sobre blanco arena",
+        _ => "",
+    }
+}
+
+/// Colores de un tema con nombre.
+#[derive(Clone, Copy, Debug)]
+pub struct ThemeColors {
+    /// Fondo de los paneles, la barra de menús y la de estado (el 60 % de la pantalla).
+    pub bg: Color32,
+    /// Ventanas, menús y tooltips (30 %).
+    pub surface: Color32,
+    /// Acento (10 %): selección, enlaces, botón apretado.
+    pub accent: Color32,
+    /// Texto principal.
+    pub text: Color32,
+}
+
+/// Muestra del fondo, la superficie y el acento de un tema, en tres cuadritos.
+pub fn swatches(ui: &mut egui::Ui, c: &ThemeColors) {
+    let s = (ui.spacing().interact_size.y * 0.6).round();
+    let border = ui.visuals().widgets.noninteractive.bg_stroke.color;
+    ui.add_space(4.0);
+    ui.spacing_mut().item_spacing.x = 2.0;
+    for col in [c.bg, c.surface, c.accent] {
+        let (r, _) = ui.allocate_exact_size(egui::vec2(s, s), egui::Sense::hover());
+        ui.painter().rect(r, 2.0, col, egui::Stroke::new(1.0f32, border), egui::StrokeKind::Inside);
+    }
+}
+
+/// Los colores de un tema con nombre (`None` para los demás).
+pub fn preset_colors(theme: UiTheme) -> Option<ThemeColors> {
+    const fn hex(v: u32) -> Color32 {
+        Color32::from_rgb((v >> 16) as u8, (v >> 8) as u8, v as u8)
+    }
+    // El texto sobre el acento de cada tema (blanco, o casi negro en Bosque y Grafito) no se usa:
+    // egui pinta el texto destacado (`strong`) con el color del botón apretado, así que ese color
+    // tiene que leerse sobre el fondo, y el botón apretado lleva el texto principal.
+    let c = |bg, surface, accent, text| Some(ThemeColors { bg: hex(bg), surface: hex(surface), accent: hex(accent), text: hex(text) });
+    match theme {
+        UiTheme::Slate => c(0x121417, 0x1C2026, 0x3B82F6, 0xF3F4F6),
+        UiTheme::Forest => c(0x0F1714, 0x182420, 0x10B981, 0xECFDF5),
+        UiTheme::Amber => c(0x161618, 0x222226, 0xF59E0B, 0xF4F4F5),
+        UiTheme::Indigo => c(0x13111C, 0x1E1B2E, 0xA855F7, 0xF5F3FF),
+        UiTheme::Paper => c(0xF8FAFC, 0xFFFFFF, 0x2563EB, 0x0F172A),
+        UiTheme::Sand => c(0xFAF8F5, 0xFFFFFF, 0xD97706, 0x292524),
+        _ => None,
     }
 }
 
@@ -97,14 +165,70 @@ pub fn apply_theme(ctx: &egui::Context, (theme, bg, accent): ThemeKey) {
         UiTheme::Dark => ThemePreference::Dark,
         UiTheme::Light => ThemePreference::Light,
         UiTheme::System => ThemePreference::System,
-        UiTheme::Custom => {
-            let v = custom_visuals(rgb(bg), rgb(accent));
+        _ => {
+            let v = match preset_colors(theme) {
+                Some(c) => preset_visuals(&c),
+                None => custom_visuals(rgb(bg), rgb(accent)),
+            };
             let t = if v.dark_mode { Theme::Dark } else { Theme::Light };
             ctx.set_visuals_of(t, v);
             t.into()
         }
     };
     ctx.set_theme(pref);
+}
+
+/// Los `Visuals` de un tema con nombre. Los paneles van con el fondo y las ventanas y los menús
+/// con la superficie; los botones, las líneas y las filas alternas se alejan de la superficie
+/// hacia el color del texto. Las etiquetas usan el texto principal un poco atenuado (los botones
+/// y lo que está bajo el mouse, entero). El botón apretado y la selección van con tonos del
+/// acento mezclado con la superficie, para que el texto (y el color de cada tipo de chart) se siga
+/// leyendo encima.
+pub fn preset_visuals(c: &ThemeColors) -> Visuals {
+    let dark = is_dark(c.bg);
+    let mut v = if dark { Visuals::dark() } else { Visuals::light() };
+    let on = |t: f32| mix(c.surface, c.text, t);
+    let line = on(if dark { 0.16 } else { 0.18 });
+
+    v.panel_fill = c.bg;
+    v.window_fill = c.surface;
+    v.faint_bg_color = on(0.035);
+    v.extreme_bg_color = if dark { mix(c.bg, Color32::BLACK, 0.4) } else { on(0.045) };
+    v.code_bg_color = on(0.12);
+    v.window_stroke.color = line;
+
+    let w = &mut v.widgets;
+    w.noninteractive.bg_fill = c.surface;
+    w.noninteractive.weak_bg_fill = c.surface;
+    w.noninteractive.bg_stroke.color = line;
+    w.noninteractive.fg_stroke.color = mix(c.text, c.bg, 0.18);
+    w.inactive.bg_fill = on(if dark { 0.10 } else { 0.07 });
+    w.inactive.weak_bg_fill = w.inactive.bg_fill;
+    w.inactive.fg_stroke.color = mix(c.text, c.surface, 0.08);
+    w.hovered.bg_fill = on(if dark { 0.16 } else { 0.12 });
+    w.hovered.weak_bg_fill = w.hovered.bg_fill;
+    w.hovered.bg_stroke.color = mix(c.accent, c.surface, 0.25);
+    w.hovered.fg_stroke.color = c.text;
+    // Este color es también el del texto destacado (`strong_text_color`): el texto principal.
+    w.active.bg_fill = mix(c.accent, c.surface, 0.45);
+    w.active.weak_bg_fill = w.active.bg_fill;
+    w.active.bg_stroke.color = c.accent;
+    w.active.fg_stroke.color = c.text;
+    w.open.bg_fill = on(0.07);
+    w.open.weak_bg_fill = w.open.bg_fill;
+    w.open.bg_stroke.color = line;
+    w.open.fg_stroke.color = c.text;
+
+    if dark {
+        v.selection.bg_fill = mix(c.accent, c.bg, 0.6);
+        v.selection.stroke.color = mix(c.accent, c.text, 0.6);
+    } else {
+        v.selection.bg_fill = mix(c.accent, c.surface, 0.8);
+        v.selection.stroke.color = mix(c.accent, c.text, 0.5);
+    }
+    v.hyperlink_color = with_contrast(c.accent, c.bg, c.text, 3.5);
+    v.text_cursor.stroke.color = c.accent;
+    v
 }
 
 /// Los `Visuals` del tema personalizado. Un fondo oscuro parte de los de egui oscuros y uno
@@ -170,11 +294,15 @@ pub fn custom_visuals(bg: Color32, accent: Color32) -> Visuals {
 /// que también salen en la interfaz (el del snap, los de los cambios de tempo), pensados para
 /// fondo oscuro: con el tema oscuro no cambian.
 pub fn readable(color: Color32, visuals: &Visuals) -> Color32 {
-    let bg = visuals.panel_fill;
     let ink = if visuals.dark_mode { Color32::WHITE } else { Color32::BLACK };
+    with_contrast(color, visuals.panel_fill, ink, 3.0)
+}
+
+/// `color` acercado a `ink` lo justo para contrastar al menos `min` con `bg`.
+fn with_contrast(color: Color32, bg: Color32, ink: Color32, min: f32) -> Color32 {
     let mut c = color;
     let mut t = 0.0;
-    while contrast(c, bg) < 3.0 && t < 1.0 {
+    while contrast(c, bg) < min && t < 1.0 {
         t += 0.05;
         c = mix(color, ink, t);
     }
@@ -230,7 +358,7 @@ impl App {
         let win = pinned_window(ctx, title, pin).open(&mut open).collapsible(false).resizable(false).show(ctx, |ui| {
             ui.set_max_width(text_w);
             if self.view.theme != UiTheme::Custom {
-                ui.label(format!("Ahora usas el tema {}. Estos colores son los del tema personalizado.", theme_label(self.view.theme).to_lowercase()));
+                ui.label(format!("Ahora usas el tema «{}». Estos colores son los del tema personalizado.", theme_label(self.view.theme)));
                 if ui.button("Usar el tema personalizado").clicked() {
                     self.view.theme = UiTheme::Custom;
                 }
@@ -307,6 +435,7 @@ mod tests {
             assert_eq!(v.panel_fill, bg);
             let text = v.widgets.noninteractive.fg_stroke.color;
             assert!(contrast(text, bg) >= 4.5, "texto sobre {:?}: contraste {:.2}", bg, contrast(text, bg));
+            assert!(contrast(v.strong_text_color(), bg) >= 4.5, "texto destacado sobre {:?}", bg);
             let button = v.widgets.inactive;
             assert!(contrast(button.fg_stroke.color, button.bg_fill) >= 4.5, "botón sobre {:?}", bg);
             assert!(contrast(v.selection.stroke.color, v.selection.bg_fill) >= 3.0, "selección sobre {:?}", bg);
@@ -322,6 +451,32 @@ mod tests {
             assert_eq!(readable(c, &dark), c, "1/{}", q);
             assert!(contrast(readable(c, &light), light.panel_fill) >= 3.0, "1/{} en el tema claro", q);
         }
+    }
+
+    #[test]
+    fn temas_con_nombre_legibles() {
+        for (i, t) in PRESETS.into_iter().enumerate() {
+            let c = preset_colors(t).unwrap();
+            let v = preset_visuals(&c);
+            let name = theme_label(t);
+            assert_eq!(v.dark_mode, i < 4, "{}", name);
+            assert_eq!((v.panel_fill, v.window_fill), (c.bg, c.surface), "{}", name);
+            let label = v.widgets.noninteractive.fg_stroke.color;
+            for (fondo, bg) in [("fondo", c.bg), ("superficie", c.surface)] {
+                assert!(contrast(label, bg) >= 4.5, "{}: texto sobre el {}", name, fondo);
+                assert!(contrast(v.strong_text_color(), bg) >= 4.5, "{}: texto destacado sobre el {}", name, fondo);
+                for (what, col) in colors(palette(&v)) {
+                    assert!(contrast(col, bg) >= 3.5, "{}: {} sobre el {} ({:.2})", name, what, fondo, contrast(col, bg));
+                }
+            }
+            let b = v.widgets.inactive;
+            assert!(contrast(b.fg_stroke.color, b.bg_fill) >= 4.5, "{}: botón", name);
+            let a = v.widgets.active;
+            assert!(contrast(a.fg_stroke.color, a.bg_fill) >= 3.0, "{}: botón apretado", name);
+            assert!(contrast(v.selection.stroke.color, v.selection.bg_fill) >= 3.0, "{}: selección", name);
+            assert!(contrast(v.hyperlink_color, c.bg) >= 3.5, "{}: enlaces", name);
+        }
+        assert!(preset_colors(UiTheme::Dark).is_none() && preset_colors(UiTheme::Custom).is_none());
     }
 
     #[test]

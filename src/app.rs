@@ -141,7 +141,8 @@ pub struct StartOptions {
     pub simulate_crash: bool,
     /// `--interfaz N`: tamaño de la interfaz en porcentaje (100 a 150).
     pub ui_percent: Option<f32>,
-    /// `--tema oscuro|claro|windows|personalizado`: abre con ese tema.
+    /// `--tema oscuro|claro|windows|personalizado|pizarra|bosque|grafito|indigo|papel|arena`:
+    /// abre con ese tema.
     pub theme: Option<UiTheme>,
 }
 
@@ -211,6 +212,12 @@ impl StartOptions {
                         Some("claro") | Some("light") => Some(UiTheme::Light),
                         Some("windows") | Some("sistema") | Some("system") => Some(UiTheme::System),
                         Some("personalizado") | Some("custom") => Some(UiTheme::Custom),
+                        Some("pizarra") => Some(UiTheme::Slate),
+                        Some("bosque") => Some(UiTheme::Forest),
+                        Some("grafito") | Some("ambar") | Some("ámbar") => Some(UiTheme::Amber),
+                        Some("indigo") | Some("índigo") => Some(UiTheme::Indigo),
+                        Some("papel") => Some(UiTheme::Paper),
+                        Some("arena") => Some(UiTheme::Sand),
                         _ => None,
                     };
                     i += 1;

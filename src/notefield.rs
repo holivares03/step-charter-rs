@@ -96,6 +96,15 @@ pub enum UiTheme {
     System,
     /// Fondo y acento elegidos por el usuario (`theme_bg`, `theme_accent`).
     Custom,
+    /// Temas con nombre (colores fijos, ver `app::theme::preset_colors`). Oscuros:
+    /// Pizarra Ejecutiva, Bosque Nocturno, Grafito y Ámbar, Índigo Profundo.
+    Slate,
+    Forest,
+    Amber,
+    Indigo,
+    /// Claros: Papel Tinta, Arena Suave.
+    Paper,
+    Sand,
 }
 
 /// Colores de fábrica del tema personalizado: un fondo gris azulado oscuro y acento celeste.

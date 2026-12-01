@@ -371,6 +371,21 @@ impl App {
                         {
                             self.view.theme = UiTheme::System;
                         }
+                        for (title, presets) in [("Oscuros", &theme::PRESETS[..4]), ("Claros", &theme::PRESETS[4..])] {
+                            ui.separator();
+                            ui.weak(title);
+                            for &t in presets {
+                                ui.horizontal(|ui| {
+                                    if ui.radio(self.view.theme == t, theme::theme_label(t)).on_hover_text(theme::preset_hint(t)).clicked() {
+                                        self.view.theme = t;
+                                    }
+                                    if let Some(c) = theme::preset_colors(t) {
+                                        theme::swatches(ui, &c);
+                                    }
+                                });
+                            }
+                        }
+                        ui.separator();
                         if ui
                             .radio(self.view.theme == UiTheme::Custom, "Personalizado…")
                             .on_hover_text("Eliges el color de fondo y el de acento")

@@ -219,8 +219,10 @@ nuevas, y en la [sección 13](#13-hoja-de-ruta), la hoja de ruta de las próxima
 - ✅ Fuentes del sistema para títulos en coreano, japonés y chino.
 - ✅ Tamaño de la interfaz (*Vista → Tamaño de la interfaz*, de 100 % a 150 %): agranda los menús, las
   ventanas, los paneles y la barra de estado sin cambiar el notefield.
-- ✅ Tema (*Vista → Tema*): oscuro, claro, el de Windows o personalizado (color de fondo y de
-  acento). El notefield y el minimapa siguen oscuros con cualquiera.
+- ✅ Tema (*Vista → Tema*): oscuro, claro, el de Windows, seis temas con nombre (Pizarra
+  Ejecutiva, Bosque Nocturno, Grafito y Ámbar, Índigo Profundo, Papel Tinta y Arena Suave) o
+  personalizado (color de fondo y de acento). El notefield y el minimapa siguen oscuros con
+  cualquiera.
 - ✅ Panel con conteo de pasos, saltos, holds, rolls, minas y fakes, y avisos de lectura (colas sin hold, etc.).
 
 ## 12. Ideas para añadir
@@ -274,7 +276,7 @@ Propuestas iniciales (se pueden quitar o reordenar):
   manejar los grupos y carpetas de la biblioteca (0.10.0).
 - [ ] Discord Rich Presence: mostrar en Discord que se está charteando (opcional, en la 1.0).
 - [x] Tamaño de la interfaz configurable: menús, ventanas, paneles y barra de estado (0.7.0).
-- [x] Tema de la app: oscuro, claro, el de Windows o personalizado por color (0.7.0).
+- [x] Tema de la app: oscuro, claro, el de Windows, seis temas con nombre o personalizado por color (0.7.0).
 
 _(Se irán agregando aquí a medida que las menciones.)_
 
@@ -322,7 +324,8 @@ los colores del tema.
   menús, las ventanas, los paneles y la barra de estado. Hoy todo usa el tamaño por defecto de
   egui (12,5 px). El notefield no cambia (para eso está la escala de las notas) y
   Ctrl + / Ctrl − siguen cambiando la escala de las notas.
-- [x] Tema (*Vista → Tema*, se recuerda): oscuro (el de hoy), claro, el de Windows o
+- [x] Tema (*Vista → Tema*, se recuerda): oscuro (el de hoy), claro, el de Windows, seis temas
+  con nombre (cuatro oscuros y dos claros, con su fondo, superficie, acento y texto) o
   personalizado (se eligen el color de fondo y el de acento, y lo demás se calcula de ésos).
   Los colores fijos de los paneles, la barra de estado y las ventanas (avisos, errores, *sin
   guardar*, tipos de chart…) quedaron en una paleta con una versión para fondo oscuro y otra
