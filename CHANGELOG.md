@@ -6,6 +6,14 @@ Todos los cambios importantes de Step Charter. El formato sigue
 
 ## [Sin publicar]
 
+## [0.6.0] - 2026-12-01
+
+Edición para pump: pegar sin borrar (*Insert Paste*), cursor sin snap, recuantizar al snap sin
+desfasar las notas, co-op con un solo jugador a la vista y aviso de choques entre jugadores, y
+convertir entre single, half-double y double al crear un chart. Además, *Pump Co-op* de 2 a 5
+jugadores con los colores de Phoenix, y el chart nuevo trae los cambios de BPM del actual (los
+gimmicks, aparte).
+
 ### Agregado
 - *Editar → Pegar sin borrar* (Ctrl+Shift+V), el *Insert Paste* de ArrowVortex: pega en el
   cursor sin vaciar la región, así lo pegado se suma a las notas que ya están (por ejemplo,
@@ -348,7 +356,8 @@ Primera versión pública.
 - Reproducción sincronizada de mp3, ogg, wav y flac con volumen, velocidad y ticks.
 - Verificador de biblioteca (`--check`) y opciones de línea de comandos.
 
-[Sin publicar]: https://github.com/holivares03/step-charter-rs/compare/v0.5.0...HEAD
+[Sin publicar]: https://github.com/holivares03/step-charter-rs/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/holivares03/step-charter-rs/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/holivares03/step-charter-rs/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/holivares03/step-charter-rs/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/holivares03/step-charter-rs/compare/v0.2.0...v0.3.0
