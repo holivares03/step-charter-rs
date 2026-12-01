@@ -7,6 +7,17 @@ Todos los cambios importantes de Step Charter. El formato sigue
 ## [Sin publicar]
 
 ### Agregado
+- *Vista → Tema*: oscuro (el de siempre), claro, el de Windows (cambia solo cuando cambias el
+  de Windows), seis temas con nombre o uno personalizado. Los temas con nombre tienen su fondo,
+  su superficie (ventanas y menús), su acento y su texto: cuatro oscuros (*Pizarra Ejecutiva*,
+  *Bosque Nocturno*, *Grafito y Ámbar*, *Índigo Profundo*) y dos claros (*Papel Tinta*, *Arena
+  Suave*), con una muestra de sus colores en el menú. El personalizado usa el color de fondo y
+  el de acento que elijas en la ventana *Colores del tema*; el texto, los botones y las líneas
+  se calculan del fondo. Los colores de los avisos, los errores, *sin guardar*, el snap y los
+  tipos de chart tienen una versión para fondo claro. El notefield y el minimapa siguen oscuros
+  con cualquier tema, como en el juego. Se recuerda; `--tema` abre con un tema (`oscuro`,
+  `claro`, `windows`, `personalizado`, `pizarra`, `bosque`, `grafito`, `indigo`, `papel`,
+  `arena`).
 - *Vista → Tamaño de la interfaz*: agranda los menús, las ventanas, los paneles, la barra de
   estado y los mensajes, de 100 % (el de antes) a 150 %: el texto y los controles que van con él
   (botones, casillas, márgenes). Se elige entre 100, 110, 120, 130, 140 y 150 % o se escribe
@@ -21,6 +32,10 @@ Todos los cambios importantes de Step Charter. El formato sigue
   carriles se achicaban hasta la mitad (en single) o un cuarto (en double) de su ancho. El
   mínimo depende del número de columnas del chart y de si se marcan los cambios de tempo, y no
   corta las pestañas *Notas / Densidad*.
+- Los paneles izquierdo y del minimapa abren en su ancho mínimo, así el notefield tiene todo el
+  espacio posible, y lo siguen cuando cambia (al pasar de un single a un double, o con otro
+  tamaño de la interfaz). Si ensanchas uno, queda como lo dejes hasta que lo vuelvas a angostar
+  hasta el mínimo; al abrir la app vuelven al mínimo.
 - *Atajos de teclado* (F1): la lista se recorre con la rueda cuando no cabe en la pantalla
   (antes se salía por abajo, sobre todo con la interfaz agrandada) y las descripciones largas
   pasan a dos líneas en vez de estirar la ventana. El editor de tempo también se recorre con la

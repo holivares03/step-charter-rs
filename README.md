@@ -29,7 +29,8 @@ escrito en Rust y **basado profundamente en [ArrowVortex](https://github.com/uvc
 - **Vista**: por tiempo (como ArrowVortex) o por filas, zoom, tamaño de notas, reverse,
   waveform, fondo de la canción y compases según las time signatures. Los menús, las
   ventanas, los paneles y la barra de estado se agrandan en *Vista → Tamaño de la interfaz* (de
-  100 % a 150 %).
+  100 % a 150 %), y *Vista → Tema* elige el tema oscuro, el claro, el de Windows, uno de los
+  seis temas con nombre o uno con tus colores (el notefield y el minimapa siguen oscuros).
 - **Minimapa** a la derecha (Shift+M), en modo notas o densidad: escala fija que se desplaza
   con el chart (como en ArrowVortex), recuadro de la parte visible, click o arrastre para
   navegar, rueda para avanzar de compás en compás y Ctrl+rueda para el zoom (cada modo guarda el suyo).
@@ -111,7 +112,8 @@ cargo build --release
 target\release\step-charter.exe [archivo.ssc | audio.ogg] [--chart N] [--beat B] [--view time|rows|game]
     [--select A:B] [--mirror h|v|hv] [--tempo] [--select-tempo tipo|todos]
     [--minimap notas|densidad] [--noteskin nombre]
-    [--dialog cancion|chart|nuevo|importar|acerca|registro|atajos|actualizar] [--snap N (0 = sin snap)] [--player N] [--interfaz 100..150]
+    [--dialog cancion|chart|nuevo|importar|acerca|registro|atajos|tema|actualizar] [--snap N (0 = sin snap)] [--player N] [--interfaz 100..150]
+    [--tema oscuro|claro|windows|personalizado|pizarra|bosque|grafito|indigo|papel|arena]
     [--simular-error]
 target\release\step-charter.exe --actualizar     (busca e instala la última versión)
 ```

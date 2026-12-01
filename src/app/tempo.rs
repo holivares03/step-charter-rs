@@ -529,7 +529,7 @@ impl App {
                     .show(ctx, |ui| {
                         egui::Frame::popup(ui.style()).show(ui, |ui| {
                             ui.horizontal(|ui| {
-                                ui.label(RichText::new(kind.name()).strong().color(notefield::seg_color(kind))).on_hover_text(kind.help());
+                                ui.label(RichText::new(kind.name()).strong().color(super::theme::readable(notefield::seg_color(kind), ui.visuals()))).on_hover_text(kind.help());
                                 if let Some(v) = seg_value_editor(ui, kind, &value) {
                                     actions.push(TempoAction::Set(kind, row, v));
                                 }

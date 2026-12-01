@@ -4,7 +4,7 @@
 //! y mouse), `menus`, `panels` (panel izquierdo, barra de estado, minimapa y notefield),
 //! `selection` (selección, portapapeles y transformaciones), `tempo` (edición de tempo),
 //! `noteskins`, `dialogs` (canción y charts), `info` (atajos, registro y *Acerca de*),
-//! `updates`, `skins_import` y `appearance` (tamaño de la interfaz).
+//! `updates`, `skins_import`, `appearance` (tamaño de la interfaz) y `theme` (tema y paleta).
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -19,7 +19,7 @@ use crate::audio::{AudioData, AudioPlayer, Waveform};
 use crate::autosave;
 use crate::crash;
 use crate::edit::{self, Clip, SegKind, SegRef, Selection, TempoClip};
-use crate::notefield::{Layout, ViewSettings};
+use crate::notefield::{Layout, UiTheme, ViewSettings};
 use crate::noteskin::{self, ExternalSkin, Noteskin};
 use crate::simfile::notes::{Note, NoteKind};
 use crate::simfile::style::PlayerMode;
@@ -38,6 +38,7 @@ mod panels;
 mod selection;
 mod skins_import;
 mod tempo;
+mod theme;
 mod updates;
 
 use input::{DragSel, HeldKeys};
@@ -129,7 +130,7 @@ pub struct StartOptions {
     pub minimap: Option<String>,
     /// `--noteskin <nombre>`: noteskin importado o del simulador a usar ("" = integrado).
     pub noteskin: Option<String>,
-    /// `--dialog cancion|chart|nuevo|importar|acerca|registro|atajos|actualizar`: abre ese diálogo al iniciar.
+    /// `--dialog cancion|chart|nuevo|importar|acerca|registro|atajos|tema|actualizar`: abre ese diálogo al iniciar.
     pub dialog: Option<String>,
     /// `--player N`: en un chart co-op, ver sólo al jugador N (y ponerle las notas nuevas).
     pub player: Option<u8>,
@@ -140,6 +141,9 @@ pub struct StartOptions {
     pub simulate_crash: bool,
     /// `--interfaz N`: tamaño de la interfaz en porcentaje (100 a 150).
     pub ui_percent: Option<f32>,
+    /// `--tema oscuro|claro|windows|personalizado|pizarra|bosque|grafito|indigo|papel|arena`:
+    /// abre con ese tema.
+    pub theme: Option<UiTheme>,
 }
 
 impl StartOptions {
@@ -200,6 +204,22 @@ impl StartOptions {
                 }
                 "--interfaz" => {
                     o.ui_percent = next.and_then(|v| v.trim_end_matches('%').parse().ok());
+                    i += 1;
+                }
+                "--tema" => {
+                    o.theme = match next.map(|v| v.to_lowercase()).as_deref() {
+                        Some("oscuro") | Some("dark") => Some(UiTheme::Dark),
+                        Some("claro") | Some("light") => Some(UiTheme::Light),
+                        Some("windows") | Some("sistema") | Some("system") => Some(UiTheme::System),
+                        Some("personalizado") | Some("custom") => Some(UiTheme::Custom),
+                        Some("pizarra") => Some(UiTheme::Slate),
+                        Some("bosque") => Some(UiTheme::Forest),
+                        Some("grafito") | Some("ambar") | Some("ámbar") => Some(UiTheme::Amber),
+                        Some("indigo") | Some("índigo") => Some(UiTheme::Indigo),
+                        Some("papel") => Some(UiTheme::Paper),
+                        Some("arena") => Some(UiTheme::Sand),
+                        _ => None,
+                    };
                     i += 1;
                 }
                 "--simular-error" => o.simulate_crash = true,
@@ -344,10 +364,21 @@ pub struct App {
     tempo_box_auto: bool,
     /// Tamaño de la interfaz aplicado a egui (se vuelve a aplicar cuando `view.ui_scale` cambia).
     applied_ui_scale: f32,
+    /// Tema aplicado a egui (se vuelve a aplicar cuando cambia el tema o sus colores).
+    applied_theme: Option<theme::ThemeKey>,
+    /// Ventana *Colores del tema* (tema personalizado).
+    show_theme_colors: bool,
     /// Ancho mínimo del panel izquierdo: el de su fila de botones más ancha (ver `panels`).
     side_min_w: f32,
     /// Ancho mínimo del panel del minimapa: el del minimapa completo (ver `panels`).
     minimap_min_w: f32,
+    /// Los paneles izquierdo y del minimapa van pegados a su ancho mínimo (así abren, para dejarle
+    /// al notefield todo el espacio) hasta que el usuario los ensancha; al volver a angostarlos
+    /// hasta el mínimo se pegan de nuevo (ver `panels::stuck_to_min`).
+    side_stick: bool,
+    minimap_stick: bool,
+    /// Ancho de las pestañas *Notas / Densidad* (del cuadro anterior), para centrarlas.
+    minimap_tabs_w: f32,
 }
 
 fn setup_fonts(ctx: &egui::Context) {
@@ -389,15 +420,16 @@ fn fmt_ratio(v: f64) -> String {
     if s == "-0" { "0".into() } else { s.to_string() }
 }
 
-fn style_color(chart: &Chart) -> Color32 {
+/// Color del tipo de chart en el panel izquierdo y en las propiedades del chart.
+fn style_color(chart: &Chart, pal: &theme::Palette) -> Color32 {
     if chart.players > 1 || chart.style.mode != PlayerMode::Single {
-        return Color32::from_rgb(240, 190, 60);
+        return pal.multi;
     }
     match chart.style.short {
-        "S" => Color32::from_rgb(240, 110, 80),
-        "D" => Color32::from_rgb(90, 200, 110),
-        "HD" => Color32::from_rgb(200, 130, 230),
-        _ => Color32::from_rgb(170, 170, 170),
+        "S" => pal.single,
+        "D" => pal.double,
+        "HD" => pal.half_double,
+        _ => pal.other_style,
     }
 }
 
@@ -405,7 +437,6 @@ impl App {
     pub fn new(cc: &eframe::CreationContext<'_>, start: StartOptions) -> Self {
         setup_fonts(&cc.egui_ctx);
         cc.egui_ctx.options_mut(|o| o.zoom_with_keyboard = false);
-        cc.egui_ctx.set_visuals(egui::Visuals::dark());
 
         let (view, recent, snap_div, custom_snap, volume, jump_next, tick_offset_ms, undo_jump) = match cc.storage {
             Some(st) => (
@@ -429,6 +460,9 @@ impl App {
             view.ui_scale = p / 100.0;
         }
         view.ui_scale = appearance::clamp_ui_scale(view.ui_scale);
+        if let Some(t) = start.theme {
+            view.theme = t;
+        }
         let autosave_min = cc.storage.and_then(|st| eframe::get_value::<u32>(st, "autosave_min")).unwrap_or(AUTOSAVE_DEFAULT_MIN);
         let update_check = cc.storage.and_then(|st| eframe::get_value::<bool>(st, "update_check")).unwrap_or(true);
         let tempo_box_auto = cc.storage.and_then(|st| eframe::get_value::<bool>(st, "tempo_box_editor")).unwrap_or(true);
@@ -541,8 +575,13 @@ impl App {
             tempo_box_auto,
             pinned,
             applied_ui_scale: 0.0,
+            applied_theme: None,
+            show_theme_colors: false,
             side_min_w: panels::SIDE_MIN_W,
             minimap_min_w: panels::MINIMAP_MIN_W,
+            side_stick: true,
+            minimap_stick: true,
+            minimap_tabs_w: 0.0,
         };
         if let Some(e) = autosave_error {
             app.msg(e);
@@ -607,6 +646,7 @@ impl App {
             Some("acerca") | Some("about") => app.show_about = true,
             Some("registro") | Some("log") => app.show_log = true,
             Some("atajos") | Some("shortcuts") => app.show_shortcuts = true,
+            Some("tema") | Some("theme") => app.show_theme_colors = true,
             Some("actualizar") | Some("update") => {
                 app.show_update = true;
                 app.start_update_check(true);
@@ -1068,6 +1108,11 @@ impl App {
             appearance::apply_ui_scale(ctx, self.view.ui_scale);
             self.applied_ui_scale = self.view.ui_scale;
         }
+        let theme_key = (self.view.theme, self.view.theme_bg, self.view.theme_accent);
+        if self.applied_theme != Some(theme_key) {
+            theme::apply_theme(ctx, theme_key);
+            self.applied_theme = Some(theme_key);
+        }
         self.poll_loaders(ctx);
         if std::mem::take(&mut self.simulate_crash) {
             panic!("error simulado con --simular-error");
@@ -1136,6 +1181,7 @@ impl App {
         self.delete_chart_window(ctx);
         self.import_skins_window(ctx);
         self.shortcuts_window(ctx);
+        self.theme_window(ctx);
         self.log_window(ctx);
         self.about_window(ctx);
         self.update_window(ctx);
@@ -1175,7 +1221,7 @@ impl App {
                         ui.label("Se guardó una copia de tus cambios sin guardar: al volver a abrir Step Charter podrás recuperarlos.");
                     }
                     (true, false) => {
-                        ui.colored_label(Color32::from_rgb(240, 110, 90), "No se pudo guardar una copia de tus cambios sin guardar.");
+                        ui.colored_label(theme::palette(ui.visuals()).error, "No se pudo guardar una copia de tus cambios sin guardar.");
                     }
                     _ => {
                         ui.label("No había cambios sin guardar.");
@@ -1277,12 +1323,13 @@ fn window_pin(ctx: &egui::Context, win: Option<&egui::Response>, id: &str, pinne
     let mut new = pinned;
     egui::Area::new(egui::Id::new(("window_pin", id))).order(egui::Order::Foreground).fixed_pos(center - egui::vec2(h, h) / 2.0).show(ctx, |ui| {
         let (r, resp) = ui.allocate_exact_size(egui::vec2(h, h), egui::Sense::click());
+        let pal = theme::palette(ui.visuals());
         let color = if pinned {
-            Color32::from_rgb(240, 180, 80)
+            pal.warning
         } else if resp.hovered() {
             ui.visuals().strong_text_color()
         } else {
-            Color32::from_gray(110)
+            pal.subtle
         };
         ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, "📌", egui::FontId::proportional(h * 0.7), color);
         let tip = if pinned { "Fijada: no se puede mover (clic para soltarla)" } else { "Fijar la ventana en su lugar" };

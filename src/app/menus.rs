@@ -3,11 +3,11 @@
 use egui::RichText;
 
 use super::{App, Pending, AUTOSAVE_CHOICES, CUSTOM_SNAP, DEFAULT_SNAP, NO_SNAP, SNAPS};
-use super::appearance;
+use super::{appearance, theme};
 use super::tempo::TempoTool;
 use crate::audio;
 use crate::edit::{self, Convert, SegKind};
-use crate::notefield::{self, ViewSettings};
+use crate::notefield::{self, UiTheme, ViewSettings};
 use crate::noteskin;
 use crate::simfile::timing::ROWS_PER_MEASURE;
 
@@ -164,7 +164,7 @@ impl App {
                         }
                         ui.menu_button("Por cuantización", |ui| {
                             for q in [4, 8, 12, 16, 24, 32, 48, 64, 192] {
-                                if ui.button(RichText::new(edit::quant_name(q)).color(noteskin::quant_color(q))).clicked() {
+                                if ui.button(RichText::new(edit::quant_name(q)).color(theme::readable(noteskin::quant_color(q), ui.visuals()))).clicked() {
                                     pick = Some(100 + (q.min(155)) as u8);
                                 }
                             }
@@ -192,7 +192,7 @@ impl App {
                         }
                         ui.separator();
                         for kind in SegKind::ALL {
-                            if ui.button(RichText::new(kind.name()).color(notefield::seg_color(kind))).on_hover_text(kind.help()).clicked() {
+                            if ui.button(RichText::new(kind.name()).color(theme::readable(notefield::seg_color(kind), ui.visuals()))).on_hover_text(kind.help()).clicked() {
                                 pick = Some(Some(kind));
                             }
                         }
@@ -356,6 +356,46 @@ impl App {
                             }
                         });
                     });
+                    ui.menu_button(format!("Tema: {}", theme::theme_label(self.view.theme)), |ui| {
+                        ui.weak("El notefield y el minimapa siguen oscuros con cualquier tema, como en el juego.");
+                        ui.separator();
+                        for t in [UiTheme::Dark, UiTheme::Light] {
+                            if ui.radio(self.view.theme == t, theme::theme_label(t)).clicked() {
+                                self.view.theme = t;
+                            }
+                        }
+                        if ui
+                            .radio(self.view.theme == UiTheme::System, theme::theme_label(UiTheme::System))
+                            .on_hover_text("Claro u oscuro según Windows (Configuración → Personalización → Colores). Cambia solo cuando lo cambias en Windows.")
+                            .clicked()
+                        {
+                            self.view.theme = UiTheme::System;
+                        }
+                        for (title, presets) in [("Oscuros", &theme::PRESETS[..4]), ("Claros", &theme::PRESETS[4..])] {
+                            ui.separator();
+                            ui.weak(title);
+                            for &t in presets {
+                                ui.horizontal(|ui| {
+                                    if ui.radio(self.view.theme == t, theme::theme_label(t)).on_hover_text(theme::preset_hint(t)).clicked() {
+                                        self.view.theme = t;
+                                    }
+                                    if let Some(c) = theme::preset_colors(t) {
+                                        theme::swatches(ui, &c);
+                                    }
+                                });
+                            }
+                        }
+                        ui.separator();
+                        if ui
+                            .radio(self.view.theme == UiTheme::Custom, "Personalizado…")
+                            .on_hover_text("Eliges el color de fondo y el de acento")
+                            .clicked()
+                        {
+                            self.view.theme = UiTheme::Custom;
+                            self.show_theme_colors = true;
+                            ui.close_menu();
+                        }
+                    });
                     ui.separator();
                     ui.checkbox(&mut self.view.time_based, "Vista basada en tiempo (Shift+V)");
                     let mut game = self.view.apply_scrolls && !self.view.time_based;
@@ -442,7 +482,7 @@ impl App {
                     ui.menu_button(self.snap_label(": "), |ui| {
                         ui.radio_value(&mut self.snap_idx, NO_SNAP, "Sin snap").on_hover_text("El cursor y las notas van fila por fila (1/192) y la rueda mueve el cursor libre");
                         for (i, q) in SNAPS.into_iter().enumerate() {
-                            ui.radio_value(&mut self.snap_idx, i + 1, RichText::new(format!("1/{}  ({})", q, edit::quant_name(q))).color(noteskin::quant_color(q)));
+                            ui.radio_value(&mut self.snap_idx, i + 1, RichText::new(format!("1/{}  ({})", q, edit::quant_name(q))).color(theme::readable(noteskin::quant_color(q), ui.visuals())));
                         }
                         if let Some(c) = self.custom_snap {
                             ui.radio_value(&mut self.snap_idx, CUSTOM_SNAP, format!("1/{}  (personalizado)", c));

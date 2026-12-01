@@ -4,7 +4,7 @@ use std::time::Instant;
 
 use egui::{Color32, Event, RichText};
 
-use super::{App, fmt_ratio, fmt_time, style_color};
+use super::{App, fmt_ratio, fmt_time, style_color, theme};
 use crate::edit;
 use crate::minimap::{self, MinimapInput};
 use crate::notefield::{self, FieldInput, Layout};
@@ -12,6 +12,20 @@ use crate::noteskin;
 use crate::simfile::style::Game;
 use crate::simfile::timing::{beat_to_row, row_to_beat, ScrollMap, ROWS_PER_MEASURE};
 use crate::simfile::SimFormat;
+
+/// Olvida el ancho guardado de un panel: egui usa entonces su `default_width`, que es el mínimo.
+/// Así un panel pegado al mínimo abre en el mínimo y lo sigue cuando cambia (otro chart, otro
+/// tamaño de la interfaz).
+fn forget_width(ctx: &egui::Context, id: egui::Id) {
+    ctx.data_mut(|d| d.remove::<egui::containers::panel::PanelState>(id));
+}
+
+/// Si un panel queda pegado a su mínimo después de este cuadro: sí mientras mida el mínimo con
+/// que se dibujó (también si el usuario lo angostó hasta ahí, o si el mínimo creció hasta su
+/// ancho); no si el usuario lo ensanchó.
+fn stuck_to_min(width: f32, min: f32) -> bool {
+    width <= min + 1.0
+}
 
 /// Ancho mínimo del panel izquierdo sin canción abierta (el de egui por defecto).
 pub(super) const SIDE_MIN_W: f32 = 96.0;
@@ -39,12 +53,20 @@ impl App {
         // cada cuadro y se aplica en el siguiente (crece con el tamaño de la interfaz).
         let mut need = 0.0f32;
         let mut inner_w = 0.0f32;
-        let panel = egui::SidePanel::left("side").resizable(true).default_width(310.0).min_width(self.side_min_w).show(ctx, |ui| {
+        let min_w = self.side_min_w;
+        let id = egui::Id::new("side");
+        if self.side_stick {
+            forget_width(ctx, id);
+        }
+        let panel = egui::SidePanel::left(id).resizable(true).default_width(min_w).min_width(min_w).show(ctx, |ui| {
             egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
                 inner_w = ui.max_rect().width();
                 let Some(song) = self.song.as_ref() else {
                     ui.add_space(8.0);
-                    ui.heading(crate::APP_NAME);
+                    // Sin canción, el mínimo es el del título entero (o 200 px, para que el texto de
+                    // abajo no quede en una columna angosta).
+                    let title = ui.add(egui::Label::new(RichText::new(crate::APP_NAME).heading()).extend());
+                    need = title.rect.width().max(200.0 * self.view.ui_scale);
                     ui.label("Abre un archivo .ssc o .sm con Ctrl+O, desde Archivo → Recientes, o arrastrándolo a la ventana.");
                     return;
                 };
@@ -175,7 +197,7 @@ impl App {
                     if c.timing.is_some() {
                         text.push_str("  ⏱");
                     }
-                    let resp = ui.selectable_label(i == self.chart_idx, RichText::new(text).monospace().color(style_color(c)));
+                    let resp = ui.selectable_label(i == self.chart_idx, RichText::new(text).monospace().color(style_color(c, theme::palette(ui.visuals()))));
                     let resp = resp.on_hover_text(format!(
                         "{}\n{}{}",
                         c.style_name(),
@@ -249,7 +271,7 @@ impl App {
                     let st = &c.stats;
                     if st.orphan_tails + st.unclosed_holds + st.collisions > 0 {
                         ui.colored_label(
-                            Color32::from_rgb(240, 180, 80),
+                            theme::palette(ui.visuals()).warning,
                             format!(
                                 "Avisos al leer: {} colas sin hold, {} holds sin cola, {} notas superpuestas",
                                 st.orphan_tails, st.unclosed_holds, st.collisions
@@ -282,10 +304,10 @@ impl App {
                         ui.small("Tecla / para cambiar de jugador.");
                         let n = collisions.len();
                         if n == 0 {
-                            ui.colored_label(Color32::from_rgb(120, 200, 120), "Sin choques entre jugadores");
+                            ui.colored_label(theme::palette(ui.visuals()).ok, "Sin choques entre jugadores");
                         } else {
                             button_row(ui, &mut need, |ui| {
-                                ui.colored_label(Color32::from_rgb(240, 110, 90), format!("⚠ {} nota{} en choque entre jugadores", n, if n == 1 { "" } else { "s" }))
+                                ui.colored_label(theme::palette(ui.visuals()).error, format!("⚠ {} nota{} en choque entre jugadores", n, if n == 1 { "" } else { "s" }))
                                     .on_hover_text("Notas de distintos jugadores en la misma flecha: el mismo panel en la misma fila, o una nota en un panel que otro jugador mantiene con un hold. Se marcan en rojo en el chart.");
                                 if ui.small_button("◀").on_hover_text("Choque anterior").clicked() {
                                     jump_collision = Some(false);
@@ -342,6 +364,7 @@ impl App {
         // Mínimo = la fila más ancha más lo que ocupan los márgenes del panel y del scroll.
         let extra = (panel.response.rect.width() - inner_w).max(0.0);
         self.side_min_w = if need > 0.0 { (need + extra).ceil() } else { SIDE_MIN_W };
+        self.side_stick = stuck_to_min(panel.response.rect.width(), min_w);
     }
 
     pub(super) fn status_bar(&mut self, ctx: &egui::Context) {
@@ -352,12 +375,12 @@ impl App {
                 };
                 let show = self.view.status;
                 if let Some(c) = self.chart().filter(|_| show.chart) {
-                    ui.label(RichText::new(c.display_name()).color(style_color(c)));
+                    ui.label(RichText::new(c.display_name()).color(style_color(c, theme::palette(ui.visuals()))));
                     sep(ui);
                 }
                 if show.snap {
                     let q = if self.has_snap() { self.snap() } else { 0 };
-                    ui.label(RichText::new(self.snap_label(" ")).color(noteskin::quant_color(q)));
+                    ui.label(RichText::new(self.snap_label(" ")).color(theme::readable(noteskin::quant_color(q), ui.visuals())));
                     sep(ui);
                 }
                 if let Some(td) = self.timing() {
@@ -383,7 +406,7 @@ impl App {
                 }
                 if show.mouse {
                     if let Some(txt) = self.mouse_position_text(ctx) {
-                        ui.label(RichText::new(txt).color(Color32::from_gray(170)));
+                        ui.label(RichText::new(txt).color(ui.visuals().widgets.inactive.fg_stroke.color));
                         sep(ui);
                     }
                 }
@@ -394,7 +417,8 @@ impl App {
                         ui.label("Vista: juego");
                         let scroll = self.scroll_map.ratio_at(self.cursor_beat);
                         let speed = if self.view.apply_speeds { self.scroll_map.speed_at(self.cursor_beat, self.cursor_time) } else { 1.0 };
-                        let color = |v: f64| if (v - 1.0).abs() < 1e-6 { Color32::from_gray(170) } else { Color32::from_rgb(110, 220, 240) };
+                        let (normal, changed) = (ui.visuals().widgets.inactive.fg_stroke.color, theme::palette(ui.visuals()).changed);
+                        let color = |v: f64| if (v - 1.0).abs() < 1e-6 { normal } else { changed };
                         if self.view.apply_speeds {
                             ui.label(RichText::new(format!("Speed {}x", fmt_ratio(speed))).color(color(speed)));
                         }
@@ -407,7 +431,7 @@ impl App {
                 // El silencio se avisa siempre.
                 if show.audio || self.audio.muted() {
                     if self.audio.muted() {
-                        ui.label(RichText::new(format!("Vol {:.0}% (silencio)", self.audio.volume() * 100.0)).color(Color32::from_rgb(240, 180, 80)));
+                        ui.label(RichText::new(format!("Vol {:.0}% (silencio)", self.audio.volume() * 100.0)).color(theme::palette(ui.visuals()).warning));
                         ui.label(format!("Vel {:.0}%", self.audio.speed() * 100.0));
                     } else {
                         ui.label(format!("Vol {:.0}%  Vel {:.0}%", self.audio.volume() * 100.0, self.audio.speed() * 100.0));
@@ -430,12 +454,12 @@ impl App {
                         row_to_beat(sel.r1),
                         if self.sel_anchor.is_some() { " · Tab para cerrar" } else { "" }
                     );
-                    ui.colored_label(Color32::from_rgb(130, 190, 255), txt);
+                    ui.colored_label(theme::palette(ui.visuals()).info, txt);
                 }
                 if !self.tempo_sel.is_empty() {
                     sep(ui);
                     let txt = format!("{} seleccionado{}", Self::count_text(0, self.tempo_sel.len(), false), if self.tempo_sel.len() == 1 { "" } else { "s" });
-                    ui.colored_label(Color32::from_rgb(130, 190, 255), txt).on_hover_text("Supr borra · Ctrl+C copia · Esc quita la selección");
+                    ui.colored_label(theme::palette(ui.visuals()).info, txt).on_hover_text("Supr borra · Ctrl+C copia · Esc quita la selección");
                 }
                 if self.dirty {
                     sep(ui);
@@ -447,7 +471,7 @@ impl App {
                         },
                         (m, None) => format!("La primera copia automática se hace a los {} min de cambiar algo", m),
                     };
-                    ui.colored_label(Color32::from_rgb(240, 180, 80), "● sin guardar").on_hover_text(hint);
+                    ui.colored_label(theme::palette(ui.visuals()).warning, "● sin guardar").on_hover_text(hint);
                 }
                 self.update_status_item(ui);
             });
@@ -478,18 +502,32 @@ impl App {
         let mut need = 0.0f32;
         let mut inner_w = 0.0f32;
         let min_w = self.minimap_min_w;
-        let panel = egui::SidePanel::right("minimap")
+        let id = egui::Id::new("minimap");
+        if self.minimap_stick {
+            forget_width(ctx, id);
+        }
+        let panel = egui::SidePanel::right(id)
             .resizable(true)
-            .default_width(110.0)
+            .default_width(min_w)
             .width_range(min_w..=MINIMAP_MAX_W.max(min_w))
             .frame(egui::Frame::default().fill(Color32::from_rgb(14, 14, 18)).inner_margin(egui::Margin::same(2)))
             .show(ctx, |ui| {
+                // El minimapa es oscuro con cualquier tema: con uno claro, sus pestañas usan los
+                // colores oscuros de egui.
+                if !ui.visuals().dark_mode {
+                    *ui.visuals_mut() = egui::Visuals::dark();
+                }
                 inner_w = ui.max_rect().width();
+                // Pestañas centradas: con el ancho que midieron en el cuadro anterior (en un chart de
+                // 10 columnas el panel es más ancho que ellas).
+                let pad = ((ui.available_width() - self.minimap_tabs_w) / 2.0).max(0.0).floor();
                 let tabs = ui.horizontal(|ui| {
+                    ui.add_space(pad);
                     ui.selectable_value(&mut self.view.minimap_density, false, RichText::new("Notas").small());
                     ui.selectable_value(&mut self.view.minimap_density, true, RichText::new("Densidad").small());
                 });
-                need = tabs.response.rect.width();
+                need = tabs.response.rect.width() - pad;
+                self.minimap_tabs_w = need;
                 let rect = ui.available_rect_before_wrap();
                 let response = ui.allocate_rect(rect, egui::Sense::click_and_drag());
                 let time_axis = self.view.time_based;
@@ -611,6 +649,7 @@ impl App {
             });
         let extra = (panel.response.rect.width() - inner_w).max(0.0);
         self.minimap_min_w = (need + extra).ceil().max(MINIMAP_MIN_W);
+        self.minimap_stick = stuck_to_min(panel.response.rect.width(), min_w);
     }
 
     pub(super) fn central(&mut self, ctx: &egui::Context) {

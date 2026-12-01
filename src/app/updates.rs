@@ -4,7 +4,7 @@
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
-use egui::{Color32, RichText};
+use egui::RichText;
 
 use super::{App, Loaded, Pending};
 use crate::update::{self, Release};
@@ -23,8 +23,6 @@ pub(super) enum UpdateState {
     /// Falló la búsqueda o la instalación (con la versión, si ya se sabía cuál era).
     Failed(String, Option<Release>),
 }
-
-const GREEN: Color32 = Color32::from_rgb(120, 210, 120);
 
 impl App {
     /// Busca la última versión en segundo plano. `manual`: desde el menú (avisa también si
@@ -134,7 +132,7 @@ impl App {
             _ => return,
         };
         ui.separator();
-        if ui.add(egui::Label::new(RichText::new(text).color(GREEN)).sense(egui::Sense::click())).on_hover_text("Ver la actualización").clicked() {
+        if ui.add(egui::Label::new(RichText::new(text).color(super::theme::palette(ui.visuals()).ok)).sense(egui::Sense::click())).on_hover_text("Ver la actualización").clicked() {
             self.show_update = true;
         }
     }
@@ -163,7 +161,7 @@ impl App {
                 }
                 UpdateState::Available(rel) | UpdateState::Failed(_, Some(rel)) => {
                     if let UpdateState::Failed(e, _) = &self.update_state {
-                        ui.colored_label(Color32::from_rgb(240, 110, 90), e);
+                        ui.colored_label(super::theme::palette(ui.visuals()).error, e);
                         ui.add_space(4.0);
                     }
                     ui.label(RichText::new(format!("Hay una versión nueva: {} (tienes {}).", update::fmt_version(rel.version), current)).strong());
@@ -199,7 +197,7 @@ impl App {
                     ui.add(egui::ProgressBar::new(frac).text(format!("{:.1} / {:.1} MB", got / 1_048_576.0, total / 1_048_576.0)));
                 }
                 UpdateState::Installed(rel) => {
-                    ui.colored_label(GREEN, format!("Se instaló Step Charter {}.", update::fmt_version(rel.version)));
+                    ui.colored_label(super::theme::palette(ui.visuals()).ok, format!("Se instaló Step Charter {}.", update::fmt_version(rel.version)));
                     ui.label("Se usará la próxima vez que abras Step Charter.");
                     ui.add_space(6.0);
                     ui.horizontal(|ui| {
@@ -210,7 +208,7 @@ impl App {
                     });
                 }
                 UpdateState::Failed(e, None) => {
-                    ui.colored_label(Color32::from_rgb(240, 110, 90), e);
+                    ui.colored_label(super::theme::palette(ui.visuals()).error, e);
                     ui.add_space(6.0);
                     ui.horizontal(|ui| {
                         if ui.button("Reintentar").clicked() {
