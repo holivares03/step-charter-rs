@@ -399,6 +399,53 @@ impl Song {
         self.charts.get(chart).and_then(|c| c.timing.as_ref()).unwrap_or(&self.timing)
     }
 
+    /// Segundo de `#LASTSECONDHINT` (el *Last second hint* de XSanity y StepMania 5), si está
+    /// fijado: la canción dura al menos hasta ahí aunque las notas terminen antes.
+    pub fn last_second_hint(&self) -> Option<f64> {
+        self.get_or("LASTSECONDHINT").parse::<f64>().ok().filter(|t| t.is_finite() && *t > 0.0)
+    }
+
+    /// Fija (`Some`) o quita (`None`) `#LASTSECONDHINT`, con 6 decimales como StepMania. Si el
+    /// tag no estaba, va después de los de timing, donde lo escribe StepMania.
+    pub fn set_last_second_hint(&mut self, t: Option<f64>) {
+        let Some(t) = t.filter(|t| t.is_finite() && *t > 0.0) else {
+            self.header.retain(|tag| tag.key() != "LASTSECONDHINT");
+            return;
+        };
+        let value = format!("{:.6}", t);
+        if self.get("LASTSECONDHINT").is_some() {
+            self.set("LASTSECONDHINT", &value);
+            return;
+        }
+        const AFTER: [&str; 13] = ["OFFSET", "BPMS", "STOPS", "DELAYS", "WARPS", "TIMESIGNATURES", "TICKCOUNTS", "COMBOS", "SPEEDS", "SCROLLS", "FAKES", "LABELS", "DIVISION"];
+        let at = self.header.iter().rposition(|tag| AFTER.contains(&tag.key().as_str())).map_or(self.header.len(), |i| i + 1);
+        self.header.insert(at, Tag::new("LASTSECONDHINT", &value));
+    }
+
+    /// Si `#LASTSECONDHINT` alarga la canción: si queda después de la última nota (o en ella,
+    /// con 10 ms de margen: hay editores que lo guardan justo en la última nota).
+    pub fn hint_has_effect(hint: f64, last_note: Option<f64>) -> bool {
+        last_note.is_none_or(|l| hint > l - 0.01)
+    }
+
+    /// Segundo de la última nota de la canción: el más tardío entre los charts con notas, cada
+    /// uno con su timing. La canción dura hasta lo más tarde entre esto y `#LASTSECONDHINT`
+    /// (`Song::ReCalculateRadarValuesAndLastSecond` de StepMania 5). StepMania 5 además no cuenta
+    /// los edits cuando hay otros charts, pero XSanity sí debe contarlos: 48 canciones de la
+    /// biblioteca (packs oficiales) tienen todos sus charts en *Edit* y no traen el tag.
+    pub fn last_note_second(&self) -> Option<f64> {
+        let mut last: Option<f64> = None;
+        for (i, c) in self.charts.iter().enumerate() {
+            let row = c.last_row();
+            if row <= 0 || c.steps_type() == "lights-cabinet" {
+                continue;
+            }
+            let t = timing::TimingTable::new(self.chart_timing(i)).time_at_row(row);
+            last = Some(last.map_or(t, |l| l.max(t)));
+        }
+        last
+    }
+
     /// Timing propio de un chart para editarlo; si usa el de la canción, primero se le crea
     /// uno (copia del de la canción). Así los gimmicks y los cambios de tempo de un chart no
     /// llegan a los demás.
@@ -532,6 +579,58 @@ mod tests {
         gimmick.offset = 0.05;
         s.charts[2].timing = Some(gimmick);
         s
+    }
+
+    #[test]
+    fn last_second_hint() {
+        let mut s = song_with_charts();
+        assert_eq!(s.last_second_hint(), None);
+        assert_eq!(s.last_note_second(), None, "sin notas");
+        // Va después de los tags de timing (BPMS y STOPS en el Song nuevo), no al final.
+        s.set("BACKGROUND", "bg.png");
+        s.header.push(Tag::new("BGCHANGES", ""));
+        s.set_last_second_hint(Some(100.143623));
+        let keys: Vec<String> = s.header.iter().map(|t| t.key()).collect();
+        let at = keys.iter().position(|k| k == "LASTSECONDHINT").unwrap();
+        assert_eq!(keys[at - 1], "STOPS");
+        assert_eq!(s.get("LASTSECONDHINT").as_deref(), Some("100.143623"));
+        assert_eq!(s.last_second_hint(), Some(100.143623));
+        // Se guarda como lo escribe StepMania, después del timing y antes de los BGCHANGES.
+        let text = ssc::write_string(&s);
+        let at_hint = text.find("#LASTSECONDHINT:100.143623;").unwrap();
+        assert!(text.find("#STOPS:").unwrap() < at_hint && at_hint < text.find("#BGCHANGES:").unwrap());
+        // Cambiarlo no lo mueve; quitarlo borra el tag.
+        s.set_last_second_hint(Some(3.0));
+        assert_eq!(s.header.iter().position(|t| t.key() == "LASTSECONDHINT"), Some(at));
+        assert_eq!(s.get("LASTSECONDHINT").as_deref(), Some("3.000000"));
+        s.set_last_second_hint(None);
+        assert!(s.get("LASTSECONDHINT").is_none());
+        // 0 o negativo no cuenta (StepMania no lo escribe).
+        s.set("LASTSECONDHINT", "0");
+        assert_eq!(s.last_second_hint(), None);
+        // Tiene efecto si queda después de la última nota, o en ella (10 ms de margen).
+        assert!(Song::hint_has_effect(10.0, None));
+        assert!(Song::hint_has_effect(100.143623, Some(100.144)));
+        assert!(!Song::hint_has_effect(3.0, Some(99.9)));
+    }
+
+    #[test]
+    fn ultima_nota_de_la_cancion() {
+        use notes::{Note, NoteKind};
+        let mut s = song_with_charts();
+        // Chart 0 (120 BPM): nota en el beat 8 = 4 s. Chart 2 (17,75 BPM, offset 0,05): beat 1.
+        s.charts[0].notes.push(Note::new(8 * timing::ROWS_PER_BEAT, 0, NoteKind::Tap));
+        s.charts[2].notes.push(Note::new(timing::ROWS_PER_BEAT, 0, NoteKind::Tap));
+        let gimmick = 60.0 / 17.75 - 0.05;
+        assert!((s.last_note_second().unwrap() - 4.0).abs() < 1e-9);
+        // Un hold cuenta hasta su cola.
+        let mut hold = Note::new(4 * timing::ROWS_PER_BEAT, 1, NoteKind::Hold);
+        hold.end_row = 12 * timing::ROWS_PER_BEAT;
+        s.charts[0].notes.push(hold);
+        assert!((s.last_note_second().unwrap() - 6.0).abs() < 1e-9);
+        // Cada chart con su timing: si el de 120 BPM se vacía, manda el del gimmick.
+        s.charts[0].notes.clear();
+        assert!((s.last_note_second().unwrap() - gimmick).abs() < 1e-9);
     }
 
     #[test]

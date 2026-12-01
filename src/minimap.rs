@@ -9,7 +9,7 @@
 use egui::{pos2, Align2, Color32, FontId, Mesh, Painter, Rect, Stroke};
 
 use crate::edit::SegKind;
-use crate::notefield::{scroll_color, seg_color, segment_labels, speed_end_row, with_alpha, DELAY_COLOR, FAKE_COLOR, SPEED_COLOR, STOP_COLOR, WARP_COLOR};
+use crate::notefield::{scroll_color, seg_color, segment_labels, speed_end_row, with_alpha, SongEnd, DELAY_COLOR, FAKE_COLOR, SONG_END_COLOR, SPEED_COLOR, STOP_COLOR, WARP_COLOR};
 use crate::noteskin;
 use crate::simfile::notes::NoteKind;
 use crate::simfile::style::{Arrow, PlayerMode};
@@ -63,6 +63,8 @@ pub struct MinimapInput<'a> {
     pub timing: &'a TimingData,
     /// Marcar los cambios de tempo y las zonas de gimmicks.
     pub tempo_marks: bool,
+    /// Fin de la canción (`#LASTSECONDHINT`), si está fijado.
+    pub song_end: Option<SongEnd>,
 }
 
 /// Conversión entre posiciones del eje y coordenadas y del minimapa.
@@ -293,6 +295,15 @@ pub fn draw(painter: &Painter, rect: Rect, inp: &MinimapInput) -> MinimapMap {
 
     if inp.tempo_marks {
         draw_tempo_marks(painter, &map, inp, inp.timing, &geom, (content_top, content_bot));
+    }
+
+    // Fin de la canción (#LASTSECONDHINT): una línea a todo el ancho, tenue si no tiene efecto.
+    if let Some(end) = inp.song_end {
+        let y = map.y_of(if inp.time_axis { end.time } else { inp.table.beat_at_time(end.time) });
+        if y >= inner.top() - 1.0 && y <= inner.bottom() + 1.0 {
+            let color = if end.effective { SONG_END_COLOR } else { with_alpha(SONG_END_COLOR, 0.45) };
+            painter.line_segment([pos2(rect.left(), y), pos2(rect.right(), y)], Stroke::new(2.0f32, color));
+        }
     }
 
     // Cursor.
@@ -648,6 +659,7 @@ mod tests {
             timing: &td,
             tempo_marks: true,
             nav_view: None,
+            song_end: None,
         };
         // 10 px por beat: el compás 2 (beat 8) está en y = 80 y el stop (beat 9) en y = 90.
         let m = MinimapMap { lo: 0.0, hi: 16.0, ..map(16.0, 10.0, 0.0) };
@@ -739,6 +751,7 @@ mod tests {
             scale: None,
             timing: &td,
             tempo_marks: false,
+            song_end: None,
         };
         let times = step_times(&inp);
         // Las 3 notas dentro del warp (beats 33 a 35) no cuentan.

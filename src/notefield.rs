@@ -279,7 +279,22 @@ pub struct FieldInput<'a> {
     pub view_player: u8,
     /// Celdas (fila, columna) de notas que chocan entre jugadores, ordenadas: se marcan en rojo.
     pub collisions: &'a [(i32, u8)],
+    /// Fin de la canción (`#LASTSECONDHINT`), si está fijado.
+    pub song_end: Option<SongEnd>,
 }
+
+/// El `#LASTSECONDHINT` de la canción, para marcarlo en el notefield y en el minimapa.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SongEnd {
+    /// Segundo de la canción.
+    pub time: f64,
+    /// `false` si hay notas después (en algún chart): la canción dura hasta la última nota y el
+    /// tag no cambia nada.
+    pub effective: bool,
+}
+
+/// Color de la línea del fin de la canción.
+pub const SONG_END_COLOR: Color32 = Color32::from_rgb(255, 120, 200);
 
 /// Caja de un cambio de tempo dibujada a un lado del notefield.
 #[derive(Clone, Debug)]
@@ -580,6 +595,11 @@ pub fn draw(painter: &Painter, rect: Rect, inp: &FieldInput) -> Layout {
         let r = Rect::from_min_max(pos2(x0, y0.min(y1) - pad), pos2(x1, y0.max(y1) + pad));
         painter.rect_filled(r, 4.0, Color32::from_rgba_unmultiplied(70, 130, 255, 40));
         painter.rect_stroke(r, 4.0, Stroke::new(1.5f32, Color32::from_rgba_unmultiplied(120, 180, 255, 190)), egui::StrokeKind::Inside);
+    }
+
+    // --- Fin de la canción (#LASTSECONDHINT) -------------------------------------
+    if let Some(end) = inp.song_end {
+        draw_song_end(painter, &lay, table, end, &small_font);
     }
 
     // --- Diamantes del snap ---------------------------------------------------
@@ -1182,6 +1202,29 @@ fn draw_snap_diamonds(painter: &Painter, lay: &Layout, tex: &crate::noteskin::Te
 /// Caja de un cambio de tempo: seleccionada (relleno de su color y borde blanco) o con el
 /// mouse encima (borde más grueso).
 #[allow(clippy::too_many_arguments)]
+/// Línea punteada a lo ancho del notefield en el segundo del fin de la canción, con su nombre a la
+/// derecha. Sin efecto (hay notas después), más tenue.
+fn draw_song_end(painter: &Painter, lay: &Layout, table: &TimingTable, end: SongEnd, font: &FontId) {
+    let y = if lay.time_based { lay.y_of_time(end.time) } else { lay.y_of_beat(table.beat_at_time(end.time)) };
+    if y < lay.rect.top() - 10.0 || y > lay.rect.bottom() + 10.0 {
+        return;
+    }
+    let color = if end.effective { SONG_END_COLOR } else { with_alpha(SONG_END_COLOR, 0.45) };
+    let (x0, x1) = (lay.left - 12.0, lay.right() + 12.0);
+    let stroke = Stroke::new(2.0f32, color);
+    let mut x = x0;
+    while x < x1 {
+        painter.line_segment([pos2(x, y), pos2((x + 10.0).min(x1), y)], stroke);
+        x += 16.0;
+    }
+    let text = if end.effective { "Fin de la canción" } else { "Fin de la canción: sin efecto, hay notas después" };
+    let galley = painter.layout_no_wrap(text.to_string(), font.clone(), color);
+    let r = Align2::LEFT_CENTER.anchor_size(pos2(x1 + 4.0, y), galley.size() + vec2(8.0, 2.0));
+    painter.rect_filled(r, 3.0, with_alpha(Color32::from_rgb(20, 20, 24), 0.85));
+    painter.rect_stroke(r, 3.0, Stroke::new(1.0f32, color), egui::StrokeKind::Inside);
+    painter.galley(r.min + vec2(4.0, 1.0), galley, color);
+}
+
 fn tempo_box(painter: &Painter, pos: Pos2, align: Align2, text: &str, color: Color32, font: &FontId, selected: bool, hover: Option<Pos2>) -> Rect {
     let galley = painter.layout_no_wrap(text.to_string(), font.clone(), Color32::WHITE);
     let size = galley.size() + vec2(8.0, 2.0);

@@ -19,7 +19,7 @@ use crate::audio::{AudioData, AudioPlayer, Waveform};
 use crate::autosave;
 use crate::crash;
 use crate::edit::{self, Clip, SegKind, SegRef, Selection, TempoClip};
-use crate::notefield::{Layout, UiTheme, ViewSettings};
+use crate::notefield::{Layout, SongEnd, UiTheme, ViewSettings};
 use crate::noteskin::{self, ExternalSkin, Noteskin};
 use crate::simfile::notes::{Note, NoteKind};
 use crate::simfile::style::PlayerMode;
@@ -832,9 +832,21 @@ impl App {
     /// no corre el final (y la reproducción no seguiría para siempre).
     fn end_row(&self) -> i32 {
         let (Some(chart), Some(td)) = (self.chart(), self.timing()) else { return 0 };
-        let music = self.music.as_ref().map(|m| m.duration());
+        // Hasta el final del audio o del #LASTSECONDHINT, lo que sea más tarde.
+        let hint = self.song.as_ref().and_then(|s| s.last_second_hint());
+        let music = match (self.music.as_ref().map(|m| m.duration()), hint) {
+            (Some(m), Some(h)) => Some(m.max(h)),
+            (m, h) => m.or(h),
+        };
         let last = self.placer.as_ref().map(|p| p.last_row()).unwrap_or_else(|| chart.last_row());
         timing::end_row(last, td, &self.table, music)
+    }
+
+    /// El `#LASTSECONDHINT` de la canción para marcarlo en el notefield y el minimapa.
+    fn song_end(&self) -> Option<SongEnd> {
+        let song = self.song.as_ref()?;
+        let time = song.last_second_hint()?;
+        Some(SongEnd { time, effective: Song::hint_has_effect(time, song.last_note_second()) })
     }
 
     fn set_cursor_time(&mut self, t: f64) {

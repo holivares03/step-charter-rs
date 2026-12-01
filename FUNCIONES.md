@@ -224,6 +224,10 @@ nuevas, y en la [sección 13](#13-hoja-de-ruta), la hoja de ruta de las próxima
   personalizado (color de fondo y de acento). El notefield y el minimapa siguen oscuros con
   cualquiera.
 - ✅ Panel con conteo de pasos, saltos, holds, rolls, minas y fakes, y avisos de lectura (colas sin hold, etc.).
+- ✅ Fin de la canción (`#LASTSECONDHINT`, el *Last second hint* de XSanity): se fija en el
+  cursor o se escribe en *Tempo → Fin de la canción* y en las propiedades de la canción, y se
+  marca con una línea en el notefield y en el minimapa. Avisa si no tiene efecto porque hay
+  notas después.
 
 ## 12. Ideas para añadir
 
@@ -271,7 +275,7 @@ Propuestas iniciales (se pueden quitar o reordenar):
 - [x] Marcar Pump Couple y Pump Routine como estilos de StepMania 5.
 - [ ] Aplicación en inglés (justo antes de la 1.0).
 - [ ] Exportar un video del chart (experimental, en la 1.0).
-- [ ] Marcar el final de la canción con `#LASTSECONDHINT`, el *Last second hint* de XSanity (0.7.0).
+- [x] Marcar el final de la canción con `#LASTSECONDHINT`, el *Last second hint* de XSanity (0.7.0).
 - [ ] Exportar la canción en un `.zip` listo para compartir, instalarla en otro simulador y
   manejar los grupos y carpetas de la biblioteca (0.10.0).
 - [ ] Discord Rich Presence: mostrar en Discord que se está charteando (opcional, en la 1.0).
@@ -338,7 +342,7 @@ Después, la sincronía:
 - [ ] Ajustes del waveform y filtro de frecuencias.
 - [ ] Detección automática de BPM y offset.
 - [ ] Lista de labels y *sync mode*.
-- [ ] Marcar el final de la canción con `#LASTSECONDHINT` (el *Last second hint* de XSanity,
+- [x] Marcar el final de la canción con `#LASTSECONDHINT` (el *Last second hint* de XSanity,
   que ya usan 7 canciones de la biblioteca): fijarlo en el beat del cursor y verlo en el chart y
   en el minimapa.
 

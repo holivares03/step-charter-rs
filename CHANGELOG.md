@@ -7,6 +7,12 @@ Todos los cambios importantes de Step Charter. El formato sigue
 ## [Sin publicar]
 
 ### Agregado
+- Fin de la canción (`#LASTSECONDHINT`, el *Last second hint* de XSanity): la canción dura al
+  menos hasta ese segundo aunque las notas terminen antes. Se fija en el cursor, se va a él o se
+  quita en *Tempo → Fin de la canción*, y se escribe en *Propiedades de la canción* (Shift+P),
+  con deshacer. Una línea punteada rosada lo marca en el notefield y en el minimapa; si hay
+  notas después (en algún chart), la línea sale tenue y avisa que no tiene efecto. El cursor y
+  el minimapa llegan hasta él aunque quede después del audio.
 - *Vista → Tema*: oscuro (el de siempre), claro, el de Windows (cambia solo cuando cambias el
   de Windows), seis temas con nombre o uno personalizado. Los temas con nombre tienen su fondo,
   su superficie (ventanas y menús), su acento y su texto: cuatro oscuros (*Pizarra Ejecutiva*,
@@ -25,6 +31,8 @@ Todos los cambios importantes de Step Charter. El formato sigue
   las notas (Ctrl + / Ctrl −). `--interfaz N` abre con la interfaz al N %.
 
 ### Cambiado
+- *Propiedades de la canción* puede crecer hasta el alto de la pantalla (antes, la lista se
+  cortaba a los 560 px y había que recorrerla con la rueda aunque cupiera).
 - El panel izquierdo no se puede angostar más que su fila de botones más ancha (offset, BPM,
   *Mover el primer beat*, charts, *Seleccionar*, jugadores en co-op), así ningún botón pasa a
   otra línea. El mínimo crece con el tamaño de la interfaz; ensancharlo se puede igual que antes.
