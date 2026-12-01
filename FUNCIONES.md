@@ -185,7 +185,7 @@ nuevas, y en la [sección 13](#13-hoja-de-ruta), la hoja de ruta de las próxima
 | Ventana de atajos (F1) | ✅ | |
 | Acerca de (versión, créditos y licencia) | ✅ | *Ayuda → Acerca de Step Charter*, con el enlace al repositorio y la carpeta de datos |
 | Atajos configurables (`shortcuts.txt`) | ❌ | |
-| Ajustes guardados entre sesiones | ✅ | Vista, recientes, snap, volumen, latencia de los ticks, noteskin, minimapa, avanzar al poner una nota, ir al cambio al deshacer, intervalo del autoguardado, buscar actualizaciones al abrir, notas visibles, elementos de la barra de estado, abrir el editor de la caja de tempo y tamaño del texto |
+| Ajustes guardados entre sesiones | ✅ | Vista, recientes, snap, volumen, latencia de los ticks, noteskin, minimapa, avanzar al poner una nota, ir al cambio al deshacer, intervalo del autoguardado, buscar actualizaciones al abrir, notas visibles, elementos de la barra de estado, abrir el editor de la caja de tempo y tamaño de la interfaz |
 | Diálogos fijables (pin) y su posición guardada | ✅ | Pin en la barra de título de las ventanas (tempo, propiedades, F1, F2, *Acerca de*…): fijada no se mueve. La posición y el pin se recuerdan |
 
 ---
@@ -217,7 +217,7 @@ nuevas, y en la [sección 13](#13-hoja-de-ruta), la hoja de ruta de las próxima
 - ✅ Verificador de biblioteca: `--check <carpeta>` carga, guarda y vuelve a leer cada simfile.
 - ✅ Opciones de línea de comandos: `--chart`, `--beat`, `--view`, `--select`, `--mirror`, `--tempo`, `--select-tempo`, `--minimap`, `--noteskin`, `--dialog`, `--snap`, `--player`.
 - ✅ Fuentes del sistema para títulos en coreano, japonés y chino.
-- ✅ Tamaño del texto de la interfaz (*Vista → Tamaño del texto*, de 100 % a 200 %): agranda los menús, las
+- ✅ Tamaño de la interfaz (*Vista → Tamaño de la interfaz*, de 100 % a 150 %): agranda los menús, las
   ventanas, los paneles y la barra de estado sin cambiar el notefield.
 - ✅ Panel con conteo de pasos, saltos, holds, rolls, minas y fakes, y avisos de lectura (colas sin hold, etc.).
 
@@ -271,7 +271,7 @@ Propuestas iniciales (se pueden quitar o reordenar):
 - [ ] Exportar la canción en un `.zip` listo para compartir, instalarla en otro simulador y
   manejar los grupos y carpetas de la biblioteca (0.10.0).
 - [ ] Discord Rich Presence: mostrar en Discord que se está charteando (opcional, en la 1.0).
-- [x] Tamaño del texto configurable: menús, ventanas, paneles y barra de estado (0.7.0).
+- [x] Tamaño de la interfaz configurable: menús, ventanas, paneles y barra de estado (0.7.0).
 - [ ] Tema de la app: oscuro, claro, el de Windows o personalizado por color (0.7.0).
 
 _(Se irán agregando aquí a medida que las menciones.)_
@@ -310,13 +310,13 @@ arma con PRs pequeños; al terminar una función se marca arriba y también aqu�
 - Los atributos StepF2 y las notas especiales de StepP1 pasaron a la 0.9.0 (falta entender el
   formato).
 
-### 0.7.0 — Tamaño del texto, tema y sincronía
+### 0.7.0 — Tamaño de la interfaz, tema y sincronía
 
 Primero la interfaz: el texto chico molesta desde ya, y el tema conviene tenerlo antes de las
 ventanas nuevas de las próximas versiones (validador, estadísticas, biblioteca), así nacen con
 los colores del tema.
 
-- [x] Tamaño del texto (*Vista → Tamaño del texto*, de 100 % a 200 %, se recuerda): agranda los
+- [x] Tamaño de la interfaz (*Vista → Tamaño de la interfaz*, de 100 % a 150 %, se recuerda): agranda los
   menús, las ventanas, los paneles y la barra de estado. Hoy todo usa el tamaño por defecto de
   egui (12,5 px). El notefield no cambia (para eso está la escala de las notas) y
   Ctrl + / Ctrl − siguen cambiando la escala de las notas.

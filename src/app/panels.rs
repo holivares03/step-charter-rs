@@ -33,7 +33,22 @@ impl App {
                     ui.label(sub);
                 }
                 let (mut new_offset, mut new_bpm): (Option<f64>, Option<f64>) = (None, None);
-                egui::Grid::new("song").num_columns(2).spacing([8.0, 2.0]).show(ui, |ui| {
+                // Primera columna (nombres) con el mismo ancho en todas las filas, también en las
+                // de offset y BPM, que van fuera del Grid: allí se pueden partir en dos líneas
+                // (dentro de un Grid de egui, la segunda línea se montaría sobre la fila siguiente).
+                let gap = ui.spacing().item_spacing.x;
+                let name_w = ["Artista", "Crédito", "Audio", "Offset", "BPM", "Formato"]
+                    .iter()
+                    .map(|s| ui.fonts(|f| f.layout_no_wrap(s.to_string(), egui::TextStyle::Body.resolve(ui.style()), Color32::WHITE).size().x))
+                    .fold(0.0, f32::max);
+                let row_h = ui.spacing().interact_size.y;
+                let name = |ui: &mut egui::Ui, s: &str| {
+                    ui.allocate_ui_with_layout(egui::vec2(name_w, row_h), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                        ui.set_min_width(name_w);
+                        ui.label(s);
+                    });
+                };
+                egui::Grid::new("song").num_columns(2).min_col_width(name_w).spacing([gap, 2.0]).show(ui, |ui| {
                     ui.label("Artista");
                     ui.label(song.artist());
                     ui.end_row();
@@ -46,56 +61,55 @@ impl App {
                     ui.label("Audio");
                     ui.label(format!("{}  {}", song.get_or("MUSIC"), self.audio_status));
                     ui.end_row();
-                    ui.label("Offset");
-                    ui.horizontal_wrapped(|ui| {
-                        let mut off = song.timing.offset;
-                        if ui
-                            .add(egui::DragValue::new(&mut off).speed(0.001).fixed_decimals(3).suffix(" s"))
-                            .on_hover_text("Inicio de la música respecto al primer beat (#OFFSET). Se aplica a todos los charts.")
-                            .changed()
-                        {
-                            new_offset = Some(off);
+                });
+                ui.horizontal_wrapped(|ui| {
+                    name(ui, "Offset");
+                    let mut off = song.timing.offset;
+                    if ui
+                        .add(egui::DragValue::new(&mut off).speed(0.001).fixed_decimals(3).suffix(" s"))
+                        .on_hover_text("Inicio de la música respecto al primer beat (#OFFSET). Se aplica a todos los charts.")
+                        .changed()
+                    {
+                        new_offset = Some(off);
+                    }
+                    for (lbl, d) in [("−10", -0.010), ("−1", -0.001), ("+1", 0.001), ("+10", 0.010)] {
+                        if ui.small_button(lbl).on_hover_text(format!("{} ms", lbl)).clicked() {
+                            new_offset = Some(song.timing.offset + d);
                         }
-                        for (lbl, d) in [("−10", -0.010), ("−1", -0.001), ("+1", 0.001), ("+10", 0.010)] {
-                            if ui.small_button(lbl).on_hover_text(format!("{} ms", lbl)).clicked() {
-                                new_offset = Some(song.timing.offset + d);
-                            }
+                    }
+                });
+                let bpm0 = song.timing.bpms.first().map(|b| b.bpm).unwrap_or(120.0);
+                ui.horizontal_wrapped(|ui| {
+                    name(ui, "BPM");
+                    let mut v = bpm0;
+                    if ui
+                        .add(egui::DragValue::new(&mut v).speed(0.05).range(0.001..=100000.0).fixed_decimals(3))
+                        .on_hover_text("BPM inicial de la canción. También cambia en los charts que empezaban con el mismo BPM; los que usan otro (un gimmick) no se tocan.")
+                        .changed()
+                    {
+                        new_bpm = Some(v);
+                    }
+                    let (lo, hi) = song.timing.bpm_range();
+                    if (hi - lo).abs() >= 1e-3 {
+                        ui.weak(format!("({:.3} – {:.3})", lo, hi));
+                    }
+                });
+                ui.horizontal_wrapped(|ui| {
+                    ui.add_space(name_w + gap);
+                    ui.small("Mover el primer beat:");
+                    let beat = 60.0 / bpm0.max(0.001);
+                    for (lbl, k, tip) in [
+                        ("−1", -1.0, "Un beat antes (offset − 1 beat)"),
+                        ("−½", -0.5, "Medio beat antes (offset − ½ beat)"),
+                        ("+½", 0.5, "Medio beat después (offset + ½ beat)"),
+                        ("+1", 1.0, "Un beat después (offset + 1 beat)"),
+                    ] {
+                        if ui.small_button(lbl).on_hover_text(tip).clicked() {
+                            new_offset = Some(song.timing.offset + k * beat);
                         }
-                    });
-                    ui.end_row();
-                    let bpm0 = song.timing.bpms.first().map(|b| b.bpm).unwrap_or(120.0);
-                    ui.label("BPM");
-                    ui.horizontal_wrapped(|ui| {
-                        let mut v = bpm0;
-                        if ui
-                            .add(egui::DragValue::new(&mut v).speed(0.05).range(0.001..=100000.0).fixed_decimals(3))
-                            .on_hover_text("BPM inicial de la canción. También cambia en los charts que empezaban con el mismo BPM; los que usan otro (un gimmick) no se tocan.")
-                            .changed()
-                        {
-                            new_bpm = Some(v);
-                        }
-                        let (lo, hi) = song.timing.bpm_range();
-                        if (hi - lo).abs() >= 1e-3 {
-                            ui.weak(format!("({:.3} – {:.3})", lo, hi));
-                        }
-                    });
-                    ui.end_row();
-                    ui.label("");
-                    ui.horizontal_wrapped(|ui| {
-                        ui.small("Mover el primer beat:");
-                        let beat = 60.0 / bpm0.max(0.001);
-                        for (lbl, k, tip) in [
-                            ("−1", -1.0, "Un beat antes (offset − 1 beat)"),
-                            ("−½", -0.5, "Medio beat antes (offset − ½ beat)"),
-                            ("+½", 0.5, "Medio beat después (offset + ½ beat)"),
-                            ("+1", 1.0, "Un beat después (offset + 1 beat)"),
-                        ] {
-                            if ui.small_button(lbl).on_hover_text(tip).clicked() {
-                                new_offset = Some(song.timing.offset + k * beat);
-                            }
-                        }
-                    });
-                    ui.end_row();
+                    }
+                });
+                egui::Grid::new("song_format").num_columns(2).min_col_width(name_w).spacing([gap, 2.0]).show(ui, |ui| {
                     ui.label("Formato");
                     ui.label(match song.format {
                         SimFormat::Ssc => format!("SSC {}", song.get_or("VERSION")),
@@ -585,11 +599,11 @@ impl App {
             }
 
             let Some(song) = self.song.as_ref() else {
-                painter.text(rect.center(), egui::Align2::CENTER_CENTER, "Arrastra un .ssc aquí o pulsa Ctrl+O", egui::FontId::proportional(20.0 * self.view.text_scale), Color32::from_gray(140));
+                painter.text(rect.center(), egui::Align2::CENTER_CENTER, "Arrastra un .ssc aquí o pulsa Ctrl+O", egui::FontId::proportional(20.0 * self.view.ui_scale), Color32::from_gray(140));
                 return;
             };
             let Some(chart) = song.charts.get(self.chart_idx) else {
-                painter.text(rect.center(), egui::Align2::CENTER_CENTER, "Esta canción no tiene charts: «+ Nuevo» en el panel izquierdo (Shift+N)", egui::FontId::proportional(20.0 * self.view.text_scale), Color32::from_gray(140));
+                painter.text(rect.center(), egui::Align2::CENTER_CENTER, "Esta canción no tiene charts: «+ Nuevo» en el panel izquierdo (Shift+N)", egui::FontId::proportional(20.0 * self.view.ui_scale), Color32::from_gray(140));
                 return;
             };
             let input = FieldInput {
@@ -620,7 +634,7 @@ impl App {
             // Mensajes temporales.
             let now = Instant::now();
             self.messages.retain(|(t, _)| now.duration_since(*t).as_secs_f32() < 4.0);
-            let s = self.view.text_scale;
+            let s = self.view.ui_scale;
             let mut y = rect.top() + 8.0;
             for (_, m) in &self.messages {
                 painter.text(egui::pos2(rect.right() - 10.0, y), egui::Align2::RIGHT_TOP, m, egui::FontId::proportional(14.0 * s), Color32::from_rgb(230, 230, 160));

@@ -1,28 +1,28 @@
-//! Apariencia de la interfaz: tamaño del texto (*Vista → Tamaño del texto*).
+//! Apariencia de la interfaz: tamaño de la interfaz (*Vista → Tamaño de la interfaz*).
 //!
 //! egui dibuja todo con sus tamaños de fábrica (el texto normal mide 12,5 px), que en pantallas
-//! grandes se ve chico. El tamaño del texto multiplica los estilos de texto de egui y, con
+//! grandes se ve chico. El tamaño de la interfaz multiplica los estilos de texto de egui y, con
 //! ellos, los controles que van con el texto (alto de los botones, casillas, márgenes de los
 //! menús…), así la interfaz crece pareja. El notefield y el minimapa no cambian: tienen su
 //! propia escala (el tamaño de las notas).
 
-/// Tamaño del texto mínimo y máximo (1 = el de egui).
-pub const TEXT_SCALE_MIN: f32 = 1.0;
-pub const TEXT_SCALE_MAX: f32 = 2.0;
+/// Tamaño de la interfaz mínimo y máximo (1 = el de egui).
+pub const UI_SCALE_MIN: f32 = 1.0;
+pub const UI_SCALE_MAX: f32 = 1.5;
 /// Opciones del menú.
-pub const TEXT_SCALE_PRESETS: [f32; 6] = [1.0, 1.1, 1.25, 1.5, 1.75, 2.0];
+pub const UI_SCALE_PRESETS: [f32; 6] = [1.0, 1.1, 1.2, 1.3, 1.4, 1.5];
 
-/// Ajusta un tamaño del texto guardado o pedido a uno válido (entre 100 % y 200 %, en
+/// Ajusta un tamaño de la interfaz guardado o pedido a uno válido (entre 100 % y 150 %, en
 /// porcentajes enteros).
-pub fn clamp_text_scale(scale: f32) -> f32 {
+pub fn clamp_ui_scale(scale: f32) -> f32 {
     if !scale.is_finite() {
         return 1.0;
     }
-    ((scale * 100.0).round() / 100.0).clamp(TEXT_SCALE_MIN, TEXT_SCALE_MAX)
+    ((scale * 100.0).round() / 100.0).clamp(UI_SCALE_MIN, UI_SCALE_MAX)
 }
 
 /// "125 %".
-pub fn text_scale_label(scale: f32) -> String {
+pub fn ui_scale_label(scale: f32) -> String {
     format!("{:.0} %", scale * 100.0)
 }
 
@@ -64,10 +64,10 @@ fn spacing(scale: f32) -> egui::style::Spacing {
     }
 }
 
-/// Aplica el tamaño del texto a la interfaz (no toca los colores). Va a los estilos claro y
+/// Aplica el tamaño de la interfaz (no toca los colores). Va a los estilos claro y
 /// oscuro de egui, así no se pierde si egui cambia de uno a otro.
-pub fn apply_text_scale(ctx: &egui::Context, scale: f32) {
-    let scale = clamp_text_scale(scale);
+pub fn apply_ui_scale(ctx: &egui::Context, scale: f32) {
+    let scale = clamp_ui_scale(scale);
     ctx.all_styles_mut(|s| {
         s.text_styles = text_styles(scale);
         s.spacing = spacing(scale);
@@ -80,17 +80,17 @@ mod tests {
 
     #[test]
     fn clamp_y_pasos() {
-        assert_eq!(clamp_text_scale(1.0), 1.0);
-        assert_eq!(clamp_text_scale(0.5), TEXT_SCALE_MIN);
-        assert_eq!(clamp_text_scale(9.0), TEXT_SCALE_MAX);
-        assert_eq!(clamp_text_scale(f32::NAN), 1.0);
+        assert_eq!(clamp_ui_scale(1.0), 1.0);
+        assert_eq!(clamp_ui_scale(0.5), UI_SCALE_MIN);
+        assert_eq!(clamp_ui_scale(9.0), UI_SCALE_MAX);
+        assert_eq!(clamp_ui_scale(f32::NAN), 1.0);
         // Porcentajes enteros.
-        assert!((clamp_text_scale(1.334) - 1.33).abs() < 1e-6);
-        assert!((clamp_text_scale(1.126) - 1.13).abs() < 1e-6);
-        for p in TEXT_SCALE_PRESETS {
-            assert_eq!(clamp_text_scale(p), p);
+        assert!((clamp_ui_scale(1.334) - 1.33).abs() < 1e-6);
+        assert!((clamp_ui_scale(1.126) - 1.13).abs() < 1e-6);
+        for p in UI_SCALE_PRESETS {
+            assert_eq!(clamp_ui_scale(p), p);
         }
-        assert_eq!(text_scale_label(1.25), "125 %");
+        assert_eq!(ui_scale_label(1.25), "125 %");
     }
 
     #[test]
@@ -101,14 +101,14 @@ mod tests {
         let s1 = spacing(1.0);
         assert_eq!(s1.interact_size, d.interact_size);
         assert_eq!(s1.window_margin, d.window_margin);
-        // Al 200 % el texto normal mide 25 px y los controles crecen con él.
-        let body = text_styles(2.0)[&egui::TextStyle::Body].size;
-        assert_eq!(body, 25.0);
-        let s2 = spacing(2.0);
-        assert_eq!(s2.interact_size, d.interact_size * 2.0);
-        assert_eq!(s2.icon_width, d.icon_width * 2.0);
-        assert_eq!(s2.menu_margin.left, d.menu_margin.left * 2);
+        // Al 150 % el texto normal mide 18,75 px y los controles crecen con él.
+        let body = text_styles(1.5)[&egui::TextStyle::Body].size;
+        assert_eq!(body, 18.75);
+        let s = spacing(1.5);
+        assert_eq!(s.interact_size, d.interact_size * 1.5);
+        assert_eq!(s.icon_width, d.icon_width * 1.5);
+        assert_eq!(s.menu_margin.left, 9);
         // Lo que no va con el texto (la barra de desplazamiento) no cambia.
-        assert_eq!(s2.scroll.bar_width, d.scroll.bar_width);
+        assert_eq!(s.scroll.bar_width, d.scroll.bar_width);
     }
 }

@@ -338,21 +338,21 @@ impl App {
                     }
                 });
                 ui.menu_button("Vista", |ui| {
-                    ui.menu_button(format!("Tamaño del texto: {}", appearance::text_scale_label(self.view.text_scale)), |ui| {
-                        ui.weak("Menús, ventanas, paneles y barra de estado. El notefield no cambia: para eso está el tamaño de las notas.");
+                    ui.menu_button(format!("Tamaño de la interfaz: {}", appearance::ui_scale_label(self.view.ui_scale)), |ui| {
+                        ui.weak("Agranda los menús, las ventanas, los paneles y la barra de estado. El notefield no cambia: para eso está el tamaño de las notas.");
                         ui.separator();
-                        for p in appearance::TEXT_SCALE_PRESETS {
-                            let label = if p == 1.0 { format!("{} (normal)", appearance::text_scale_label(p)) } else { appearance::text_scale_label(p) };
-                            if ui.radio((self.view.text_scale - p).abs() < 0.001, label).clicked() {
-                                self.view.text_scale = p;
+                        for p in appearance::UI_SCALE_PRESETS {
+                            let label = if p == 1.0 { format!("{} (normal)", appearance::ui_scale_label(p)) } else { appearance::ui_scale_label(p) };
+                            if ui.radio((self.view.ui_scale - p).abs() < 0.001, label).clicked() {
+                                self.view.ui_scale = p;
                             }
                         }
                         ui.horizontal(|ui| {
                             ui.label("Otro:");
-                            let mut pct = (self.view.text_scale * 100.0).round() as i32;
-                            let (min, max) = ((appearance::TEXT_SCALE_MIN * 100.0) as i32, (appearance::TEXT_SCALE_MAX * 100.0) as i32);
-                            if ui.add(egui::DragValue::new(&mut pct).range(min..=max).suffix(" %")).on_hover_text("De 100 % a 200 %").changed() {
-                                self.view.text_scale = pct as f32 / 100.0;
+                            let mut pct = (self.view.ui_scale * 100.0).round() as i32;
+                            let (min, max) = ((appearance::UI_SCALE_MIN * 100.0) as i32, (appearance::UI_SCALE_MAX * 100.0) as i32);
+                            if ui.add(egui::DragValue::new(&mut pct).range(min..=max).suffix(" %")).on_hover_text("De 100 % a 150 %").changed() {
+                                self.view.ui_scale = pct as f32 / 100.0;
                             }
                         });
                     });
