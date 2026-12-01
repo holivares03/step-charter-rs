@@ -103,8 +103,8 @@ pub fn preset_hint(theme: UiTheme) -> &'static str {
         UiTheme::Forest => "Calma y flujo: verde menta sobre verde casi negro",
         UiTheme::Amber => "Energía cálida: ámbar sobre grafito",
         UiTheme::Indigo => "Creativo y moderno: violeta sobre índigo oscuro",
-        UiTheme::Paper => "Minimalista clásico: azul real sobre blanco",
-        UiTheme::Sand => "Cálido, tipo papel: ocre sobre blanco arena",
+        UiTheme::Paper => "Minimalista clásico: azul real sobre papel gris azulado",
+        UiTheme::Sand => "Cálido: ocre sobre arena, color piel",
         _ => "",
     }
 }
@@ -148,8 +148,8 @@ pub fn preset_colors(theme: UiTheme) -> Option<ThemeColors> {
         UiTheme::Forest => c(0x0F1714, 0x182420, 0x10B981, 0xECFDF5),
         UiTheme::Amber => c(0x161618, 0x222226, 0xF59E0B, 0xF4F4F5),
         UiTheme::Indigo => c(0x13111C, 0x1E1B2E, 0xA855F7, 0xF5F3FF),
-        UiTheme::Paper => c(0xF8FAFC, 0xFFFFFF, 0x2563EB, 0x0F172A),
-        UiTheme::Sand => c(0xFAF8F5, 0xFFFFFF, 0xD97706, 0x292524),
+        UiTheme::Paper => c(0xE6EAF0, 0xF0F3F7, 0x2563EB, 0x0F172A),
+        UiTheme::Sand => c(0xEEDCC6, 0xF7ECDF, 0xD97706, 0x292524),
         _ => None,
     }
 }
