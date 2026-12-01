@@ -15,6 +15,10 @@ use crate::simfile::SimFormat;
 
 /// Ancho mínimo del panel izquierdo sin canción abierta (el de egui por defecto).
 pub(super) const SIDE_MIN_W: f32 = 96.0;
+/// Ancho mínimo y máximo del panel del minimapa (el mínimo real es el del minimapa completo:
+/// ver `minimap::full_width`).
+pub(super) const MINIMAP_MIN_W: f32 = 60.0;
+const MINIMAP_MAX_W: f32 = 280.0;
 
 /// Fila de botones del panel izquierdo: va en una sola línea y anota su ancho en `need`, que
 /// pasa a ser el ancho mínimo del panel.
@@ -469,16 +473,23 @@ impl App {
         if !self.view.show_minimap || self.song.is_none() {
             return;
         }
-        egui::SidePanel::right("minimap")
+        // El panel no se angosta más que el minimapa completo (carriles a su ancho normal) ni que
+        // las pestañas *Notas / Densidad*: se mide en cada cuadro y se aplica en el siguiente.
+        let mut need = 0.0f32;
+        let mut inner_w = 0.0f32;
+        let min_w = self.minimap_min_w;
+        let panel = egui::SidePanel::right("minimap")
             .resizable(true)
             .default_width(110.0)
-            .width_range(60.0..=280.0)
+            .width_range(min_w..=MINIMAP_MAX_W.max(min_w))
             .frame(egui::Frame::default().fill(Color32::from_rgb(14, 14, 18)).inner_margin(egui::Margin::same(2)))
             .show(ctx, |ui| {
-                ui.horizontal(|ui| {
+                inner_w = ui.max_rect().width();
+                let tabs = ui.horizontal(|ui| {
                     ui.selectable_value(&mut self.view.minimap_density, false, RichText::new("Notas").small());
                     ui.selectable_value(&mut self.view.minimap_density, true, RichText::new("Densidad").small());
                 });
+                need = tabs.response.rect.width();
                 let rect = ui.available_rect_before_wrap();
                 let response = ui.allocate_rect(rect, egui::Sense::click_and_drag());
                 let time_axis = self.view.time_based;
@@ -487,6 +498,7 @@ impl App {
                 let info = {
                     let Some(song) = self.song.as_ref() else { return };
                     let Some(chart) = song.charts.get(self.chart_idx) else { return };
+                    need = need.max(minimap::full_width(chart.num_cols, self.view.minimap_tempo));
                     let table = &self.table;
                     // Del beat 0 a la fila final, los mismos límites que tiene el cursor.
                     let end_row = self.end_row();
@@ -597,6 +609,8 @@ impl App {
                     }
                 }
             });
+        let extra = (panel.response.rect.width() - inner_w).max(0.0);
+        self.minimap_min_w = (need + extra).ceil().max(MINIMAP_MIN_W);
     }
 
     pub(super) fn central(&mut self, ctx: &egui::Context) {

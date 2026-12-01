@@ -346,6 +346,8 @@ pub struct App {
     applied_ui_scale: f32,
     /// Ancho mínimo del panel izquierdo: el de su fila de botones más ancha (ver `panels`).
     side_min_w: f32,
+    /// Ancho mínimo del panel del minimapa: el del minimapa completo (ver `panels`).
+    minimap_min_w: f32,
 }
 
 fn setup_fonts(ctx: &egui::Context) {
@@ -540,6 +542,7 @@ impl App {
             pinned,
             applied_ui_scale: 0.0,
             side_min_w: panels::SIDE_MIN_W,
+            minimap_min_w: panels::MINIMAP_MIN_W,
         };
         if let Some(e) = autosave_error {
             app.msg(e);

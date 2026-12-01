@@ -17,6 +17,10 @@ Todos los cambios importantes de Step Charter. El formato sigue
 - El panel izquierdo no se puede angostar más que su fila de botones más ancha (offset, BPM,
   *Mover el primer beat*, charts, *Seleccionar*, jugadores en co-op), así ningún botón pasa a
   otra línea. El mínimo crece con el tamaño de la interfaz; ensancharlo se puede igual que antes.
+- El panel del minimapa tampoco se puede angostar más que el minimapa completo: antes los
+  carriles se achicaban hasta la mitad (en single) o un cuarto (en double) de su ancho. El
+  mínimo depende del número de columnas del chart y de si se marcan los cambios de tempo, y no
+  corta las pestañas *Notas / Densidad*.
 
 ### Eliminado
 - Editor de tempo (Shift+T): el botón *Volver al timing de la canción*, que borraba de una vez

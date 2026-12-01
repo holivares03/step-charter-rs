@@ -28,6 +28,15 @@ const TEMPO_STRIP_GAP: f32 = 2.0;
 const TEMPO_HOVER_PX: f32 = 4.0;
 /// Filas como máximo en el texto de los cambios de tempo bajo el mouse.
 const TEMPO_HOVER_MAX: usize = 8;
+/// Margen entre el borde del minimapa y su contenido, a los lados y arriba/abajo (px).
+const INNER_MARGIN: egui::Vec2 = egui::vec2(4.0, 6.0);
+
+/// Ancho del minimapa con los carriles a su ancho máximo, las franjas de tempo (si se marcan)
+/// y los márgenes: más angosto, los carriles se achican. El panel no baja de esto.
+pub fn full_width(num_cols: usize, tempo_marks: bool) -> f32 {
+    let side = if tempo_marks { TEMPO_STRIP_W + TEMPO_STRIP_GAP } else { 0.0 };
+    num_cols.max(1) as f32 * MAX_LANE_W + 2.0 * side + 2.0 * INNER_MARGIN.x
+}
 
 pub struct MinimapInput<'a> {
     pub chart: &'a Chart,
@@ -155,7 +164,7 @@ pub fn draw(painter: &Painter, rect: Rect, inp: &MinimapInput) -> MinimapMap {
         chart_hi = chart_lo + 1.0;
     }
     let (lo, hi) = axis_range((chart_lo, chart_hi), inp.nav_view, inp.cursor);
-    let inner = rect.shrink2(egui::vec2(4.0, 6.0));
+    let inner = rect.shrink2(INNER_MARGIN);
     let panel = inner.height() as f64;
     let scale = inp.scale.unwrap_or(panel / (hi - lo)).max(1e-6);
     let content = (hi - lo) * scale;
@@ -584,6 +593,19 @@ mod tests {
     use super::*;
     use crate::simfile::timing::{BpmSeg, ScrollSeg, SpeedSeg, StopSeg};
     use crate::simfile::timing::ROWS_PER_BEAT;
+
+    #[test]
+    fn ancho_completo() {
+        // Con ese ancho, cada carril queda en su ancho máximo (el mismo cálculo que `draw`).
+        for (cols, marks) in [(5, true), (6, true), (10, true), (10, false), (4, false)] {
+            let side = if marks { TEMPO_STRIP_W + TEMPO_STRIP_GAP } else { 0.0 };
+            let inner = full_width(cols, marks) - 2.0 * INNER_MARGIN.x;
+            let lane_w = ((inner - 2.0 * side) / cols as f32).min(MAX_LANE_W);
+            assert_eq!(lane_w, MAX_LANE_W);
+        }
+        assert_eq!(full_width(5, true), 5.0 * 14.0 + 12.0 + 8.0);
+        assert_eq!(full_width(10, true), 160.0);
+    }
 
     #[test]
     fn marca_solo_los_cambios() {
