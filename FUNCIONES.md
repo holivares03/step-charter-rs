@@ -265,6 +265,12 @@ Propuestas iniciales (se pueden quitar o reordenar):
 - [x] Marcar Pump Couple y Pump Routine como estilos de StepMania 5.
 - [ ] Aplicación en inglés (justo antes de la 1.0).
 - [ ] Exportar un video del chart (experimental, en la 1.0).
+- [ ] Marcar el final de la canción con `#LASTSECONDHINT`, el *Last second hint* de XSanity (0.7.0).
+- [ ] Exportar la canción en un `.zip` listo para compartir, instalarla en otro simulador y
+  manejar los grupos y carpetas de la biblioteca (0.10.0).
+- [ ] Discord Rich Presence: mostrar en Discord que se está charteando (opcional, en la 1.0).
+- [ ] Tamaño del texto configurable: menús, ventanas, paneles y barra de estado (0.7.0).
+- [ ] Tema de la app: oscuro, claro, el de Windows o personalizado por color (0.7.0).
 
 _(Se irán agregando aquí a medida que las menciones.)_
 
@@ -272,8 +278,9 @@ _(Se irán agregando aquí a medida que las menciones.)_
 
 ## 13. Hoja de ruta
 
-Orden acordado el 2026-11-29, después de publicar la 0.4.0. Cada versión se arma con PRs
-pequeños; al terminar una función se marca arriba y también aquí.
+Orden acordado el 2026-11-29, después de publicar la 0.4.0; el 2026-12-01 se sumaron el
+tamaño del texto, el tema, `#LASTSECONDHINT`, la 0.10.0 (Biblioteca) y Discord. Cada versión se
+arma con PRs pequeños; al terminar una función se marca arriba y también aquí.
 
 ### 0.5.0 — No perder trabajo y actualizarse
 
@@ -301,13 +308,32 @@ pequeños; al terminar una función se marca arriba y también aquí.
 - Los atributos StepF2 y las notas especiales de StepP1 pasaron a la 0.9.0 (falta entender el
   formato).
 
-### 0.7.0 — Sincronía
+### 0.7.0 — Tamaño del texto, tema y sincronía
+
+Primero la interfaz: el texto chico molesta desde ya, y el tema conviene tenerlo antes de las
+ventanas nuevas de las próximas versiones (validador, estadísticas, biblioteca), así nacen con
+los colores del tema.
+
+- [ ] Tamaño del texto (*Vista → Tamaño del texto*, de 100 % a 200 %, se recuerda): agranda los
+  menús, las ventanas, los paneles y la barra de estado. Hoy todo usa el tamaño por defecto de
+  egui (12,5 px). El notefield no cambia (para eso está la escala de las notas) y
+  Ctrl + / Ctrl − siguen cambiando la escala de las notas.
+- [ ] Tema (*Vista → Tema*, se recuerda): oscuro (el de hoy), claro, el de Windows o
+  personalizado (se eligen el color de fondo y el de acento, y lo demás se calcula de ésos).
+  Antes hay que juntar en una paleta los unos 30 colores fijos de los paneles, la barra de
+  estado y las ventanas (avisos, errores, *sin guardar*…), que hoy sólo se leen bien sobre fondo
+  oscuro. El notefield y el minimapa siguen oscuros con cualquier tema, como en el juego.
+
+Después, la sincronía:
 
 - [ ] Visual sync (B / Alt+B) y editar el tempo en la fila del mouse.
 - [ ] Repetir una región en bucle.
 - [ ] Ajustes del waveform y filtro de frecuencias.
 - [ ] Detección automática de BPM y offset.
 - [ ] Lista de labels y *sync mode*.
+- [ ] Marcar el final de la canción con `#LASTSECONDHINT` (el *Last second hint* de XSanity,
+  que ya usan 7 canciones de la biblioteca): fijarlo en el beat del cursor y verlo en el chart y
+  en el minimapa.
 
 ### 0.8.0 — Analizar el chart
 
@@ -328,11 +354,22 @@ pequeños; al terminar una función se marca arriba y también aquí.
   tres caracteres (`{110}`, `{108}`, `{M08}`, `{h08}`, `{1m8}`, `{10a}`…), que no está
   documentada en ninguna parte. Mientras tanto, esos tokens se leen y se guardan sin cambios.
 
+### 0.10.0 — Biblioteca
+
+- [ ] Navegador de la biblioteca con búsqueda: los grupos y canciones de la carpeta `Songs` del
+  simulador.
+- [ ] Manejar grupos y carpetas: canción nueva dentro de un grupo, renombrar o mover canciones y
+  marcarlas como terminadas (el prefijo `[done]` en la carpeta).
+- [ ] Exportar la canción en un `.zip` listo para compartir: la carpeta de la canción con sólo
+  los archivos que usa el simfile (`.ssc`, audio, fondo, banner…), sin los `.bak`.
+- [ ] Instalar la canción en otro simulador detectado (XSanity, StepF2/P1, StepMania, ITGmania u
+  OutFox), buscándolos como al importar noteskins.
+
 ### Después, hacia la 1.0
 
 Dancing Bot adaptado a pump (crossovers, brackets, twists), atajos configurables (útil con
-teclados en español), modo práctica (jugar el chart o verlo en autoplay), plantillas de
-patrones y navegador de la biblioteca.
+teclados en español), modo práctica (jugar el chart o verlo en autoplay) y plantillas de
+patrones.
 
 ### Justo antes de la 1.0 — Interfaz en inglés
 
@@ -361,6 +398,12 @@ interfaz casi terminada se traduce una sola vez.
 - Límites de esta primera versión: la resolución depende del tamaño de la ventana y ésta debe
   quedar visible mientras exporta. Más adelante se podría dibujar fuera de pantalla, a
   cualquier resolución.
+
+También en la 1.0.0:
+
+- [ ] Discord Rich Presence (opcional, desactivado por defecto): mostrar en el perfil de Discord
+  que se está charteando con Step Charter y qué canción. Se conecta con la app de Discord abierta
+  en el mismo PC y necesita una aplicación registrada en Discord (su *client ID*).
 
 ### Al final o descartadas (poco valor para pump)
 
