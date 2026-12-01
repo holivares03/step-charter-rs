@@ -13,6 +13,28 @@ Todos los cambios importantes de Step Charter. El formato sigue
   otro valor, y se recuerda. El notefield y el minimapa no cambian: para eso está el tamaño de
   las notas (Ctrl + / Ctrl −). `--interfaz N` abre con la interfaz al N %.
 
+### Cambiado
+- El panel izquierdo no se puede angostar más que su fila de botones más ancha (offset, BPM,
+  *Mover el primer beat*, charts, *Seleccionar*, jugadores en co-op), así ningún botón pasa a
+  otra línea. El mínimo crece con el tamaño de la interfaz; ensancharlo se puede igual que antes.
+- El panel del minimapa tampoco se puede angostar más que el minimapa completo: antes los
+  carriles se achicaban hasta la mitad (en single) o un cuarto (en double) de su ancho. El
+  mínimo depende del número de columnas del chart y de si se marcan los cambios de tempo, y no
+  corta las pestañas *Notas / Densidad*.
+- *Atajos de teclado* (F1): la lista se recorre con la rueda cuando no cabe en la pantalla
+  (antes se salía por abajo, sobre todo con la interfaz agrandada) y las descripciones largas
+  pasan a dos líneas en vez de estirar la ventana. El editor de tempo también se recorre con la
+  rueda si no cabe.
+- Las ventanas con pin nunca son más angostas que su título: a 150 % el título de
+  *Propiedades del chart* quedaba debajo del pin.
+
+### Eliminado
+- Editor de tempo (Shift+T): el botón *Volver al timing de la canción*, que borraba de una vez
+  todos los gimmicks y cambios de tempo del chart (para quitarlos, se borran como cualquier
+  cambio de tempo), y los textos de arriba sobre el timing propio del chart y sobre dónde se
+  editan el offset y el BPM inicial. El panel izquierdo sigue diciendo si el chart tiene timing
+  propio.
+
 ## [0.6.0] - 2026-12-01
 
 Edición para pump: pegar sin borrar (*Insert Paste*), cursor sin snap, recuantizar al snap sin

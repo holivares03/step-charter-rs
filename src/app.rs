@@ -129,7 +129,7 @@ pub struct StartOptions {
     pub minimap: Option<String>,
     /// `--noteskin <nombre>`: noteskin importado o del simulador a usar ("" = integrado).
     pub noteskin: Option<String>,
-    /// `--dialog cancion|chart|nuevo|importar|acerca|registro|actualizar`: abre ese diálogo al iniciar.
+    /// `--dialog cancion|chart|nuevo|importar|acerca|registro|atajos|actualizar`: abre ese diálogo al iniciar.
     pub dialog: Option<String>,
     /// `--player N`: en un chart co-op, ver sólo al jugador N (y ponerle las notas nuevas).
     pub player: Option<u8>,
@@ -344,6 +344,10 @@ pub struct App {
     tempo_box_auto: bool,
     /// Tamaño de la interfaz aplicado a egui (se vuelve a aplicar cuando `view.ui_scale` cambia).
     applied_ui_scale: f32,
+    /// Ancho mínimo del panel izquierdo: el de su fila de botones más ancha (ver `panels`).
+    side_min_w: f32,
+    /// Ancho mínimo del panel del minimapa: el del minimapa completo (ver `panels`).
+    minimap_min_w: f32,
 }
 
 fn setup_fonts(ctx: &egui::Context) {
@@ -537,6 +541,8 @@ impl App {
             tempo_box_auto,
             pinned,
             applied_ui_scale: 0.0,
+            side_min_w: panels::SIDE_MIN_W,
+            minimap_min_w: panels::MINIMAP_MIN_W,
         };
         if let Some(e) = autosave_error {
             app.msg(e);
@@ -600,6 +606,7 @@ impl App {
             Some("importar") | Some("import") => app.open_import_skins(),
             Some("acerca") | Some("about") => app.show_about = true,
             Some("registro") | Some("log") => app.show_log = true,
+            Some("atajos") | Some("shortcuts") => app.show_shortcuts = true,
             Some("actualizar") | Some("update") => {
                 app.show_update = true;
                 app.start_update_check(true);
@@ -1226,6 +1233,35 @@ fn snap_idx_of(div: i32) -> (usize, Option<i32>) {
         Some(i) => (i + 1, None),
         None => (CUSTOM_SNAP, Some(div)),
     }
+}
+
+/// Una ventana con pin (ver [`window_pin`]): fijada no se puede mover, y nunca es más angosta
+/// que su título más los botones de la barra, para que el título no quede debajo del pin.
+fn pinned_window<'a>(ctx: &egui::Context, title: &'a str, pinned: bool) -> egui::Window<'a> {
+    egui::Window::new(title).movable(!pinned).min_width(title_min_width(ctx, title))
+}
+
+/// Ancho interior que necesita una ventana para que su título no toque los botones: egui centra
+/// el título en la barra, a la derecha van la ✕ y el pin (dos botones del alto de la barra) y a
+/// la izquierda el de plegar, así que el título necesita ese espacio a los dos lados.
+fn title_min_width(ctx: &egui::Context, title: &str) -> f32 {
+    let style = ctx.style();
+    let font = egui::TextStyle::Heading.resolve(&style);
+    let h = ctx.fonts(|f| f.row_height(&font)).max(style.spacing.interact_size.y);
+    let text = ctx.fonts(|f| f.layout_no_wrap(title.to_owned(), font, Color32::WHITE).size().x);
+    (text + 2.0 * (2.0 * h + 2.0 * style.spacing.item_spacing.x)).ceil()
+}
+
+/// Alto máximo del contenido de una ventana para que entre entera en la pantalla: el alto de la
+/// pantalla menos la barra de título, los márgenes y un respiro (la misma cuenta con la que egui
+/// limita las ventanas). Un `ScrollArea` de este alto deja lo que no cabe a un giro de rueda en
+/// vez de fuera de la pantalla, sobre todo con la interfaz agrandada.
+fn window_body_max_height(ctx: &egui::Context) -> f32 {
+    let style = ctx.style();
+    let title = ctx.fonts(|f| f.row_height(&egui::TextStyle::Heading.resolve(&style))).max(style.spacing.interact_size.y);
+    let frame = egui::Frame::window(&style);
+    let chrome = title + 2.0 * frame.inner_margin.sum().y + 2.0 * frame.stroke.width;
+    (ctx.screen_rect().height() - chrome - 4.0 * style.spacing.item_spacing.y).max(120.0)
 }
 
 /// Pin en la barra de título de una ventana, a la izquierda de la ✕, como en los diálogos de

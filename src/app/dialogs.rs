@@ -199,7 +199,7 @@ impl App {
         let cur_own_timing = cur.map(|c| c.timing.is_some()).unwrap_or(false);
         let cur_name = cur.map(|c| c.short_name()).unwrap_or_default();
         let pin = self.is_pinned("Nuevo chart");
-        let win = egui::Window::new("Nuevo chart").movable(!pin).open(&mut open).collapsible(false).resizable(false).show(ctx, |ui| {
+        let win = super::pinned_window(ctx, "Nuevo chart", pin).open(&mut open).collapsible(false).resizable(false).show(ctx, |ui| {
             egui::Grid::new("new_chart").num_columns(2).spacing([10.0, 6.0]).show(ui, |ui| {
                 ui.label("Tipo");
                 let st = style::find(form.style_id).copied().unwrap_or(style::STYLES[0]);
@@ -423,7 +423,7 @@ impl App {
         let mut new_players: Option<u8> = None;
         let mut delete = false;
         let pin = self.is_pinned("Propiedades del chart");
-        let win = egui::Window::new("Propiedades del chart").movable(!pin).open(&mut open).resizable(false).default_width(340.0).show(ctx, |ui| {
+        let win = super::pinned_window(ctx, "Propiedades del chart", pin).open(&mut open).resizable(false).default_width(340.0).show(ctx, |ui| {
             let Some(chart) = self.song.as_ref().and_then(|s| s.charts.get(self.chart_idx)) else {
                 ui.label("No hay chart. Crea uno con «+ Nuevo» en el panel izquierdo (Shift+N).");
                 return;
@@ -549,7 +549,7 @@ impl App {
         let cursor_time = self.cursor_time;
         let table = &self.table;
         let pin = self.is_pinned("Propiedades de la canción");
-        let win = egui::Window::new("Propiedades de la canción").movable(!pin).open(&mut open).default_width(440.0).show(ctx, |ui| {
+        let win = super::pinned_window(ctx, "Propiedades de la canción", pin).open(&mut open).default_width(440.0).show(ctx, |ui| {
             let Some(song) = self.song.as_ref() else {
                 ui.label("Abre o crea un simfile primero.");
                 return;

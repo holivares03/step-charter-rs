@@ -149,7 +149,7 @@ impl App {
         let mut open = true;
         let mut action: Option<&'static str> = None;
         let pin = self.is_pinned("Actualizaciones");
-        let win = egui::Window::new("Actualizaciones").movable(!pin).open(&mut open).collapsible(false).resizable(false).show(ctx, |ui| {
+        let win = super::pinned_window(ctx, "Actualizaciones", pin).open(&mut open).collapsible(false).resizable(false).show(ctx, |ui| {
             ui.set_width(520.0);
             match &self.update_state {
                 UpdateState::Idle | UpdateState::Checking => {

@@ -67,8 +67,7 @@ escrito en Rust y **basado profundamente en [ArrowVortex](https://github.com/uvc
   timing de la canción, se le crea uno propio.
 - **Editor de tempo** (Shift+T): BPM, stops, delays y warps en el cursor y los segmentos de
   StepMania 5 (compás, ticks, combo, speed, scroll, fakes y labels) del chart actual, lista de
-  todos los segmentos, volver al timing de la canción, e insertar o borrar beats en el cursor
-  (en este chart o en todos).
+  todos los segmentos e insertar o borrar beats en el cursor (en este chart o en todos).
 - **Herramientas de tempo** (menú *Tempo*): cambio de BPM límite (Ctrl+B), convertir la
   selección en stop o en stutter, y copiar y pegar cambios de tempo.
 - **Cajas de tempo seleccionables**: con un clic en una caja (BPM, stop, scroll, label…) se
@@ -112,7 +111,7 @@ cargo build --release
 target\release\step-charter.exe [archivo.ssc | audio.ogg] [--chart N] [--beat B] [--view time|rows|game]
     [--select A:B] [--mirror h|v|hv] [--tempo] [--select-tempo tipo|todos]
     [--minimap notas|densidad] [--noteskin nombre]
-    [--dialog cancion|chart|nuevo|importar|acerca|registro|actualizar] [--snap N (0 = sin snap)] [--player N] [--interfaz 100..150]
+    [--dialog cancion|chart|nuevo|importar|acerca|registro|atajos|actualizar] [--snap N (0 = sin snap)] [--player N] [--interfaz 100..150]
     [--simular-error]
 target\release\step-charter.exe --actualizar     (busca e instala la última versión)
 ```

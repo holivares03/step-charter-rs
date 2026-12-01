@@ -102,7 +102,7 @@ impl App {
         let dest = noteskin::imported_skins_dir();
         let mut open = true;
         let mut pick: Option<PathBuf> = None;
-        let win = egui::Window::new("Importar noteskins").movable(!pin)
+        let win = super::pinned_window(ctx, "Importar noteskins", pin)
             .open(&mut open)
             .collapsible(false)
             .resizable(false)

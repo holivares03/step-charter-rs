@@ -144,7 +144,7 @@ nuevas, y en la [sección 13](#13-hoja-de-ruta), la hoja de ruta de las próxima
 |---|---|---|
 | Leer y respetar BPMs, stops, delays, warps (orden de StepMania 5) | ✅ | |
 | Ver time signatures, tickcounts, combos, speeds, scrolls, fakes y labels | ✅ | |
-| Timing propio por chart (split timing) | ✅ | Los gimmicks y cambios de tempo son siempre del chart: al editarlos en un chart que usa el de la canción, se le crea uno propio. *Volver al timing de la canción* lo descarta |
+| Timing propio por chart (split timing) | ✅ | Los gimmicks y cambios de tempo son siempre del chart: al editarlos en un chart que usa el de la canción, se le crea uno propio |
 | Adjust Sync: ajustar offset y BPM inicial, mover el primer beat | ✅ | En el panel izquierdo; se aplica a la canción y a todos los charts (el BPM, a los que empezaban con el mismo) |
 | Detección automática de BPM y offset | ❌ | |
 | Doble / mitad de BPM, offset ± medio beat / ± un beat | ✅ | También offset ±1 / ±10 ms |
@@ -205,7 +205,7 @@ nuevas, y en la [sección 13](#13-hoja-de-ruta), la hoja de ruta de las próxima
 - ✅ Zonas de gimmicks sobre el chart: warps (morado), fakes (rayado), stops y delays (rojo / naranja, con su duración en la vista por tiempo), transiciones de speed (franja azul a la derecha) y scrolls (franja a la izquierda: cian > 1, verde < 1, amarillo = 0, magenta = hacia atrás).
 - ✅ Minimapa con zoom propio para *Notas* y para *Densidad* (Ctrl+rueda) y opción de ver todo el chart en pantalla.
 - ✅ Cambios de tempo en el minimapa: marcas de BPM, stops, delays y warps a la izquierda de los carriles y de speeds, scrolls y fakes a la derecha (con los tramos de scroll coloreados según el ratio y las transiciones de speed), zonas de warps, fakes, stops y delays detrás de las notas, y con el mouse quieto encima, qué cambio es y en qué compás.
-- ✅ Editor de tempo: crear o descartar el timing propio de un chart y lista de todos los segmentos con "ir" y borrar.
+- ✅ Editor de tempo: lista de todos los segmentos del chart con "ir" y borrar.
 - ✅ Editor junto a la caja de tempo seleccionada: valor, ×2 / ÷2, borrar, ir al beat y **mover la caja a otro beat** (ArrowVortex no permite moverla).
 - ✅ Propiedades de la canción con editor de los demás tags (los de XSanity/StepF2: `#CATEGORY`, `#SONGTYPE`…).
 - ✅ Charts co-op nuevos con número de jugadores (`#PLAYERS`), y deshacer para propiedades, charts nuevos y borrados.

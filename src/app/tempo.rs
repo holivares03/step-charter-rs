@@ -3,7 +3,7 @@
 
 use egui::RichText;
 
-use super::{App, UndoEntry, fmt_beats, text_input_active, window_pin};
+use super::{App, fmt_beats, text_input_active, window_pin};
 use crate::edit::{self, SegKind, SegValue, TempoClip};
 use crate::notefield;
 use crate::simfile::timing::{beat_to_row, row_to_beat, TimingData, ROWS_PER_BEAT};
@@ -16,8 +16,6 @@ enum TempoAction {
     Move(SegKind, i32, i32),
     Tool(TempoTool),
     Jump(i32),
-    /// Volver al timing de la canción (descarta el propio del chart).
-    DropOwn,
     /// Insertar (filas > 0) o borrar (filas < 0) en el cursor; `true` = en todos los charts.
     InsertRows(i32, bool),
 }
@@ -316,18 +314,6 @@ impl App {
                     changed = true;
                 }
                 TempoAction::Tool(tool) => self.tempo_tool(tool),
-                TempoAction::DropOwn => {
-                    let idx = self.chart_idx;
-                    let Some(song) = self.song.as_ref() else { continue };
-                    let prev = song.charts.get(idx).map(|c| c.timing.clone());
-                    let Some(prev) = prev else { continue };
-                    self.push_entry(UndoEntry::Timing { chart: Some(idx), timing: prev });
-                    let song = self.song.as_mut().unwrap();
-                    song.charts[idx].timing = None;
-                    self.tempo_sel.clear();
-                    self.tempo_edit_active = true;
-                    changed = true;
-                }
                 TempoAction::Move(k, from, to) => {
                     let Some(td) = self.timing() else { continue };
                     let mut probe = td.clone();
@@ -394,132 +380,118 @@ impl App {
         let screen = ctx.screen_rect();
         let (mut ins_beats, mut ins_all) = (self.insert_beats, self.insert_all_charts);
         let pin = self.is_pinned("Tempo y sincronía");
-        let win = egui::Window::new("Tempo y sincronía").movable(!pin)
+        let win = super::pinned_window(ctx, "Tempo y sincronía", pin)
             .open(&mut open)
             .default_pos(egui::pos2(screen.right() - 360.0, screen.top() + 60.0))
             .default_width(330.0)
             .resizable(false)
             .show(ctx, |ui| {
-                let Some(song) = self.song.as_ref() else {
-                    ui.label("Abre un simfile primero.");
-                    return;
-                };
-                let Some(chart) = song.charts.get(self.chart_idx) else {
-                    ui.label("Esta canción no tiene charts.");
-                    return;
-                };
-                let own = chart.timing.is_some();
-                let td = song.chart_timing(self.chart_idx);
-                ui.label(RichText::new(format!("Gimmicks y cambios de tempo de {}", chart.display_name())).strong());
-                if own {
+                egui::ScrollArea::vertical().id_salt("tempo_body").max_height(super::window_body_max_height(ctx)).show(ui, |ui| {
+                    let Some(song) = self.song.as_ref() else {
+                        ui.label("Abre un simfile primero.");
+                        return;
+                    };
+                    let Some(chart) = song.charts.get(self.chart_idx) else {
+                        ui.label("Esta canción no tiene charts.");
+                        return;
+                    };
+                    let td = song.chart_timing(self.chart_idx);
+                    ui.label(RichText::new(format!("Gimmicks y cambios de tempo de {}", chart.display_name())).strong());
+                    ui.separator();
+
+                    ui.label(format!("En el cursor: beat {:.3}  (fila {})", row_to_beat(row), row));
+                    egui::Grid::new("tempo_at_cursor").num_columns(3).spacing([8.0, 4.0]).show(ui, |ui| {
+                        for kind in SegKind::BASIC {
+                            tempo_seg_row(ui, td, kind, row, &mut actions);
+                        }
+                    });
+                    ui.small("Si cambias un valor donde no hay segmento, se crea uno en el cursor.");
                     ui.horizontal_wrapped(|ui| {
-                        ui.weak("Este chart tiene su propio timing.");
+                        let has_sel = self.selection.is_some();
+                        let tip = if has_sel {
+                            "Cambios de BPM con el mismo valor al inicio y al final de la selección: no alteran la sincronía y permiten ajustar el tempo sólo entre ellos"
+                        } else {
+                            "Cambio de BPM con el mismo valor en el cursor: no altera la sincronía y sirve de límite para ajustar el tempo"
+                        };
+                        if ui.small_button("BPM límite (Ctrl+B)").on_hover_text(tip).clicked() {
+                            actions.push(TempoAction::Tool(TempoTool::BoundingBpm));
+                        }
+                        let stop_tip = "Un stop en el inicio de la selección que dura lo mismo que ella (lo que sigue se retrasa: luego suele borrarse esa zona)";
+                        if ui.add_enabled(has_sel, egui::Button::new("Selección → stop").small()).on_hover_text(stop_tip).clicked() {
+                            actions.push(TempoAction::Tool(TempoTool::RegionStop));
+                        }
+                        let stutter_tip = "Gimmick: la mitad del tiempo de la selección es un stop y en la otra mitad pasan sus beats más rápido. No desfasa lo que sigue";
+                        if ui.add_enabled(has_sel, egui::Button::new("Selección → stutter").small()).on_hover_text(stutter_tip).clicked() {
+                            actions.push(TempoAction::Tool(TempoTool::RegionStutter));
+                        }
+                    });
+                    ui.separator();
+
+                    egui::CollapsingHeader::new("StepMania 5: compás, ticks, combo, speed, scroll, fakes y labels")
+                        .default_open(true)
+                        .show(ui, |ui| {
+                            egui::Grid::new("tempo_sm5").num_columns(3).spacing([8.0, 4.0]).show(ui, |ui| {
+                                for kind in SegKind::SM5 {
+                                    tempo_seg_row(ui, td, kind, row, &mut actions);
+                                }
+                            });
+                        });
+                    ui.separator();
+
+                    ui.label(RichText::new("Insertar o borrar beats en el cursor").strong());
+                    ui.horizontal(|ui| {
+                        ui.add(egui::DragValue::new(&mut ins_beats).speed(0.25).range(0.0..=10000.0).max_decimals(3).suffix(" beats"));
+                        egui::ComboBox::from_id_salt("insert_target")
+                            .selected_text(if ins_all { "Todos los charts" } else { "Este chart" })
+                            .show_ui(ui, |ui| {
+                                ui.selectable_value(&mut ins_all, false, "Este chart");
+                                ui.selectable_value(&mut ins_all, true, "Todos los charts");
+                            })
+                            .response
+                            .on_hover_text("A qué notas y cambios de tempo se aplica");
+                    });
+                    let ins_rows = (ins_beats * ROWS_PER_BEAT as f64).round() as i32;
+                    ui.horizontal(|ui| {
                         if ui
-                            .small_button("Volver al timing de la canción")
-                            .on_hover_text("Descarta los gimmicks y cambios de tempo de este chart y vuelve a usar los de la canción (Ctrl+Z lo deshace)")
+                            .add_enabled(ins_rows > 0, egui::Button::new("Insertar"))
+                            .on_hover_text("Desplaza hacia abajo las notas y los cambios de tempo desde el cursor")
                             .clicked()
                         {
-                            actions.push(TempoAction::DropOwn);
+                            actions.push(TempoAction::InsertRows(ins_rows, ins_all));
+                        }
+                        if ui
+                            .add_enabled(ins_rows > 0, egui::Button::new("Borrar"))
+                            .on_hover_text("Elimina las notas y los cambios de tempo de esa zona y sube lo que viene después")
+                            .clicked()
+                        {
+                            actions.push(TempoAction::InsertRows(-ins_rows, ins_all));
                         }
                     });
-                } else {
-                    ui.weak("Usa el timing de la canción: al cambiar algo aquí se le crea uno propio y el cambio queda sólo en este chart.");
-                }
-                ui.small("El offset y el BPM inicial de la canción (para todos los charts) se editan en el panel izquierdo.");
-                ui.separator();
+                    ui.separator();
 
-                ui.label(format!("En el cursor: beat {:.3}  (fila {})", row_to_beat(row), row));
-                egui::Grid::new("tempo_at_cursor").num_columns(3).spacing([8.0, 4.0]).show(ui, |ui| {
-                    for kind in SegKind::BASIC {
-                        tempo_seg_row(ui, td, kind, row, &mut actions);
-                    }
-                });
-                ui.small("Si cambias un valor donde no hay segmento, se crea uno en el cursor.");
-                ui.horizontal_wrapped(|ui| {
-                    let has_sel = self.selection.is_some();
-                    let tip = if has_sel {
-                        "Cambios de BPM con el mismo valor al inicio y al final de la selección: no alteran la sincronía y permiten ajustar el tempo sólo entre ellos"
-                    } else {
-                        "Cambio de BPM con el mismo valor en el cursor: no altera la sincronía y sirve de límite para ajustar el tempo"
-                    };
-                    if ui.small_button("BPM límite (Ctrl+B)").on_hover_text(tip).clicked() {
-                        actions.push(TempoAction::Tool(TempoTool::BoundingBpm));
-                    }
-                    let stop_tip = "Un stop en el inicio de la selección que dura lo mismo que ella (lo que sigue se retrasa: luego suele borrarse esa zona)";
-                    if ui.add_enabled(has_sel, egui::Button::new("Selección → stop").small()).on_hover_text(stop_tip).clicked() {
-                        actions.push(TempoAction::Tool(TempoTool::RegionStop));
-                    }
-                    let stutter_tip = "Gimmick: la mitad del tiempo de la selección es un stop y en la otra mitad pasan sus beats más rápido. No desfasa lo que sigue";
-                    if ui.add_enabled(has_sel, egui::Button::new("Selección → stutter").small()).on_hover_text(stutter_tip).clicked() {
-                        actions.push(TempoAction::Tool(TempoTool::RegionStutter));
-                    }
-                });
-                ui.separator();
-
-                egui::CollapsingHeader::new("StepMania 5: compás, ticks, combo, speed, scroll, fakes y labels")
-                    .default_open(true)
-                    .show(ui, |ui| {
-                        egui::Grid::new("tempo_sm5").num_columns(3).spacing([8.0, 4.0]).show(ui, |ui| {
-                            for kind in SegKind::SM5 {
-                                tempo_seg_row(ui, td, kind, row, &mut actions);
+                    egui::CollapsingHeader::new("Todos los segmentos").default_open(false).show(ui, |ui| {
+                        egui::ScrollArea::vertical().max_height(260.0).show(ui, |ui| {
+                            for kind in SegKind::ALL {
+                                let list = edit::seg_list(td, kind);
+                                if list.is_empty() {
+                                    continue;
+                                }
+                                ui.strong(format!("{} ({})", kind.name(), list.len()));
+                                for (r, v) in list {
+                                    ui.horizontal(|ui| {
+                                        if ui.small_button("ir").clicked() {
+                                            actions.push(TempoAction::Jump(r));
+                                        }
+                                        let can = edit::seg_can_remove(td, kind, r);
+                                        if ui.add_enabled(can, egui::Button::new("✖").small()).clicked() {
+                                            actions.push(TempoAction::Remove(kind, r));
+                                        }
+                                        let txt = RichText::new(edit::seg_label(kind, r, &v)).monospace();
+                                        ui.label(if r == row { txt.strong() } else { txt });
+                                    });
+                                }
                             }
                         });
-                    });
-                ui.separator();
-
-                ui.label(RichText::new("Insertar o borrar beats en el cursor").strong());
-                ui.horizontal(|ui| {
-                    ui.add(egui::DragValue::new(&mut ins_beats).speed(0.25).range(0.0..=10000.0).max_decimals(3).suffix(" beats"));
-                    egui::ComboBox::from_id_salt("insert_target")
-                        .selected_text(if ins_all { "Todos los charts" } else { "Este chart" })
-                        .show_ui(ui, |ui| {
-                            ui.selectable_value(&mut ins_all, false, "Este chart");
-                            ui.selectable_value(&mut ins_all, true, "Todos los charts");
-                        })
-                        .response
-                        .on_hover_text("A qué notas y cambios de tempo se aplica");
-                });
-                let ins_rows = (ins_beats * ROWS_PER_BEAT as f64).round() as i32;
-                ui.horizontal(|ui| {
-                    if ui
-                        .add_enabled(ins_rows > 0, egui::Button::new("Insertar"))
-                        .on_hover_text("Desplaza hacia abajo las notas y los cambios de tempo desde el cursor")
-                        .clicked()
-                    {
-                        actions.push(TempoAction::InsertRows(ins_rows, ins_all));
-                    }
-                    if ui
-                        .add_enabled(ins_rows > 0, egui::Button::new("Borrar"))
-                        .on_hover_text("Elimina las notas y los cambios de tempo de esa zona y sube lo que viene después")
-                        .clicked()
-                    {
-                        actions.push(TempoAction::InsertRows(-ins_rows, ins_all));
-                    }
-                });
-                ui.separator();
-
-                egui::CollapsingHeader::new("Todos los segmentos").default_open(false).show(ui, |ui| {
-                    egui::ScrollArea::vertical().max_height(260.0).show(ui, |ui| {
-                        for kind in SegKind::ALL {
-                            let list = edit::seg_list(td, kind);
-                            if list.is_empty() {
-                                continue;
-                            }
-                            ui.strong(format!("{} ({})", kind.name(), list.len()));
-                            for (r, v) in list {
-                                ui.horizontal(|ui| {
-                                    if ui.small_button("ir").clicked() {
-                                        actions.push(TempoAction::Jump(r));
-                                    }
-                                    let can = edit::seg_can_remove(td, kind, r);
-                                    if ui.add_enabled(can, egui::Button::new("✖").small()).clicked() {
-                                        actions.push(TempoAction::Remove(kind, r));
-                                    }
-                                    let txt = RichText::new(edit::seg_label(kind, r, &v)).monospace();
-                                    ui.label(if r == row { txt.strong() } else { txt });
-                                });
-                            }
-                        }
                     });
                 });
             });
