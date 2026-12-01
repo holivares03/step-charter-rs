@@ -518,11 +518,16 @@ impl App {
                     *ui.visuals_mut() = egui::Visuals::dark();
                 }
                 inner_w = ui.max_rect().width();
+                // Pestañas centradas: con el ancho que midieron en el cuadro anterior (en un chart de
+                // 10 columnas el panel es más ancho que ellas).
+                let pad = ((ui.available_width() - self.minimap_tabs_w) / 2.0).max(0.0).floor();
                 let tabs = ui.horizontal(|ui| {
+                    ui.add_space(pad);
                     ui.selectable_value(&mut self.view.minimap_density, false, RichText::new("Notas").small());
                     ui.selectable_value(&mut self.view.minimap_density, true, RichText::new("Densidad").small());
                 });
-                need = tabs.response.rect.width();
+                need = tabs.response.rect.width() - pad;
+                self.minimap_tabs_w = need;
                 let rect = ui.available_rect_before_wrap();
                 let response = ui.allocate_rect(rect, egui::Sense::click_and_drag());
                 let time_axis = self.view.time_based;

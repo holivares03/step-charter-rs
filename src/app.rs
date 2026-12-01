@@ -377,6 +377,8 @@ pub struct App {
     /// hasta el mínimo se pegan de nuevo (ver `panels::stuck_to_min`).
     side_stick: bool,
     minimap_stick: bool,
+    /// Ancho de las pestañas *Notas / Densidad* (del cuadro anterior), para centrarlas.
+    minimap_tabs_w: f32,
 }
 
 fn setup_fonts(ctx: &egui::Context) {
@@ -579,6 +581,7 @@ impl App {
             minimap_min_w: panels::MINIMAP_MIN_W,
             side_stick: true,
             minimap_stick: true,
+            minimap_tabs_w: 0.0,
         };
         if let Some(e) = autosave_error {
             app.msg(e);
