@@ -21,6 +21,12 @@ Todos los cambios importantes de Step Charter. El formato sigue
   carriles se achicaban hasta la mitad (en single) o un cuarto (en double) de su ancho. El
   mínimo depende del número de columnas del chart y de si se marcan los cambios de tempo, y no
   corta las pestañas *Notas / Densidad*.
+- *Atajos de teclado* (F1): la lista se recorre con la rueda cuando no cabe en la pantalla
+  (antes se salía por abajo, sobre todo con la interfaz agrandada) y las descripciones largas
+  pasan a dos líneas en vez de estirar la ventana. El editor de tempo también se recorre con la
+  rueda si no cabe.
+- Las ventanas con pin nunca son más angostas que su título: a 150 % el título de
+  *Propiedades del chart* quedaba debajo del pin.
 
 ### Eliminado
 - Editor de tempo (Shift+T): el botón *Volver al timing de la canción*, que borraba de una vez

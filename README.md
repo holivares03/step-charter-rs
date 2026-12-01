@@ -111,7 +111,7 @@ cargo build --release
 target\release\step-charter.exe [archivo.ssc | audio.ogg] [--chart N] [--beat B] [--view time|rows|game]
     [--select A:B] [--mirror h|v|hv] [--tempo] [--select-tempo tipo|todos]
     [--minimap notas|densidad] [--noteskin nombre]
-    [--dialog cancion|chart|nuevo|importar|acerca|registro|actualizar] [--snap N (0 = sin snap)] [--player N] [--interfaz 100..150]
+    [--dialog cancion|chart|nuevo|importar|acerca|registro|atajos|actualizar] [--snap N (0 = sin snap)] [--player N] [--interfaz 100..150]
     [--simular-error]
 target\release\step-charter.exe --actualizar     (busca e instala la última versión)
 ```

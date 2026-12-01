@@ -30,7 +30,7 @@ impl App {
         let mut open = true;
         let mut clear = false;
         let pin = self.is_pinned("Registro de mensajes");
-        let win = egui::Window::new("Registro de mensajes").movable(!pin).open(&mut open).default_size([620.0, 340.0]).show(ctx, |ui| {
+        let win = super::pinned_window(ctx, "Registro de mensajes", pin).open(&mut open).default_size([620.0, 340.0]).show(ctx, |ui| {
             ui.horizontal(|ui| {
                 ui.label(format!("{} mensajes de esta sesión", self.log.len()));
                 if ui.add_enabled(!self.log.is_empty(), egui::Button::new("Copiar todo")).clicked() {
@@ -80,7 +80,7 @@ impl App {
         let mut open = true;
         let mut check = false;
         let pin = self.is_pinned("Acerca de Step Charter");
-        let win = egui::Window::new("Acerca de Step Charter").movable(!pin).open(&mut open).collapsible(false).resizable(false).show(ctx, |ui| {
+        let win = super::pinned_window(ctx, "Acerca de Step Charter", pin).open(&mut open).collapsible(false).resizable(false).show(ctx, |ui| {
             ui.set_max_width(480.0);
             ui.horizontal(|ui| {
                 if let Some(tex) = &icon {
@@ -142,64 +142,73 @@ impl App {
     pub(super) fn shortcuts_window(&mut self, ctx: &egui::Context) {
         let mut open = self.show_shortcuts;
         let pin = self.is_pinned("Atajos de teclado");
-        let win = egui::Window::new("Atajos de teclado").movable(!pin).open(&mut open).resizable(false).show(ctx, |ui| {
-            egui::Grid::new("keys").num_columns(2).striped(true).show(ui, |ui| {
-                for (k, d) in [
-                    ("Ctrl+O / Ctrl+S / Ctrl+Shift+S", "Abrir / Guardar / Guardar como"),
-                    ("Espacio", "Reproducir / pausa"),
-                    ("↑ ↓ / rueda del mouse", "Mover el cursor según el snap"),
-                    ("← →", "Cambiar snap (sin snap, 1/4 … 1/16, 1/20, 1/24 … 1/192 y el personalizado de Vista → Snap)"),
-                    ("Re Pág / Av Pág", "Compás anterior / siguiente"),
-                    ("Shift+Re Pág / Shift+Av Pág", "Beat anterior / siguiente"),
-                    ("Inicio / Fin", "Inicio / final del chart"),
-                    ("Ctrl+↑ / Ctrl+↓", "Inicio / final del stream (notas a la misma distancia)"),
-                    ("F5 / F6", "Chart anterior / siguiente"),
-                    ("+ / − , Ctrl+rueda", "Zoom"),
-                    ("Ctrl + / Ctrl −, Ctrl+Alt+rueda", "Tamaño de las notas"),
-                    ("1..9, 0", "Poner/quitar nota en la columna (mantener + mover el cursor = hold, hacia abajo o hacia arriba; con la música sonando, al instante)"),
-                    ("Shift+1..0", "Igual, pero mantener + mover crea un roll"),
-                    ("Alt+1..0", "Poner/quitar mina"),
-                    ("Shift+J", "Avanzar el cursor un snap al poner una nota (activar / desactivar)"),
-                    ("/", "Co-op: jugador de las notas nuevas o, con selección, pasarla al siguiente"),
-                    ("Ctrl+Z / Ctrl+Y", "Deshacer / rehacer"),
-                    ("Tab", "Empezar / cerrar una región en el cursor"),
-                    ("Arrastrar con el mouse", "Selección rectangular (notas y cajas de tempo); con Shift suma cajas"),
-                    ("Click del medio (rueda)", "Llevar el cursor ahí"),
-                    ("Click", "Quitar la selección (no mueve el cursor)"),
-                    ("Shift+click", "Seleccionar desde el cursor hasta ahí"),
-                    ("Click en una caja de tempo", "Seleccionarla y editarla (valor, beat, borrar)"),
-                    ("Shift+click en una caja", "Sumarla o quitarla de la selección"),
-                    ("Ctrl+A / Esc", "Seleccionar todo / quitar selección"),
-                    ("Ctrl+Shift+A", "Seleccionar todo, también los cambios de tempo"),
-                    ("Shift+Inicio / Shift+Fin", "Seleccionar antes / después del cursor"),
-                    ("Ctrl+Inicio / Ctrl+Fin", "Ir al inicio / final de la selección"),
-                    ("Ctrl+C / Ctrl+X / Ctrl+V", "Copiar / cortar / pegar en el cursor (notas y cajas de tempo)"),
-                    ("Ctrl+Shift+V", "Pegar sin borrar lo que ya hay en la región (Insert Paste)"),
-                    ("Supr", "Borrar la selección (notas y cajas de tempo)"),
-                    ("Y / T / G", "Espejo horizontal / vertical / completo"),
-                    ("Ctrl+R", "Recuantizar: las notas seleccionadas fuera del snap van a la línea más cercana, sin desfasarlas"),
-                    ("º (tecla bajo Esc)", "Holds ↔ rolls en la selección"),
-                    ("Shift+T (o Shift+S)", "Editor de tempo y sincronía"),
-                    ("Ctrl+B", "Cambio de BPM límite (en el cursor o encerrando la selección)"),
-                    ("Shift+P / Shift+C", "Propiedades de la canción / del chart"),
-                    ("Shift+N / Ctrl+Supr", "Nuevo chart / borrar chart"),
-                    ("F3 / F4", "Tick de beat / tick de notas"),
-                    ("Shift+↑ / Shift+↓", "Volumen (quita el silencio)"),
-                    ("M", "Silenciar la música (los ticks siguen sonando)"),
-                    ("Shift+← / Shift+→", "Velocidad de reproducción"),
-                    ("Shift+V", "Vista por tiempo / por filas"),
-                    ("Shift+G", "Vista de juego: #SCROLLS y #SPEEDS como en XSanity"),
-                    ("Shift+R", "Reverse scroll"),
-                    ("Click / arrastrar en el minimapa", "Ir a esa parte del chart (rueda: de compás en compás)"),
-                    ("Ctrl+rueda en el minimapa", "Zoom del minimapa"),
-                    ("Shift+M", "Mostrar / ocultar el minimapa"),
-                    ("F1", "Esta ventana"),
-                    ("F2", "Registro de mensajes de la sesión"),
-                ] {
-                    ui.monospace(k);
-                    ui.label(d);
-                    ui.end_row();
-                }
+        // Las descripciones largas se parten en varias líneas y la lista se recorre con la rueda:
+        // entera no cabe en la pantalla, menos con la interfaz agrandada.
+        let desc_w = 440.0 * self.view.ui_scale;
+        let max_h = super::window_body_max_height(ctx);
+        let win = super::pinned_window(ctx, "Atajos de teclado", pin).open(&mut open).resizable(false).show(ctx, |ui| {
+            egui::ScrollArea::vertical().max_height(max_h).show(ui, |ui| {
+                egui::Grid::new("keys").num_columns(2).striped(true).show(ui, |ui| {
+                    for (k, d) in [
+                        ("Ctrl+O / Ctrl+S / Ctrl+Shift+S", "Abrir / Guardar / Guardar como"),
+                        ("Espacio", "Reproducir / pausa"),
+                        ("↑ ↓ / rueda del mouse", "Mover el cursor según el snap"),
+                        ("← →", "Cambiar snap (sin snap, 1/4 … 1/16, 1/20, 1/24 … 1/192 y el personalizado de Vista → Snap)"),
+                        ("Re Pág / Av Pág", "Compás anterior / siguiente"),
+                        ("Shift+Re Pág / Shift+Av Pág", "Beat anterior / siguiente"),
+                        ("Inicio / Fin", "Inicio / final del chart"),
+                        ("Ctrl+↑ / Ctrl+↓", "Inicio / final del stream (notas a la misma distancia)"),
+                        ("F5 / F6", "Chart anterior / siguiente"),
+                        ("+ / − , Ctrl+rueda", "Zoom"),
+                        ("Ctrl + / Ctrl −, Ctrl+Alt+rueda", "Tamaño de las notas"),
+                        ("1..9, 0", "Poner/quitar nota en la columna (mantener + mover el cursor = hold, hacia abajo o hacia arriba; con la música sonando, al instante)"),
+                        ("Shift+1..0", "Igual, pero mantener + mover crea un roll"),
+                        ("Alt+1..0", "Poner/quitar mina"),
+                        ("Shift+J", "Avanzar el cursor un snap al poner una nota (activar / desactivar)"),
+                        ("/", "Co-op: jugador de las notas nuevas o, con selección, pasarla al siguiente"),
+                        ("Ctrl+Z / Ctrl+Y", "Deshacer / rehacer"),
+                        ("Tab", "Empezar / cerrar una región en el cursor"),
+                        ("Arrastrar con el mouse", "Selección rectangular (notas y cajas de tempo); con Shift suma cajas"),
+                        ("Click del medio (rueda)", "Llevar el cursor ahí"),
+                        ("Click", "Quitar la selección (no mueve el cursor)"),
+                        ("Shift+click", "Seleccionar desde el cursor hasta ahí"),
+                        ("Click en una caja de tempo", "Seleccionarla y editarla (valor, beat, borrar)"),
+                        ("Shift+click en una caja", "Sumarla o quitarla de la selección"),
+                        ("Ctrl+A / Esc", "Seleccionar todo / quitar selección"),
+                        ("Ctrl+Shift+A", "Seleccionar todo, también los cambios de tempo"),
+                        ("Shift+Inicio / Shift+Fin", "Seleccionar antes / después del cursor"),
+                        ("Ctrl+Inicio / Ctrl+Fin", "Ir al inicio / final de la selección"),
+                        ("Ctrl+C / Ctrl+X / Ctrl+V", "Copiar / cortar / pegar en el cursor (notas y cajas de tempo)"),
+                        ("Ctrl+Shift+V", "Pegar sin borrar lo que ya hay en la región (Insert Paste)"),
+                        ("Supr", "Borrar la selección (notas y cajas de tempo)"),
+                        ("Y / T / G", "Espejo horizontal / vertical / completo"),
+                        ("Ctrl+R", "Recuantizar: las notas seleccionadas fuera del snap van a la línea más cercana, sin desfasarlas"),
+                        ("º (tecla bajo Esc)", "Holds ↔ rolls en la selección"),
+                        ("Shift+T (o Shift+S)", "Editor de tempo y sincronía"),
+                        ("Ctrl+B", "Cambio de BPM límite (en el cursor o encerrando la selección)"),
+                        ("Shift+P / Shift+C", "Propiedades de la canción / del chart"),
+                        ("Shift+N / Ctrl+Supr", "Nuevo chart / borrar chart"),
+                        ("F3 / F4", "Tick de beat / tick de notas"),
+                        ("Shift+↑ / Shift+↓", "Volumen (quita el silencio)"),
+                        ("M", "Silenciar la música (los ticks siguen sonando)"),
+                        ("Shift+← / Shift+→", "Velocidad de reproducción"),
+                        ("Shift+V", "Vista por tiempo / por filas"),
+                        ("Shift+G", "Vista de juego: #SCROLLS y #SPEEDS como en XSanity"),
+                        ("Shift+R", "Reverse scroll"),
+                        ("Click / arrastrar en el minimapa", "Ir a esa parte del chart (rueda: de compás en compás)"),
+                        ("Ctrl+rueda en el minimapa", "Zoom del minimapa"),
+                        ("Shift+M", "Mostrar / ocultar el minimapa"),
+                        ("F1", "Esta ventana"),
+                        ("F2", "Registro de mensajes de la sesión"),
+                    ] {
+                        ui.monospace(k);
+                        ui.scope(|ui| {
+                            ui.set_max_width(desc_w);
+                            ui.add(egui::Label::new(d).wrap());
+                        });
+                        ui.end_row();
+                    }
+                });
             });
         });
         let pin = window_pin(ctx, win.as_ref().map(|r| &r.response), "Atajos de teclado", pin);
