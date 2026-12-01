@@ -408,7 +408,7 @@ impl App {
                 let value = self.timing().and_then(|td| edit::seg_at(td, kind, row));
                 if let Some(value) = value {
                     response.clone().on_hover_ui_at_pointer(|ui| {
-                        ui.label(RichText::new(format!("{} {}", kind.name(), edit::seg_value_text(kind, &value))).strong().color(notefield::seg_color(kind)));
+                        ui.label(RichText::new(format!("{} {}", kind.name(), edit::seg_value_text(kind, &value))).strong().color(super::theme::readable(notefield::seg_color(kind), ui.visuals())));
                         ui.label(format!("Beat {:.3}", row_to_beat(row)));
                         ui.weak(kind.help());
                         ui.small("Clic: editar · Shift+clic: sumar o quitar de la selección");

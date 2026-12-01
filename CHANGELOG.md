@@ -7,6 +7,12 @@ Todos los cambios importantes de Step Charter. El formato sigue
 ## [Sin publicar]
 
 ### Agregado
+- *Vista → Tema*: oscuro (el de siempre), claro, el de Windows (cambia solo cuando cambias el
+  de Windows) o personalizado, con el color de fondo y el de acento que elijas en la ventana
+  *Colores del tema*; el texto, los botones y las líneas se calculan del fondo. Los colores de
+  los avisos, los errores, *sin guardar*, el snap y los tipos de chart tienen una versión para
+  fondo claro. El notefield y el minimapa siguen oscuros con cualquier tema, como en el juego.
+  Se recuerda; `--tema oscuro|claro|windows|personalizado` abre con ese tema.
 - *Vista → Tamaño de la interfaz*: agranda los menús, las ventanas, los paneles, la barra de
   estado y los mensajes, de 100 % (el de antes) a 150 %: el texto y los controles que van con él
   (botones, casillas, márgenes). Se elige entre 100, 110, 120, 130, 140 y 150 % o se escribe

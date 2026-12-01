@@ -185,7 +185,7 @@ nuevas, y en la [sección 13](#13-hoja-de-ruta), la hoja de ruta de las próxima
 | Ventana de atajos (F1) | ✅ | |
 | Acerca de (versión, créditos y licencia) | ✅ | *Ayuda → Acerca de Step Charter*, con el enlace al repositorio y la carpeta de datos |
 | Atajos configurables (`shortcuts.txt`) | ❌ | |
-| Ajustes guardados entre sesiones | ✅ | Vista, recientes, snap, volumen, latencia de los ticks, noteskin, minimapa, avanzar al poner una nota, ir al cambio al deshacer, intervalo del autoguardado, buscar actualizaciones al abrir, notas visibles, elementos de la barra de estado, abrir el editor de la caja de tempo y tamaño de la interfaz |
+| Ajustes guardados entre sesiones | ✅ | Vista, recientes, snap, volumen, latencia de los ticks, noteskin, minimapa, avanzar al poner una nota, ir al cambio al deshacer, intervalo del autoguardado, buscar actualizaciones al abrir, notas visibles, elementos de la barra de estado, abrir el editor de la caja de tempo, tamaño de la interfaz y tema |
 | Diálogos fijables (pin) y su posición guardada | ✅ | Pin en la barra de título de las ventanas (tempo, propiedades, F1, F2, *Acerca de*…): fijada no se mueve. La posición y el pin se recuerdan |
 
 ---
@@ -215,10 +215,12 @@ nuevas, y en la [sección 13](#13-hoja-de-ruta), la hoja de ruta de las próxima
 - ✅ Si la app falla por un error inesperado, guarda al momento la copia de los cambios, avisa con el error y lo anota en `errores.log`.
 - ✅ Actualizador: avisa cuando hay una versión nueva en GitHub y la instala desde la app (*Ayuda → Buscar actualizaciones*), comprobando su SHA-256; también `--actualizar` desde la consola.
 - ✅ Verificador de biblioteca: `--check <carpeta>` carga, guarda y vuelve a leer cada simfile.
-- ✅ Opciones de línea de comandos: `--chart`, `--beat`, `--view`, `--select`, `--mirror`, `--tempo`, `--select-tempo`, `--minimap`, `--noteskin`, `--dialog`, `--snap`, `--player`.
+- ✅ Opciones de línea de comandos: `--chart`, `--beat`, `--view`, `--select`, `--mirror`, `--tempo`, `--select-tempo`, `--minimap`, `--noteskin`, `--dialog`, `--snap`, `--player`, `--interfaz`, `--tema`.
 - ✅ Fuentes del sistema para títulos en coreano, japonés y chino.
 - ✅ Tamaño de la interfaz (*Vista → Tamaño de la interfaz*, de 100 % a 150 %): agranda los menús, las
   ventanas, los paneles y la barra de estado sin cambiar el notefield.
+- ✅ Tema (*Vista → Tema*): oscuro, claro, el de Windows o personalizado (color de fondo y de
+  acento). El notefield y el minimapa siguen oscuros con cualquiera.
 - ✅ Panel con conteo de pasos, saltos, holds, rolls, minas y fakes, y avisos de lectura (colas sin hold, etc.).
 
 ## 12. Ideas para añadir
@@ -272,7 +274,7 @@ Propuestas iniciales (se pueden quitar o reordenar):
   manejar los grupos y carpetas de la biblioteca (0.10.0).
 - [ ] Discord Rich Presence: mostrar en Discord que se está charteando (opcional, en la 1.0).
 - [x] Tamaño de la interfaz configurable: menús, ventanas, paneles y barra de estado (0.7.0).
-- [ ] Tema de la app: oscuro, claro, el de Windows o personalizado por color (0.7.0).
+- [x] Tema de la app: oscuro, claro, el de Windows o personalizado por color (0.7.0).
 
 _(Se irán agregando aquí a medida que las menciones.)_
 
@@ -320,11 +322,11 @@ los colores del tema.
   menús, las ventanas, los paneles y la barra de estado. Hoy todo usa el tamaño por defecto de
   egui (12,5 px). El notefield no cambia (para eso está la escala de las notas) y
   Ctrl + / Ctrl − siguen cambiando la escala de las notas.
-- [ ] Tema (*Vista → Tema*, se recuerda): oscuro (el de hoy), claro, el de Windows o
+- [x] Tema (*Vista → Tema*, se recuerda): oscuro (el de hoy), claro, el de Windows o
   personalizado (se eligen el color de fondo y el de acento, y lo demás se calcula de ésos).
-  Antes hay que juntar en una paleta los unos 30 colores fijos de los paneles, la barra de
-  estado y las ventanas (avisos, errores, *sin guardar*…), que hoy sólo se leen bien sobre fondo
-  oscuro. El notefield y el minimapa siguen oscuros con cualquier tema, como en el juego.
+  Los colores fijos de los paneles, la barra de estado y las ventanas (avisos, errores, *sin
+  guardar*, tipos de chart…) quedaron en una paleta con una versión para fondo oscuro y otra
+  para fondo claro. El notefield y el minimapa siguen oscuros con cualquier tema, como en el juego.
 
 Después, la sincronía:
 

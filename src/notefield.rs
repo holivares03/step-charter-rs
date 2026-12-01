@@ -78,7 +78,29 @@ pub struct ViewSettings {
     pub minimap_tempo: bool,
     /// Tamaño de la interfaz (1 = el de egui; de 1 a 1,5). Ver `app::appearance`.
     pub ui_scale: f32,
+    /// Tema de la interfaz (*Vista → Tema*). Ver `app::theme`.
+    pub theme: UiTheme,
+    /// Colores del tema personalizado (sRGB): el fondo y el de acento.
+    pub theme_bg: [u8; 3],
+    pub theme_accent: [u8; 3],
 }
+
+/// Tema de la interfaz. El notefield y el minimapa son oscuros con cualquiera.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum UiTheme {
+    /// El de siempre.
+    #[default]
+    Dark,
+    Light,
+    /// Claro u oscuro según Windows (cambia solo si se cambia en Windows).
+    System,
+    /// Fondo y acento elegidos por el usuario (`theme_bg`, `theme_accent`).
+    Custom,
+}
+
+/// Colores de fábrica del tema personalizado: un fondo gris azulado oscuro y acento celeste.
+pub const THEME_DEFAULT_BG: [u8; 3] = [30, 34, 42];
+pub const THEME_DEFAULT_ACCENT: [u8; 3] = [80, 160, 255];
 
 impl ViewSettings {
     /// Escala del modo de minimapa activo (notas o densidad).
@@ -146,6 +168,9 @@ impl Default for ViewSettings {
             minimap_density_fit: false,
             minimap_tempo: true,
             ui_scale: 1.0,
+            theme: UiTheme::Dark,
+            theme_bg: THEME_DEFAULT_BG,
+            theme_accent: THEME_DEFAULT_ACCENT,
         }
     }
 }

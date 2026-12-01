@@ -3,9 +3,9 @@
 
 use std::path::Path;
 
-use egui::{Color32, RichText};
+use egui::RichText;
 
-use super::{style_color, text_input_active, App, UndoEntry};
+use super::{style_color, text_input_active, theme, App, UndoEntry};
 use crate::edit::{self, Converted};
 use crate::simfile::style::{self, PlayerMode, Style};
 use crate::simfile::{is_timing_key, Chart, Song};
@@ -384,7 +384,7 @@ impl App {
             ui.label(format!("¿Borrar el chart «{}»?", name));
             ui.weak("Se puede deshacer con Ctrl+Z.");
             ui.horizontal(|ui| {
-                if ui.button(RichText::new("Borrar").color(Color32::from_rgb(240, 110, 90))).clicked() {
+                if ui.button(RichText::new("Borrar").color(theme::palette(ui.visuals()).error)).clicked() {
                     delete = true;
                 }
                 if ui.button("Cancelar").clicked() {
@@ -428,7 +428,7 @@ impl App {
                 ui.label("No hay chart. Crea uno con «+ Nuevo» en el panel izquierdo (Shift+N).");
                 return;
             };
-            ui.label(RichText::new(chart.display_name()).color(style_color(chart)).strong());
+            ui.label(RichText::new(chart.display_name()).color(style_color(chart, theme::palette(ui.visuals()))).strong());
             ui.separator();
             egui::Grid::new("chart_props").num_columns(2).spacing([10.0, 6.0]).show(ui, |ui| {
                 ui.label("Tipo");
@@ -501,7 +501,7 @@ impl App {
                 if chart.timing.is_some() { " · timing propio" } else { "" }
             ));
             ui.horizontal(|ui| {
-                if ui.button(RichText::new("Borrar este chart…").color(Color32::from_rgb(240, 110, 90))).clicked() {
+                if ui.button(RichText::new("Borrar este chart…").color(theme::palette(ui.visuals()).error)).clicked() {
                     delete = true;
                 }
             });
@@ -571,7 +571,7 @@ impl App {
                             let original = song.get(key).unwrap_or_default();
                             let mut v = original.clone();
                             let missing = !original.trim().is_empty() && song.file_resource(key).is_none();
-                            let color = missing.then_some(Color32::from_rgb(240, 150, 90));
+                            let color = missing.then_some(theme::palette(ui.visuals()).missing);
                             let resp = ui.add(egui::TextEdit::singleline(&mut v).desired_width(200.0).text_color_opt(color));
                             let resp = if missing { resp.on_hover_text("No se encontró ese archivo en la carpeta de la canción") } else { resp };
                             if resp.changed() {

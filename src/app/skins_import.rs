@@ -5,7 +5,6 @@
 use std::path::PathBuf;
 use std::sync::mpsc::{channel, Receiver, Sender};
 
-use egui::Color32;
 
 use super::App;
 use crate::noteskin;
@@ -154,10 +153,10 @@ impl App {
                 }
                 match &imp.status {
                     Some(Ok(s)) => {
-                        ui.colored_label(Color32::from_rgb(120, 220, 120), s);
+                        ui.colored_label(super::theme::palette(ui.visuals()).ok, s);
                     }
                     Some(Err(e)) => {
-                        ui.colored_label(Color32::from_rgb(240, 110, 110), e);
+                        ui.colored_label(super::theme::palette(ui.visuals()).error, e);
                     }
                     None => {}
                 }
