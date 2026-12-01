@@ -13,14 +13,31 @@ use crate::simfile::style::Game;
 use crate::simfile::timing::{beat_to_row, row_to_beat, ScrollMap, ROWS_PER_MEASURE};
 use crate::simfile::SimFormat;
 
+/// Ancho mínimo del panel izquierdo sin canción abierta (el de egui por defecto).
+pub(super) const SIDE_MIN_W: f32 = 96.0;
+
+/// Fila de botones del panel izquierdo: va en una sola línea y anota su ancho en `need`, que
+/// pasa a ser el ancho mínimo del panel.
+fn button_row<R>(ui: &mut egui::Ui, need: &mut f32, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    let r = ui.horizontal(add);
+    *need = need.max(r.response.rect.width());
+    r.inner
+}
+
 impl App {
     pub(super) fn side_panel(&mut self, ctx: &egui::Context) {
         if !self.show_side {
             return;
         }
         let collisions = self.collisions();
-        egui::SidePanel::left("side").resizable(true).default_width(310.0).show(ctx, |ui| {
+        // Ancho de la fila de botones más ancha (offset, BPM, charts, *Seleccionar*, co-op): el
+        // panel no se puede angostar más que eso, así ningún botón pasa a otra línea. Se mide en
+        // cada cuadro y se aplica en el siguiente (crece con el tamaño de la interfaz).
+        let mut need = 0.0f32;
+        let mut inner_w = 0.0f32;
+        let panel = egui::SidePanel::left("side").resizable(true).default_width(310.0).min_width(self.side_min_w).show(ctx, |ui| {
             egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+                inner_w = ui.max_rect().width();
                 let Some(song) = self.song.as_ref() else {
                     ui.add_space(8.0);
                     ui.heading(crate::APP_NAME);
@@ -34,8 +51,7 @@ impl App {
                 }
                 let (mut new_offset, mut new_bpm): (Option<f64>, Option<f64>) = (None, None);
                 // Primera columna (nombres) con el mismo ancho en todas las filas, también en las
-                // de offset y BPM, que van fuera del Grid: allí se pueden partir en dos líneas
-                // (dentro de un Grid de egui, la segunda línea se montaría sobre la fila siguiente).
+                // de offset y BPM, que van fuera del Grid (son filas de botones: ver `button_row`).
                 let gap = ui.spacing().item_spacing.x;
                 let name_w = ["Artista", "Crédito", "Audio", "Offset", "BPM", "Formato"]
                     .iter()
@@ -62,7 +78,7 @@ impl App {
                     ui.label(format!("{}  {}", song.get_or("MUSIC"), self.audio_status));
                     ui.end_row();
                 });
-                ui.horizontal_wrapped(|ui| {
+                button_row(ui, &mut need, |ui| {
                     name(ui, "Offset");
                     let mut off = song.timing.offset;
                     if ui
@@ -79,7 +95,7 @@ impl App {
                     }
                 });
                 let bpm0 = song.timing.bpms.first().map(|b| b.bpm).unwrap_or(120.0);
-                ui.horizontal_wrapped(|ui| {
+                button_row(ui, &mut need, |ui| {
                     name(ui, "BPM");
                     let mut v = bpm0;
                     if ui
@@ -94,7 +110,7 @@ impl App {
                         ui.weak(format!("({:.3} – {:.3})", lo, hi));
                     }
                 });
-                ui.horizontal_wrapped(|ui| {
+                button_row(ui, &mut need, |ui| {
                     ui.add_space(name_w + gap);
                     ui.small("Mover el primer beat:");
                     let beat = 60.0 / bpm0.max(0.001);
@@ -127,7 +143,7 @@ impl App {
                     open_song_props = true;
                 }
                 ui.separator();
-                ui.horizontal(|ui| {
+                button_row(ui, &mut need, |ui| {
                     ui.strong(format!("Charts ({})", song.charts.len()));
                     if ui.small_button("+ Nuevo").on_hover_text("Nuevo chart (Shift+N)").clicked() {
                         open_new = true;
@@ -169,7 +185,7 @@ impl App {
 
                 if let Some(c) = song.charts.get(self.chart_idx) {
                     ui.separator();
-                    ui.horizontal(|ui| {
+                    button_row(ui, &mut need, |ui| {
                         ui.strong("Chart actual");
                         if ui.small_button("Propiedades").on_hover_text("Shift+C").clicked() {
                             open_chart_props = true;
@@ -218,7 +234,7 @@ impl App {
                             ui.end_row();
                         }
                     });
-                    ui.horizontal_wrapped(|ui| {
+                    button_row(ui, &mut need, |ui| {
                         ui.small("Seleccionar:");
                         for (code, label) in [(0u8, "pasos"), (1, "saltos"), (2, "minas"), (3, "holds"), (4, "rolls"), (6, "fakes")] {
                             if ui.small_button(label).clicked() {
@@ -238,7 +254,7 @@ impl App {
                     }
                     if c.players > 1 {
                         ui.separator();
-                        ui.horizontal_wrapped(|ui| {
+                        button_row(ui, &mut need, |ui| {
                             ui.label("Ver:");
                             if ui.selectable_label(self.view_player == 0, "Todos").clicked() {
                                 view_player = Some(0);
@@ -250,7 +266,7 @@ impl App {
                                 }
                             }
                         });
-                        ui.horizontal_wrapped(|ui| {
+                        button_row(ui, &mut need, |ui| {
                             ui.label("Notas nuevas para:");
                             for p in 1..=c.players {
                                 let txt = RichText::new(format!("P{}", p)).color(noteskin::player_color(p)).strong();
@@ -264,7 +280,7 @@ impl App {
                         if n == 0 {
                             ui.colored_label(Color32::from_rgb(120, 200, 120), "Sin choques entre jugadores");
                         } else {
-                            ui.horizontal_wrapped(|ui| {
+                            button_row(ui, &mut need, |ui| {
                                 ui.colored_label(Color32::from_rgb(240, 110, 90), format!("⚠ {} nota{} en choque entre jugadores", n, if n == 1 { "" } else { "s" }))
                                     .on_hover_text("Notas de distintos jugadores en la misma flecha: el mismo panel en la misma fila, o una nota en un panel que otro jugador mantiene con un hold. Se marcan en rojo en el chart.");
                                 if ui.small_button("◀").on_hover_text("Choque anterior").clicked() {
@@ -319,6 +335,9 @@ impl App {
                 }
             });
         });
+        // Mínimo = la fila más ancha más lo que ocupan los márgenes del panel y del scroll.
+        let extra = (panel.response.rect.width() - inner_w).max(0.0);
+        self.side_min_w = if need > 0.0 { (need + extra).ceil() } else { SIDE_MIN_W };
     }
 
     pub(super) fn status_bar(&mut self, ctx: &egui::Context) {

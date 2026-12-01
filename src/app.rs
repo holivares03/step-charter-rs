@@ -344,6 +344,8 @@ pub struct App {
     tempo_box_auto: bool,
     /// Tamaño de la interfaz aplicado a egui (se vuelve a aplicar cuando `view.ui_scale` cambia).
     applied_ui_scale: f32,
+    /// Ancho mínimo del panel izquierdo: el de su fila de botones más ancha (ver `panels`).
+    side_min_w: f32,
 }
 
 fn setup_fonts(ctx: &egui::Context) {
@@ -537,6 +539,7 @@ impl App {
             tempo_box_auto,
             pinned,
             applied_ui_scale: 0.0,
+            side_min_w: panels::SIDE_MIN_W,
         };
         if let Some(e) = autosave_error {
             app.msg(e);

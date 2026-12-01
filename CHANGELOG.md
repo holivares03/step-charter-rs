@@ -13,6 +13,11 @@ Todos los cambios importantes de Step Charter. El formato sigue
   otro valor, y se recuerda. El notefield y el minimapa no cambian: para eso está el tamaño de
   las notas (Ctrl + / Ctrl −). `--interfaz N` abre con la interfaz al N %.
 
+### Cambiado
+- El panel izquierdo no se puede angostar más que su fila de botones más ancha (offset, BPM,
+  *Mover el primer beat*, charts, *Seleccionar*, jugadores en co-op), así ningún botón pasa a
+  otra línea. El mínimo crece con el tamaño de la interfaz; ensancharlo se puede igual que antes.
+
 ### Eliminado
 - Editor de tempo (Shift+T): el botón *Volver al timing de la canción*, que borraba de una vez
   todos los gimmicks y cambios de tempo del chart (para quitarlos, se borran como cualquier
