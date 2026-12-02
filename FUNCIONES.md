@@ -8,7 +8,7 @@ La lista de ArrowVortex sale de los menús, diálogos, atajos y textos de ArrowV
 tiene la versión actual lo dice en las notas. Al final están los extras propios y las ideas
 nuevas, y en la [sección 13](#13-hoja-de-ruta), la hoja de ruta de las próximas versiones.
 
-**Resumen de paridad con ArrowVortex:** 94 ✅ · 7 🟡 · 25 ❌ (126 funciones)
+**Resumen de paridad con ArrowVortex:** 97 ✅ · 6 🟡 · 23 ❌ (126 funciones)
 
 ---
 
@@ -83,9 +83,9 @@ nuevas, y en la [sección 13](#13-hoja-de-ruta), la hoja de ruta de las próxima
 | Opciones de las líneas de beat: snap actual, colores del snap y resaltar la fila del mouse | 🟡 | Las líneas del snap actual se ven siempre (tenues); faltan los colores y resaltar la fila del mouse. De la versión actual de ArrowVortex |
 | Cajas de cambios de tempo | ✅ | Todos los tipos de segmento |
 | Ayuda de tempo (tempo help) | ✅ | Al pasar el mouse por una caja: tipo, valor, beat y explicación |
-| Waveform | 🟡 | Básico, sin opciones |
-| Ajustes del waveform (colores, estilo, luminancia, suavizado) | ❌ | |
-| Filtro de frecuencias del waveform (superpuesto) | ❌ | |
+| Waveform | ✅ | Un canal a cada lado, como ArrowVortex; con el audio mismo al acercarse (no sólo picos). No se dibuja en la vista de juego |
+| Ajustes del waveform (colores, estilo, luminancia, suavizado) | ✅ | *Vista → Ajustes del waveform*: presets *Vortex* y *DDReam* de ArrowVortex y el de Step Charter, colores de fondo, onda y filtro (con transparencia), luminancia uniforme o según la amplitud, forma rectificada o con signo y suavizado de 1× a 4×. Se guardan |
+| Filtro de frecuencias del waveform (superpuesto) | ✅ | Pasa altos o pasa bajos (Butterworth de orden 3, la misma intensidad → frecuencia de corte de ArrowVortex, que se muestra en Hz), encima del original o solo. Se aplica al momento (sin botón *Apply filter*) y se calcula en segundo plano |
 | Fondo de la canción (stretch / letterbox / crop, opacidad, ocultar) | 🟡 | Sólo crop, opacidad y ocultar |
 | Noteskins intercambiables (Classic, metal, simple, pump, bar) | 🟡 | Pump de ArrowVortex integrado, vectorial y los noteskins pump importados del simulador; no lee el formato propio de ArrowVortex (Classic, metal, simple, bar) |
 | Noteskin clásico por cuantización | ❌ | |
@@ -185,7 +185,7 @@ nuevas, y en la [sección 13](#13-hoja-de-ruta), la hoja de ruta de las próxima
 | Ventana de atajos (F1) | ✅ | |
 | Acerca de (versión, créditos y licencia) | ✅ | *Ayuda → Acerca de Step Charter*, con el enlace al repositorio y la carpeta de datos |
 | Atajos configurables (`shortcuts.txt`) | ❌ | |
-| Ajustes guardados entre sesiones | ✅ | Vista, recientes, snap, volumen, latencia de los ticks, noteskin, minimapa, avanzar al poner una nota, ir al cambio al deshacer, intervalo del autoguardado, buscar actualizaciones al abrir, notas visibles, elementos de la barra de estado, abrir el editor de la caja de tempo, tamaño de la interfaz y tema |
+| Ajustes guardados entre sesiones | ✅ | Vista, recientes, snap, volumen, latencia de los ticks, noteskin, minimapa, avanzar al poner una nota, ir al cambio al deshacer, intervalo del autoguardado, buscar actualizaciones al abrir, notas visibles, elementos de la barra de estado, abrir el editor de la caja de tempo, tamaño de la interfaz, tema y ajustes del waveform |
 | Diálogos fijables (pin) y su posición guardada | ✅ | Pin en la barra de título de las ventanas (tempo, propiedades, F1, F2, *Acerca de*…): fijada no se mueve. La posición y el pin se recuerdan |
 
 ---
@@ -343,7 +343,7 @@ Después, la sincronía:
 
 - [ ] Visual sync (B / Alt+B) y editar el tempo en la fila del mouse.
 - [x] Repetir una región en bucle (L o *Audio → Repetir en bucle*).
-- [ ] Ajustes del waveform y filtro de frecuencias.
+- [x] Ajustes del waveform y filtro de frecuencias (*Vista → Ajustes del waveform*).
 - [ ] Detección automática de BPM y offset.
 - [ ] Lista de labels y *sync mode*.
 

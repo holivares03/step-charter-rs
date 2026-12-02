@@ -697,6 +697,7 @@ impl App {
                 view: &self.view,
                 skin: self.skin.as_ref(),
                 waveform: self.waveform.as_deref(),
+                filtered_waveform: self.filtered_waveform(),
                 playing: self.audio.is_playing(),
                 scroll: Some(self.scroll_map.clone()),
                 selection: self.selection.as_ref(),

@@ -1,9 +1,9 @@
 //! Dibujo del notefield (la vista principal del editor, como en ArrowVortex).
 
-use egui::{pos2, vec2, Align2, Color32, FontId, Mesh, Painter, Pos2, Rect, Stroke};
+use egui::{pos2, vec2, Align2, Color32, FontId, Painter, Pos2, Rect, Stroke};
 use serde::{Deserialize, Serialize};
 
-use crate::audio::Waveform;
+use crate::waveform::{self, Waveform, WaveformSettings};
 use crate::edit::{SegKind, SegRef, Selection};
 use crate::noteskin::{self, draw_sheet, draw_sheet_body, draw_sprite, pump_sprite, ExternalSkin, Noteskin};
 use crate::simfile::notes::{Note, NoteKind};
@@ -40,6 +40,8 @@ pub struct ViewSettings {
     pub receptor_offset: f32,
     pub reverse: bool,
     pub show_waveform: bool,
+    /// Ajustes del waveform (*Vista → Ajustes del waveform*): colores, forma, filtro…
+    pub waveform: WaveformSettings,
     pub show_beat_lines: bool,
     pub show_tempo: bool,
     /// Dibujar las notas (como *Show notes* de ArrowVortex; ocultarlas sirve para sincronizar
@@ -157,6 +159,7 @@ impl Default for ViewSettings {
             receptor_offset: 140.0,
             reverse: false,
             show_waveform: true,
+            waveform: WaveformSettings::default(),
             show_beat_lines: true,
             show_tempo: true,
             show_notes: true,
@@ -263,6 +266,8 @@ pub struct FieldInput<'a> {
     pub view: &'a ViewSettings,
     pub skin: Option<&'a Noteskin>,
     pub waveform: Option<&'a Waveform>,
+    /// Waveform filtrado (si el filtro está activado y ya se calculó).
+    pub filtered_waveform: Option<&'a Waveform>,
     pub playing: bool,
     pub scroll: Option<std::sync::Arc<ScrollMap>>,
     /// Región seleccionada (filas y columnas).
@@ -459,17 +464,11 @@ pub fn draw(painter: &Painter, rect: Rect, inp: &FieldInput) -> Layout {
     let small_font = FontId::proportional(11.0);
 
     let field_rect = Rect::from_min_max(pos2(lay.left, rect.top()), pos2(lay.right(), rect.bottom()));
-    painter.rect_filled(field_rect.expand2(vec2(6.0, 0.0)), 0.0, Color32::from_rgba_unmultiplied(0, 0, 0, 150));
+    painter.rect_filled(field_rect.expand2(vec2(6.0, 0.0)), 0.0, view.waveform.bg_color());
 
     // --- Waveform -----------------------------------------------------------
     if view.show_waveform && lay.scroll.is_none() {
         if let Some(wf) = inp.waveform {
-            let mut mesh = Mesh::default();
-            let half = lay.field_width() * 0.5;
-            let cx = lay.left + half;
-            let color = Color32::from_rgba_unmultiplied(100, 155, 100, 170);
-            let step = 2.0f32;
-            let mut y = rect.top();
             let time_of = |y: f32| -> f64 {
                 if lay.time_based {
                     lay.time_at_y(y)
@@ -477,20 +476,7 @@ pub fn draw(painter: &Painter, rect: Rect, inp: &FieldInput) -> Layout {
                     table.time_at_beat(lay.beat_at_y(table, y))
                 }
             };
-            while y < rect.bottom() {
-                let (t0, t1) = {
-                    let a = time_of(y);
-                    let b = time_of(y + step);
-                    (a.min(b), a.max(b))
-                };
-                let (l, r) = wf.range(t0, t1);
-                if l > 0.002 || r > 0.002 {
-                    let rr = Rect::from_min_max(pos2(cx - l.min(1.0) * half, y), pos2(cx + r.min(1.0) * half, y + step));
-                    mesh.add_colored_rect(rr, color);
-                }
-                y += step;
-            }
-            painter.add(egui::Shape::mesh(mesh));
+            waveform::draw(painter, (lay.left, lay.right()), (rect.top(), rect.bottom()), &view.waveform, wf, inp.filtered_waveform, time_of);
         }
     }
 

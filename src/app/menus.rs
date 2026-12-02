@@ -414,7 +414,13 @@ impl App {
                     });
                     ui.checkbox(&mut self.view.show_gimmick_zones, "Mostrar zonas de gimmicks (warps, fakes, stops, speeds, scrolls)");
                     ui.checkbox(&mut self.view.reverse, "Reverse scroll (Shift+R)");
-                    ui.checkbox(&mut self.view.show_waveform, "Mostrar waveform");
+                    ui.horizontal(|ui| {
+                        ui.checkbox(&mut self.view.show_waveform, "Mostrar waveform");
+                        if ui.button("Ajustes…").on_hover_text("Colores, forma, suavizado y filtro de frecuencias del waveform").clicked() {
+                            ui.close_menu();
+                            self.show_waveform_settings = true;
+                        }
+                    });
                     ui.checkbox(&mut self.view.show_notes, "Mostrar notas")
                         .on_hover_text("Ocultarlas sirve para sincronizar mirando sólo el waveform y las líneas de beat");
                     ui.checkbox(&mut self.view.show_beat_lines, "Mostrar líneas de beat");
