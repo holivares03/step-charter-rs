@@ -8,7 +8,7 @@ La lista de ArrowVortex sale de los menús, diálogos, atajos y textos de ArrowV
 tiene la versión actual lo dice en las notas. Al final están los extras propios y las ideas
 nuevas, y en la [sección 13](#13-hoja-de-ruta), la hoja de ruta de las próximas versiones.
 
-**Resumen de paridad con ArrowVortex:** 101 ✅ · 6 🟡 · 19 ❌ (126 funciones)
+**Resumen de paridad con ArrowVortex:** 102 ✅ · 6 🟡 · 18 ❌ (126 funciones)
 
 ---
 
@@ -146,7 +146,7 @@ nuevas, y en la [sección 13](#13-hoja-de-ruta), la hoja de ruta de las próxima
 | Ver time signatures, tickcounts, combos, speeds, scrolls, fakes y labels | ✅ | |
 | Timing propio por chart (split timing) | ✅ | Los gimmicks y cambios de tempo son siempre del chart: al editarlos en un chart que usa el de la canción, se le crea uno propio |
 | Adjust Sync: ajustar offset y BPM inicial, mover el primer beat | ✅ | En el panel izquierdo; se aplica a la canción y a todos los charts (el BPM, a los que empezaban con el mismo) |
-| Detección automática de BPM y offset | ❌ | |
+| Detección automática de BPM y offset | ✅ | *Tempo → Detectar BPM y offset…*, con el método de ArrowVortex (golpes con aubio *complex*): hasta 3 BPM con su porcentaje. Sin selección analiza toda la canción y cambia el BPM inicial y el offset (el más cercano al actual, para no correr las notas beats enteros); con selección, pone un cambio de BPM al inicio. Si el entero o el medio más cercano encaja casi igual, propone ése |
 | Doble / mitad de BPM, offset ± medio beat / ± un beat | ✅ | También offset ±1 / ±10 ms |
 | Adjust Tempo: insertar y editar BPM, stop, delay, warp | ✅ | Editor de tempo (Shift+T), con lista de segmentos |
 | Adjust Tempo SM5: time sig., tickcount, combo, speed, scroll, fake, label | ✅ | Editor de tempo (Shift+T), sección *StepMania 5* |
@@ -344,7 +344,7 @@ Después, la sincronía:
 - [x] Visual sync (B / Alt+B) y editar el tempo en la fila del mouse (*Tempo → Ancla…*).
 - [x] Repetir una región en bucle (L o *Audio → Repetir en bucle*).
 - [x] Ajustes del waveform y filtro de frecuencias (*Vista → Ajustes del waveform*).
-- [ ] Detección automática de BPM y offset.
+- [x] Detección automática de BPM y offset (*Tempo → Detectar BPM y offset…*).
 - [x] Lista de labels y *sync mode* (*Tempo → Lista de labels…* y *Tempo → Modo sincronía*).
 
 ### 0.8.0 — Analizar el chart

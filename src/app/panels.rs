@@ -34,12 +34,54 @@ pub(super) const SIDE_MIN_W: f32 = 96.0;
 pub(super) const MINIMAP_MIN_W: f32 = 60.0;
 const MINIMAP_MAX_W: f32 = 280.0;
 
+/// Columnas de margen que el panel izquierdo deja a cada lado del notefield cuando está en su
+/// ancho máximo: ahí van los diamantes del snap y las cajas de tempo más cercanas.
+const SIDE_MAX_MARGIN_COLS: f32 = 2.0;
+
+/// Ancho máximo del panel izquierdo: el que deja a la vista el notefield (con
+/// `SIDE_MAX_MARGIN_COLS` columnas a cada lado) junto al minimapa. Nunca menos que el mínimo. El
+/// notefield es el del cuadro anterior: si cambia (otro chart, la escala de las notas), egui
+/// angosta el panel en el cuadro siguiente.
+fn side_max_width(screen_w: f32, minimap_w: f32, field_w: f32, col_w: f32, min_w: f32) -> f32 {
+    (screen_w - minimap_w - field_w - 2.0 * SIDE_MAX_MARGIN_COLS * col_w).max(min_w)
+}
+
 /// Fila de botones del panel izquierdo: va en una sola línea y anota su ancho en `need`, que
 /// pasa a ser el ancho mínimo del panel.
 fn button_row<R>(ui: &mut egui::Ui, need: &mut f32, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
     let r = ui.horizontal(add);
     *need = need.max(r.response.rect.width());
     r.inner
+}
+
+/// Ancho de un texto con la letra normal.
+fn text_width(ui: &egui::Ui, text: &str) -> f32 {
+    ui.fonts(|f| f.layout_no_wrap(text.to_string(), egui::TextStyle::Body.resolve(ui.style()), Color32::WHITE).size().x)
+}
+
+/// Fila «nombre  valor» del panel izquierdo (artista, audio, autor…), con el nombre en una
+/// columna de ancho `name_w`. El valor va en una sola línea y, si no cabe, se corta con «…» (al
+/// pasar el mouse se ve entero): si no, un nombre largo, como el del audio, ensancharía el panel
+/// más allá de su mínimo. Va sin `Grid` porque el `Grid` recuerda el ancho de sus columnas del
+/// cuadro anterior: una columna que se ensanchó una vez desbordaba el panel en el cuadro
+/// siguiente y su ancho oscilaba.
+fn panel_field(ui: &mut egui::Ui, name_w: f32, name: &str, value: impl Into<egui::WidgetText>) -> egui::Response {
+    let value: egui::WidgetText = value.into();
+    ui.horizontal(|ui| {
+        let start = ui.cursor().left();
+        let r = ui.label(name);
+        // Sin valor (un artista vacío, por ejemplo) no se agrega nada: un `Label` vacío y
+        // cortable queda fuera de la grilla de píxeles de egui.
+        if value.is_empty() {
+            return r;
+        }
+        // El valor empieza en la columna, redondeada como egui redondea los widgets: si no, queda
+        // en una posición fraccionaria (y el exe de depuración lo marca con «Unaligned»).
+        let col = egui::emath::GuiRounding::round_ui(start + name_w + ui.spacing().item_spacing.x);
+        ui.add_space((col - ui.cursor().left()).max(0.0));
+        ui.add(egui::Label::new(value).truncate())
+    })
+    .inner
 }
 
 impl App {
@@ -52,15 +94,18 @@ impl App {
         // panel no se puede angostar más que eso, así ningún botón pasa a otra línea. Se mide en
         // cada cuadro y se aplica en el siguiente (crece con el tamaño de la interfaz).
         let mut need = 0.0f32;
-        let mut inner_w = 0.0f32;
         let min_w = self.side_min_w;
         let id = egui::Id::new("side");
         if self.side_stick {
             forget_width(ctx, id);
         }
-        let panel = egui::SidePanel::left(id).resizable(true).default_width(min_w).min_width(min_w).show(ctx, |ui| {
+        // Sin canción no hay notefield que tapar.
+        let max_w = match self.layout.as_ref().filter(|_| self.song.is_some()) {
+            Some(l) => side_max_width(ctx.screen_rect().width(), self.minimap_w, l.field_width(), l.col_w, min_w),
+            None => f32::INFINITY,
+        };
+        let panel = egui::SidePanel::left(id).resizable(true).default_width(min_w).width_range(min_w..=max_w).show(ctx, |ui| {
             egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-                inner_w = ui.max_rect().width();
                 let Some(song) = self.song.as_ref() else {
                     ui.add_space(8.0);
                     // Sin canción, el mínimo es el del título entero (o 200 px, para que el texto de
@@ -77,12 +122,9 @@ impl App {
                 }
                 let (mut new_offset, mut new_bpm): (Option<f64>, Option<f64>) = (None, None);
                 // Primera columna (nombres) con el mismo ancho en todas las filas, también en las
-                // de offset y BPM, que van fuera del Grid (son filas de botones: ver `button_row`).
+                // de offset y BPM (filas de botones: ver `button_row`).
                 let gap = ui.spacing().item_spacing.x;
-                let name_w = ["Artista", "Crédito", "Audio", "Offset", "BPM", "Formato"]
-                    .iter()
-                    .map(|s| ui.fonts(|f| f.layout_no_wrap(s.to_string(), egui::TextStyle::Body.resolve(ui.style()), Color32::WHITE).size().x))
-                    .fold(0.0, f32::max);
+                let name_w = ["Artista", "Crédito", "Audio", "Duración", "Offset", "BPM", "Formato"].iter().map(|s| text_width(ui, s)).fold(0.0, f32::max);
                 let row_h = ui.spacing().interact_size.y;
                 let name = |ui: &mut egui::Ui, s: &str| {
                     ui.allocate_ui_with_layout(egui::vec2(name_w, row_h), egui::Layout::left_to_right(egui::Align::Center), |ui| {
@@ -90,20 +132,14 @@ impl App {
                         ui.label(s);
                     });
                 };
-                egui::Grid::new("song").num_columns(2).min_col_width(name_w).spacing([gap, 2.0]).show(ui, |ui| {
-                    ui.label("Artista");
-                    ui.label(song.artist());
-                    ui.end_row();
-                    let credit = song.get_or("CREDIT");
-                    if !credit.is_empty() {
-                        ui.label("Crédito");
-                        ui.label(credit);
-                        ui.end_row();
-                    }
-                    ui.label("Audio");
-                    ui.label(format!("{}  {}", song.get_or("MUSIC"), self.audio_status));
-                    ui.end_row();
-                });
+                panel_field(ui, name_w, "Artista", song.artist());
+                let credit = song.get_or("CREDIT");
+                if !credit.is_empty() {
+                    panel_field(ui, name_w, "Crédito", credit);
+                }
+                panel_field(ui, name_w, "Audio", song.get_or("MUSIC"));
+                // Duración y frecuencia, o el estado mientras carga (o el error).
+                panel_field(ui, name_w, "Duración", self.audio_status.as_str());
                 button_row(ui, &mut need, |ui| {
                     name(ui, "Offset");
                     let mut off = song.timing.offset;
@@ -151,14 +187,11 @@ impl App {
                         }
                     }
                 });
-                egui::Grid::new("song_format").num_columns(2).min_col_width(name_w).spacing([gap, 2.0]).show(ui, |ui| {
-                    ui.label("Formato");
-                    ui.label(match song.format {
-                        SimFormat::Ssc => format!("SSC {}", song.get_or("VERSION")),
-                        SimFormat::Sm => "SM (se guardará como .ssc)".to_string(),
-                    });
-                    ui.end_row();
-                });
+                let format = match song.format {
+                    SimFormat::Ssc => format!("SSC {}", song.get_or("VERSION")),
+                    SimFormat::Sm => "SM (se guardará como .ssc)".to_string(),
+                };
+                panel_field(ui, name_w, "Formato", format);
 
                 let mut open_song_props = false;
                 let mut open_new = false;
@@ -233,45 +266,28 @@ impl App {
                         }
                     });
                     let counts = c.counts();
-                    egui::Grid::new("chart").num_columns(2).spacing([8.0, 2.0]).show(ui, |ui| {
-                        ui.label("Tipo");
-                        ui.label(format!("{} ({} col.)", c.style_name(), c.num_cols)).on_hover_text(format!("#STEPSTYPE:{}", c.steps_type()));
-                        ui.end_row();
-                        ui.label("Nivel");
-                        ui.label(format!("{} {}", c.difficulty(), c.meter()));
-                        ui.end_row();
-                        let credit = c.credit();
-                        if !credit.is_empty() {
-                            ui.label("Autor");
-                            ui.label(credit);
-                            ui.end_row();
-                        }
-                        if c.players > 1 {
-                            ui.label("Jugadores");
-                            // Sólo si de verdad hay bloques `&` (los co-op de StepF2 dicen
-                            // #SEPARATENOTES:YES pero llevan el jugador en cada nota).
-                            let blocks = c.separated && c.notes.iter().any(|n| n.block > 0);
-                            ui.label(format!("{}{}", c.players, if blocks { " (bloques &)" } else { "" }));
-                            ui.end_row();
-                        }
-                        ui.label("Timing");
-                        ui.label(if c.timing.is_some() { "propio del chart" } else { "de la canción" });
-                        ui.end_row();
-                        ui.label("Pasos");
-                        ui.label(format!("{}  (saltos {})", counts.steps, counts.jumps));
-                        ui.end_row();
-                        ui.label("Holds / Rolls");
-                        ui.label(format!("{} / {}", counts.holds, counts.rolls));
-                        ui.end_row();
-                        ui.label("Minas / Fakes");
-                        ui.label(format!("{} / {}", counts.mines, counts.fakes));
-                        ui.end_row();
-                        if counts.other > 0 || counts.lifts > 0 {
-                            ui.label("Lifts / Especiales");
-                            ui.label(format!("{} / {}", counts.lifts, counts.other));
-                            ui.end_row();
-                        }
-                    });
+                    let lifts = counts.other > 0 || counts.lifts > 0;
+                    let names = ["Tipo", "Nivel", "Autor", "Jugadores", "Timing", "Pasos", "Holds / Rolls", "Minas / Fakes", if lifts { "Lifts / Especiales" } else { "" }];
+                    let chart_w = names.iter().map(|s| text_width(ui, s)).fold(0.0, f32::max);
+                    panel_field(ui, chart_w, "Tipo", format!("{} ({} col.)", c.style_name(), c.num_cols)).on_hover_text(format!("#STEPSTYPE:{}", c.steps_type()));
+                    panel_field(ui, chart_w, "Nivel", format!("{} {}", c.difficulty(), c.meter()));
+                    let credit = c.credit();
+                    if !credit.is_empty() {
+                        panel_field(ui, chart_w, "Autor", credit);
+                    }
+                    if c.players > 1 {
+                        // Sólo si de verdad hay bloques `&` (los co-op de StepF2 dicen
+                        // #SEPARATENOTES:YES pero llevan el jugador en cada nota).
+                        let blocks = c.separated && c.notes.iter().any(|n| n.block > 0);
+                        panel_field(ui, chart_w, "Jugadores", format!("{}{}", c.players, if blocks { " (bloques &)" } else { "" }));
+                    }
+                    panel_field(ui, chart_w, "Timing", if c.timing.is_some() { "propio del chart" } else { "de la canción" });
+                    panel_field(ui, chart_w, "Pasos", format!("{}  (saltos {})", counts.steps, counts.jumps));
+                    panel_field(ui, chart_w, "Holds / Rolls", format!("{} / {}", counts.holds, counts.rolls));
+                    panel_field(ui, chart_w, "Minas / Fakes", format!("{} / {}", counts.mines, counts.fakes));
+                    if lifts {
+                        panel_field(ui, chart_w, "Lifts / Especiales", format!("{} / {}", counts.lifts, counts.other));
+                    }
                     button_row(ui, &mut need, |ui| {
                         ui.small("Seleccionar:");
                         for (code, label) in [(0u8, "pasos"), (1, "saltos"), (2, "minas"), (3, "holds"), (4, "rolls"), (6, "fakes")] {
@@ -376,8 +392,11 @@ impl App {
                 }
             });
         });
-        // Mínimo = la fila más ancha más lo que ocupan los márgenes del panel y del scroll.
-        let extra = (panel.response.rect.width() - inner_w).max(0.0);
+        // Mínimo = la fila más ancha más los márgenes del panel y la barra del scroll (si ocupa
+        // lugar). Salen del estilo: medidos (ancho del panel menos el del contenido), cuando algo
+        // desbordaba el panel daban de más, el mínimo saltaba y el ancho oscilaba cada cuadro.
+        let style = ctx.style();
+        let extra = egui::Frame::side_top_panel(&style).inner_margin.sum().x + style.spacing.scroll.allocated_width();
         self.side_min_w = if need > 0.0 { (need + extra).ceil() } else { SIDE_MIN_W };
         self.side_stick = stuck_to_min(panel.response.rect.width(), min_w);
     }
@@ -518,6 +537,7 @@ impl App {
     /// Minimapa a la derecha: todo el chart, recuadro de la vista y navegación con el mouse.
     pub(super) fn minimap_panel(&mut self, ctx: &egui::Context) {
         if !self.view.show_minimap || self.song.is_none() {
+            self.minimap_w = 0.0;
             return;
         }
         // El panel no se angosta más que el minimapa completo (carriles a su ancho normal) ni que
@@ -676,6 +696,7 @@ impl App {
         let extra = (panel.response.rect.width() - inner_w).max(0.0);
         self.minimap_min_w = (need + extra).ceil().max(MINIMAP_MIN_W);
         self.minimap_stick = stuck_to_min(panel.response.rect.width(), min_w);
+        self.minimap_w = panel.response.rect.width();
     }
 
     pub(super) fn central(&mut self, ctx: &egui::Context) {
@@ -748,5 +769,18 @@ impl App {
                 ctx.request_repaint_after(std::time::Duration::from_millis(250));
             }
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn maximo_del_panel_izquierdo() {
+        // 1920 px, minimapa de 100, single de 5 columnas de 60: quedan 300 + 4 · 60 = 540.
+        assert_eq!(side_max_width(1920.0, 100.0, 300.0, 60.0, 342.0), 1280.0);
+        // Ventana chica: nunca menos que el mínimo.
+        assert_eq!(side_max_width(800.0, 100.0, 600.0, 60.0, 342.0), 342.0);
     }
 }

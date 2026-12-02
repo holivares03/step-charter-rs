@@ -7,6 +7,14 @@ Todos los cambios importantes de Step Charter. El formato sigue
 ## [Sin publicar]
 
 ### Agregado
+- *Tempo → Detectar BPM y offset…*, como el *Find BPM* de ArrowVortex: analiza la música en
+  segundo plano (con avance y *Cancelar*) y propone hasta 3 BPM con su porcentaje. Sin
+  selección analiza toda la canción (hasta 10 minutos) y *Aplicar* cambia el BPM inicial y el
+  offset de la canción en un solo paso de deshacer; de los offsets equivalentes elige el más
+  cercano al actual, así las notas no se corren beats enteros. Con selección analiza ese tramo
+  y *Aplicar* pone un cambio de BPM al inicio de la selección. Si el BPM entero (o el medio)
+  más cercano encaja casi igual, propone ése: con 120 canciones de un solo BPM de la biblioteca
+  acertó el BPM exacto (o su doble o su mitad) en 113 y el offset en el beat en 97 de ésas.
 - Visual sync, como en ArrowVortex: en la vista por tiempo, mantén B y mueve el mouse para
   llevar una línea de beat hasta el golpe del waveform; el BPM se ajusta solo y al soltar B
   queda un solo paso de deshacer. B no corre lo demás (ajusta el tempo sólo entre las notas o
@@ -73,6 +81,13 @@ Todos los cambios importantes de Step Charter. El formato sigue
   las notas (Ctrl + / Ctrl −). `--interfaz N` abre con la interfaz al N %.
 
 ### Cambiado
+- El panel izquierdo tiene un ancho máximo: al ensancharlo se detiene donde el notefield (con
+  dos columnas de margen a cada lado, para los diamantes del snap y las cajas de tempo más
+  cercanas) sigue a la vista junto al minimapa. El máximo sigue al chart (single o double), a
+  la escala de las notas y al tamaño de la ventana.
+- Panel izquierdo: la duración y la frecuencia del audio van en su propia fila, *Duración*,
+  debajo de *Audio* (que queda sólo con el nombre del archivo). Mientras carga dice
+  «Cargando…».
 - Una canción sin charts muestra el notefield en modo sincronía (antes, sólo un aviso): se
   puede sincronizar con el waveform y los beats antes de crear el primer chart.
 - El waveform, al acercarse, usa el audio mismo, así se ven los golpes con más detalle, y se
@@ -109,6 +124,12 @@ Todos los cambios importantes de Step Charter. El formato sigue
   cambio de tempo), y los textos de arriba sobre el timing propio del chart y sobre dónde se
   editan el offset y el BPM inicial. El panel izquierdo sigue diciendo si el chart tiene timing
   propio.
+
+### Arreglado
+- Panel izquierdo: un nombre de audio largo (o un artista, crédito o autor largo) lo
+  ensanchaba más allá de su mínimo y su ancho oscilaba en cada cuadro, sin poder angostarlo.
+  Ahora esas filas van en una línea y, si no caben, se cortan con «…» (al pasar el mouse se ven
+  enteras).
 
 ## [0.6.0] - 2026-12-01
 

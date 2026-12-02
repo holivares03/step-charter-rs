@@ -1,0 +1,266 @@
+//! *Tempo → Detectar BPM y offset* (el *Find BPM* de *Adjust sync* en ArrowVortex,
+//! `Dialogs/AdjustSync.cpp`): analiza la música en segundo plano (`tempo_detect`) y propone
+//! hasta 3 BPM. Sin selección analiza toda la canción (hasta 10 minutos) y «Aplicar» cambia el
+//! BPM inicial y el offset de la canción, como el panel izquierdo; con selección analiza ese
+//! tramo y «Aplicar» pone un cambio de BPM al inicio de la selección.
+
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Arc;
+use std::time::Duration;
+
+use super::{fmt_time, pinned_window, window_pin, App, Loaded};
+use crate::edit::{self, SegKind, SegValue};
+use crate::simfile::timing::row_to_beat;
+use crate::tempo_detect::{self, Progress, TempoResult};
+
+/// Lo más largo que se analiza sin selección, como ArrowVortex.
+const MAX_SECONDS: f64 = 600.0;
+/// Lo más corto que se analiza: con menos no hay suficientes beats que medir.
+const MIN_SECONDS: f64 = 3.0;
+
+static NEXT_ID: AtomicU64 = AtomicU64::new(1);
+
+/// Una detección, en curso o terminada. Al soltarla se cancela si sigue corriendo.
+pub(super) struct Detection {
+    id: u64,
+    /// `load_gen` de la canción analizada: si se abre otra, la detección se descarta.
+    gen: u64,
+    /// Fila donde empieza la selección analizada; `None` = toda la canción.
+    row: Option<i32>,
+    /// Qué se analizó, para mostrarlo.
+    what: String,
+    progress: Arc<Progress>,
+    /// `None` mientras corre.
+    results: Option<Vec<TempoResult>>,
+    chosen: usize,
+}
+
+impl Drop for Detection {
+    fn drop(&mut self) {
+        self.progress.cancel.store(true, Ordering::Relaxed);
+    }
+}
+
+/// El offset (#OFFSET) que pone un beat en los golpes de `t` moviendo lo menos posible el
+/// actual: los beats detectados caen en `t.offset` más beats enteros, y el offset es menos el
+/// segundo del beat 0. Así, si la sincronía ya estaba cerca, las notas no se corren beats
+/// enteros. Redondeado al milisegundo, como lo muestra el panel.
+fn offset_near(t: &TempoResult, current: f64) -> f64 {
+    let spb = 60.0 / t.bpm;
+    let k = ((-current - t.offset) / spb).round();
+    (-(t.offset + k * spb) * 1000.0).round() / 1000.0
+}
+
+/// Un BPM sin ceros de más: 150, 135.5, 108.092.
+fn fmt_bpm(bpm: f64) -> String {
+    let s = format!("{:.3}", bpm);
+    s.trim_end_matches('0').trim_end_matches('.').to_string()
+}
+
+impl App {
+    /// Empieza a detectar el BPM de la selección o, sin selección, de toda la canción.
+    pub(super) fn start_detection(&mut self) {
+        let Some(music) = self.music.clone() else {
+            self.msg("La música todavía no termina de cargar.");
+            return;
+        };
+        let sel = self.selection.as_ref().filter(|s| s.r1 > s.r0).map(|s| (s.r0, s.r1));
+        let duration = music.duration();
+        let (t0, t1, row, what) = match sel {
+            Some((r0, r1)) => {
+                let (t0, t1) = (self.table.time_at_row(r0).max(0.0), self.table.time_at_row(r1).min(duration));
+                (t0, t1, Some(r0), format!("la selección, beats {:.2}–{:.2} ({:.1} s)", row_to_beat(r0), row_to_beat(r1), (t1 - t0).max(0.0)))
+            }
+            None => {
+                let t1 = duration.min(MAX_SECONDS);
+                let what = if duration > MAX_SECONDS { format!("los primeros {}", fmt_time(t1)) } else { format!("toda la canción ({})", fmt_time(t1)) };
+                (0.0, t1, None, what)
+            }
+        };
+        if t1 - t0 < MIN_SECONDS {
+            self.msg(format!("Hay muy poca música que analizar: se necesitan al menos {:.0} segundos.", MIN_SECONDS));
+            return;
+        }
+        let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
+        let progress = Arc::new(Progress::default());
+        let (tx, ctx, p) = (self.tx.clone(), self.egui_ctx.clone(), progress.clone());
+        std::thread::spawn(move || {
+            let f0 = (t0 * music.rate as f64) as usize;
+            let f1 = ((t1 * music.rate as f64) as usize).min(music.frames());
+            let mono: Vec<f32> = music.samples[f0 * 2..f1 * 2].chunks_exact(2).map(|c| (c[0] + c[1]) * 0.5).collect();
+            let r = tempo_detect::detect(&mono, music.rate, &p);
+            let _ = tx.send(Loaded::Tempo(id, r));
+            ctx.request_repaint();
+        });
+        self.detection = Some(Detection { id, gen: self.load_gen, row, what, progress, results: None, chosen: 0 });
+    }
+
+    /// Llegó el resultado de una detección (`None` si se canceló).
+    pub(super) fn on_detected(&mut self, id: u64, results: Option<Vec<TempoResult>>) {
+        if !self.detection.as_ref().is_some_and(|d| d.id == id) {
+            return;
+        }
+        match results {
+            Some(r) => {
+                if let Some(d) = self.detection.as_mut() {
+                    d.results = Some(r);
+                }
+            }
+            None => self.detection = None,
+        }
+    }
+
+    /// Aplica el BPM elegido: a la canción (BPM inicial y offset, un solo paso de deshacer) o,
+    /// si se analizó una selección, como cambio de BPM al inicio de ella.
+    fn apply_detection(&mut self) {
+        let Some(d) = self.detection.as_ref() else { return };
+        let Some(t) = d.results.as_ref().and_then(|r| r.get(d.chosen)).copied() else { return };
+        match d.row {
+            None => {
+                let Some(current) = self.song.as_ref().map(|s| s.timing.offset) else { return };
+                let offset = offset_near(&t, current);
+                self.set_song_bpm(t.bpm);
+                self.set_song_offset(offset);
+                self.msg(format!("BPM {} y offset {:.3} s aplicados a la canción (todos los charts)", fmt_bpm(t.bpm), offset));
+            }
+            Some(row) => {
+                self.push_undo_timing();
+                let Some(td) = self.edit_timing_mut() else { return };
+                edit::seg_set(td, SegKind::Bpm, row, SegValue::Num(t.bpm));
+                self.dirty = true;
+                self.after_timing_change();
+                let scope = if self.in_sync_mode() { "canción" } else { "este chart" };
+                self.msg(format!("Cambio de BPM {} en el beat {:.3} ({})", fmt_bpm(t.bpm), row_to_beat(row), scope));
+            }
+        }
+    }
+
+    /// Ventana *Detectar BPM y offset*.
+    pub(super) fn detect_window(&mut self, ctx: &egui::Context) {
+        if self.detection.as_ref().is_some_and(|d| d.gen != self.load_gen) {
+            self.detection = None;
+        }
+        if !self.show_detect {
+            // Cerrar la ventana cancela la detección en curso.
+            if self.detection.as_ref().is_some_and(|d| d.results.is_none()) {
+                self.detection = None;
+            }
+            return;
+        }
+        if self.detect_autostart && self.music.is_some() {
+            self.detect_autostart = false;
+            self.start_detection();
+        }
+        let mut open = true;
+        let title = "Detectar BPM y offset";
+        let pin = self.is_pinned(title);
+        let has_song = self.song.is_some();
+        let has_music = self.music.is_some();
+        let sel = self.selection.as_ref().filter(|s| s.r1 > s.r0).map(|s| (s.r0, s.r1));
+        let current_offset = self.song.as_ref().map(|s| s.timing.offset).unwrap_or(0.0);
+        let bpm_changes = self.song.as_ref().map(|s| s.timing.bpms.len()).unwrap_or(0);
+        let sync = self.in_sync_mode();
+        let (mut start, mut cancel, mut apply, mut chosen) = (false, false, false, None);
+        let running = self.detection.as_ref().is_some_and(|d| d.results.is_none());
+        if running {
+            ctx.request_repaint_after(Duration::from_millis(100));
+        }
+        let width = 330.0 * self.view.ui_scale;
+        let win = super::fit_to_screen(pinned_window(ctx, title, pin), ctx).open(&mut open).resizable(false).default_width(width).show(ctx, |ui| {
+            ui.set_max_width(width);
+            if !has_song {
+                ui.label("Abre un simfile primero.");
+                return;
+            }
+            match sel {
+                Some((r0, r1)) => {
+                    let scope = if sync { "la canción" } else { "este chart" };
+                    ui.label(format!("Analiza la selección (beats {:.2}–{:.2}). «Aplicar» pone un cambio de BPM en el beat {:.2} ({}).", row_to_beat(r0), row_to_beat(r1), row_to_beat(r0), scope));
+                }
+                None => {
+                    ui.label("Analiza toda la canción. «Aplicar» cambia el BPM inicial y el offset de la canción, en todos los charts.");
+                    if bpm_changes > 1 {
+                        ui.weak(format!("La canción tiene {} cambios de BPM: sólo cambia el primero. Para un tramo, selecciónalo antes de detectar.", bpm_changes));
+                    }
+                }
+            }
+            ui.add_space(4.0);
+            ui.horizontal(|ui| match self.detection.as_ref().filter(|d| d.results.is_none()) {
+                Some(d) => {
+                    if ui.button("Cancelar").clicked() {
+                        cancel = true;
+                    }
+                    ui.spinner();
+                    ui.label(tempo_detect::STEPS[(d.progress.step.load(Ordering::Relaxed) as usize).min(tempo_detect::STEPS.len() - 1)]);
+                }
+                None => {
+                    let label = if self.detection.is_some() { "Detectar de nuevo" } else { "Detectar" };
+                    if ui.add_enabled(has_music, egui::Button::new(label)).on_disabled_hover_text("La música todavía no termina de cargar").clicked() {
+                        start = true;
+                    }
+                }
+            });
+            let Some(d) = self.detection.as_ref() else { return };
+            let Some(results) = d.results.as_ref() else { return };
+            ui.separator();
+            ui.weak(format!("Analizado: {}", d.what));
+            if results.is_empty() {
+                ui.vertical_centered(|ui| ui.weak("— no se encontró un BPM —"));
+                return;
+            }
+            for (i, t) in results.iter().enumerate() {
+                let text = match d.row {
+                    None => format!("{} BPM · offset {:.3} s · {:.0} %", fmt_bpm(t.bpm), offset_near(t, current_offset), t.fitness * 100.0),
+                    Some(_) => format!("{} BPM · {:.0} %", fmt_bpm(t.bpm), t.fitness * 100.0),
+                };
+                if ui.radio(d.chosen == i, text).on_hover_text("El porcentaje dice cuánto mejor encaja con los golpes que los otros candidatos").clicked() {
+                    chosen = Some(i);
+                }
+            }
+            ui.add_space(4.0);
+            if ui.button("Aplicar").clicked() {
+                apply = true;
+            }
+            if d.row.is_none() {
+                ui.weak("Si las notas quedan en el contratiempo, corre el primer beat con −½ o +½ en el panel izquierdo. Un BPM al doble o a la mitad también sirve: elige el que tenga sentido para el chart.");
+            }
+        });
+        let pin = window_pin(ctx, win.as_ref().map(|r| &r.response), title, pin);
+        self.set_pinned(title, pin);
+        self.show_detect = open;
+
+        if let (Some(i), Some(d)) = (chosen, self.detection.as_mut()) {
+            d.chosen = i;
+        }
+        if cancel {
+            self.detection = None;
+        }
+        if start {
+            self.start_detection();
+        }
+        if apply {
+            self.apply_detection();
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn offset_mas_cercano_al_actual() {
+        let t = TempoResult { bpm: 150.0, offset: 0.045, fitness: 1.0 }; // un beat = 0,4 s
+        assert_eq!(offset_near(&t, 0.0), -0.045);
+        assert_eq!(offset_near(&t, -0.3), -0.445);
+        // Offset positivo: la música empieza después del beat 0.
+        assert_eq!(offset_near(&t, 0.3), 0.355);
+    }
+
+    #[test]
+    fn bpm_sin_ceros_de_mas() {
+        assert_eq!(fmt_bpm(150.0), "150");
+        assert_eq!(fmt_bpm(135.5), "135.5");
+        assert_eq!(fmt_bpm(108.0921), "108.092");
+    }
+}

@@ -75,8 +75,9 @@ escrito en Rust y **basado profundamente en [ArrowVortex](https://github.com/uvc
   StepMania 5 (compás, ticks, combo, speed, scroll, fakes y labels) del chart actual, lista de
   todos los segmentos e insertar o borrar beats en el cursor (en este chart o en todos).
 - **Herramientas de tempo** (menú *Tempo*): cambio de BPM límite (Ctrl+B), convertir la
-  selección en stop o en stutter, copiar y pegar cambios de tempo, y la lista de labels (ir a
-  cada uno, escribir el del cursor y copiarlos).
+  selección en stop o en stutter, copiar y pegar cambios de tempo, la lista de labels (ir a
+  cada uno, escribir el del cursor y copiarlos) y *Detectar BPM y offset*, que propone hasta
+  3 BPM de toda la canción (con su offset) o de la selección.
 - **Visual sync** (mantener B o Alt+B y mover el mouse, en la vista por tiempo): la línea de
   beat del ancla va hasta el golpe del waveform y el BPM se ajusta solo. Las anclas (*Tempo →
   Ancla…*) eligen si el tempo se edita y se sincroniza en la fila del mouse o en la del cursor.
@@ -121,7 +122,7 @@ cargo build --release
 target\release\step-charter.exe [archivo.ssc | audio.ogg] [--chart N] [--beat B] [--view time|rows|game]
     [--select A:B] [--mirror h|v|hv] [--tempo] [--select-tempo tipo|todos]
     [--minimap notas|densidad] [--noteskin nombre]
-    [--dialog cancion|chart|nuevo|importar|acerca|registro|atajos|tema|actualizar] [--snap N (0 = sin snap)] [--player N] [--interfaz 100..150]
+    [--dialog cancion|chart|nuevo|importar|acerca|registro|atajos|tema|detectar|actualizar] [--snap N (0 = sin snap)] [--player N] [--interfaz 100..150]
     [--tema oscuro|claro|windows|personalizado|pizarra|bosque|grafito|indigo|papel|arena]
     [--simular-error]
 target\release\step-charter.exe --actualizar     (busca e instala la última versión)
@@ -189,6 +190,8 @@ ventana.
 - `src/autosave.rs`: autoguardado y recuperación; `src/crash.rs`: aviso y registro de errores;
   `src/update.rs`: actualizador (Releases de GitHub, SHA-256 y reemplazo del `.exe`).
 - `src/check.rs`: verificador de biblioteca.
+- `src/tempo_detect.rs`: detección de BPM y offset (golpes, intervalos, redondeo y fase); su
+  ventana está en `src/app/detect.rs`.
 - `assets/noteskins/pump/`: texturas del noteskin "pump" de ArrowVortex 1.0.1, incrustadas en
   el ejecutable.
 - `assets/icons snap.png`: diamantes del snap de ArrowVortex 1.0.1, también incrustados.

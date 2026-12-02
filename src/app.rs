@@ -29,6 +29,7 @@ use crate::simfile::{self, Chart, Song, Tag};
 use crate::snap;
 
 mod appearance;
+mod detect;
 mod dialogs;
 mod files;
 mod info;
@@ -76,6 +77,8 @@ enum Loaded {
     UpdateChecked(Result<crate::update::Release, String>),
     /// Resultado de descargar e instalar una actualización.
     UpdateInstalled(Result<(), String>),
+    /// BPM detectados (ver `detect`), o `None` si se canceló.
+    Tempo(u64, Option<Vec<crate::tempo_detect::TempoResult>>),
 }
 
 #[derive(Clone)]
@@ -429,6 +432,11 @@ pub struct App {
     labels_unit: labels::LabelUnit,
     /// Se está escribiendo el label del cursor (un solo paso de deshacer por edición).
     label_edit_active: bool,
+    /// Ventana *Tempo → Detectar BPM y offset* y su detección (ver `detect`).
+    show_detect: bool,
+    detection: Option<detect::Detection>,
+    /// `--dialog detectar`: empezar a detectar en cuanto cargue la música.
+    detect_autostart: bool,
     /// Modo sincronía (*Tempo → Modo sincronía*, el *Sync mode* de ArrowVortex): sin chart
     /// abierto, con el timing de la canción. Una canción sin charts también se ve así (ver
     /// `in_sync_mode`).
@@ -451,6 +459,9 @@ pub struct App {
     minimap_stick: bool,
     /// Ancho de las pestañas *Notas / Densidad* (del cuadro anterior), para centrarlas.
     minimap_tabs_w: f32,
+    /// Ancho del panel del minimapa en el cuadro anterior (0 si no se ve), para el máximo del
+    /// panel izquierdo (ver `panels::side_max_width`).
+    minimap_w: f32,
 }
 
 fn setup_fonts(ctx: &egui::Context) {
@@ -674,6 +685,9 @@ impl App {
             show_labels: false,
             labels_unit: labels::LabelUnit::Time,
             label_edit_active: false,
+            show_detect: false,
+            detection: None,
+            detect_autostart: false,
             sync_mode: false,
             sync_chart: None,
             filtered: None,
@@ -683,6 +697,7 @@ impl App {
             side_stick: true,
             minimap_stick: true,
             minimap_tabs_w: 0.0,
+            minimap_w: 0.0,
         };
         if let Some(e) = autosave_error {
             app.msg(e);
@@ -716,6 +731,10 @@ impl App {
             if let Some(p) = start.player {
                 app.set_view_player(p);
             }
+            // Antes del cursor y la selección: entrar en modo sincronía borra la selección.
+            if start.sync_mode {
+                app.set_sync_mode(true);
+            }
             if let Some(b) = start.beat {
                 app.set_cursor_beat(b);
             }
@@ -728,9 +747,6 @@ impl App {
                 Some("v") => app.mirror_selection(false, true),
                 Some("hv") => app.mirror_selection(true, true),
                 _ => {}
-            }
-            if start.sync_mode {
-                app.set_sync_mode(true);
             }
             if start.loop_region {
                 app.toggle_loop();
@@ -756,6 +772,10 @@ impl App {
             Some("tema") | Some("theme") => app.show_theme_colors = true,
             Some("waveform") => app.show_waveform_settings = true,
             Some("labels") => app.show_labels = true,
+            Some("detectar") | Some("detect") => {
+                app.show_detect = true;
+                app.detect_autostart = true;
+            }
             Some("actualizar") | Some("update") => {
                 app.show_update = true;
                 app.start_update_check(true);
@@ -1382,6 +1402,7 @@ impl App {
         self.theme_window(ctx);
         self.waveform_window(ctx);
         self.labels_window(ctx);
+        self.detect_window(ctx);
         self.log_window(ctx);
         self.about_window(ctx);
         self.update_window(ctx);
