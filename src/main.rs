@@ -12,6 +12,7 @@ mod notefield;
 mod noteskin;
 mod simfile;
 mod snap;
+mod tempo_detect;
 mod update;
 mod waveform;
 
