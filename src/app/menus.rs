@@ -452,7 +452,16 @@ impl App {
                             ui.weak(format!("{} ({}): {}", self.skin_dir_label(d), n, d.display()));
                         }
                         let first_dir = self.skin_dirs.first().cloned();
-                        egui::ScrollArea::vertical().max_height(320.0).show(ui, |ui| {
+                        // La lista usa lo que queda de la pantalla después del resto del menú (lo de
+                        // arriba ya está puesto; abajo van un botón, una línea y dos casillas), así
+                        // sólo se recorre con la rueda si no cabe entera.
+                        let sp = ui.spacing();
+                        let row = sp.interact_size.y + sp.item_spacing.y;
+                        let below = 3.0 * row + 2.0 * sp.item_spacing.y + 6.0;
+                        let frame = egui::Frame::menu(ui.style());
+                        let chrome = frame.inner_margin.sum().y + 2.0 * frame.stroke.width + 2.0 * sp.item_spacing.y;
+                        let list_h = (ctx.screen_rect().height() - ui.min_rect().height() - below - chrome).max(4.0 * row);
+                        egui::ScrollArea::vertical().max_height(list_h).show(ui, |ui| {
                             for (name, dir) in &self.skin_list {
                                 let on = !self.view.vector_skin && self.view.noteskin == *name;
                                 let label = if Some(dir) != first_dir.as_ref() { format!("{}  ({})", name, self.skin_dir_label(dir)) } else { name.clone() };

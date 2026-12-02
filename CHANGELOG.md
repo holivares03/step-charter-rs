@@ -25,6 +25,13 @@ Todos los cambios importantes de Step Charter. El formato sigue
   las notas (Ctrl + / Ctrl −). `--interfaz N` abre con la interfaz al N %.
 
 ### Cambiado
+- Las ventanas y listas sólo se recorren con la rueda si no caben en la pantalla. Antes,
+  *Propiedades de la canción*, *Tempo y sincronía* y *Atajos de teclado* se quedaban en 420 px
+  de alto (y *Propiedades de la canción* en el alto con que la dejaras) aunque sobrara pantalla;
+  las listas desplegables (tipo de chart, dificultad, archivos, Display BPM…) se cortaban a los
+  200 px y la de noteskins de *Vista → Noteskin* a los 320. Ahora miden lo que su contenido,
+  hasta el alto de la pantalla. *Propiedades de la canción* ya no se cambia de tamaño a mano,
+  como las demás ventanas.
 - El panel izquierdo no se puede angostar más que su fila de botones más ancha (offset, BPM,
   *Mover el primer beat*, charts, *Seleccionar*, jugadores en co-op), así ningún botón pasa a
   otra línea. El mínimo crece con el tamaño de la interfaz; ensancharlo se puede igual que antes.

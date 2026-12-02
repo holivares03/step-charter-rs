@@ -549,13 +549,14 @@ impl App {
         let cursor_time = self.cursor_time;
         let table = &self.table;
         let pin = self.is_pinned("Propiedades de la canción");
-        let win = super::pinned_window(ctx, "Propiedades de la canción", pin).open(&mut open).default_width(440.0).show(ctx, |ui| {
+        // Mide lo que su contenido, hasta el alto de la pantalla; no se cambia de tamaño a mano.
+        let win = super::fit_to_screen(super::pinned_window(ctx, "Propiedades de la canción", pin), ctx).open(&mut open).default_width(440.0).resizable(false).show(ctx, |ui| {
             let Some(song) = self.song.as_ref() else {
                 ui.label("Abre o crea un simfile primero.");
                 return;
             };
             let dir = song.dir();
-            egui::ScrollArea::vertical().max_height(560.0).show(ui, |ui| {
+            egui::ScrollArea::vertical().max_height(super::window_body_max_height(ctx)).show(ui, |ui| {
                 egui::Grid::new("song_props").num_columns(2).spacing([10.0, 5.0]).show(ui, |ui| {
                     for (key, label) in SONG_TEXT {
                         ui.label(*label);

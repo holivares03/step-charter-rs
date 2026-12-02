@@ -271,7 +271,10 @@ Propuestas iniciales (se pueden quitar o reordenar):
 - [x] Marcar Pump Couple y Pump Routine como estilos de StepMania 5.
 - [ ] Aplicación en inglés (justo antes de la 1.0).
 - [ ] Exportar un video del chart (experimental, en la 1.0).
-- [ ] Marcar el final de la canción con `#LASTSECONDHINT`, el *Last second hint* de XSanity (0.7.0).
+- [ ] Marcar el final de la canción con `#LASTSECONDHINT`, el *Last second hint* de XSanity.
+  Postergado (se sacó de la 0.7.0 el 2026-12-02): en XSanity la canción siempre suena hasta que
+  se acaba el audio, con el tag o sin él; el tag sólo mueve hasta dónde llegan la barra de
+  progreso y el tiempo restante. Para cortar una canción hay que cortar el audio.
 - [ ] Exportar la canción en un `.zip` listo para compartir, instalarla en otro simulador y
   manejar los grupos y carpetas de la biblioteca (0.10.0).
 - [ ] Discord Rich Presence: mostrar en Discord que se está charteando (opcional, en la 1.0).
@@ -285,8 +288,9 @@ _(Se irán agregando aquí a medida que las menciones.)_
 ## 13. Hoja de ruta
 
 Orden acordado el 2026-11-29, después de publicar la 0.4.0; el 2026-12-01 se sumaron el
-tamaño del texto, el tema, `#LASTSECONDHINT`, la 0.10.0 (Biblioteca) y Discord. Cada versión se
-arma con PRs pequeños; al terminar una función se marca arriba y también aquí.
+tamaño del texto, el tema, `#LASTSECONDHINT` (sacado el 2026-12-02, ver las ideas), la 0.10.0
+(Biblioteca) y Discord. Cada versión se arma con PRs pequeños; al terminar una función se marca
+arriba y también aquí.
 
 ### 0.5.0 — No perder trabajo y actualizarse
 
@@ -338,9 +342,6 @@ Después, la sincronía:
 - [ ] Ajustes del waveform y filtro de frecuencias.
 - [ ] Detección automática de BPM y offset.
 - [ ] Lista de labels y *sync mode*.
-- [ ] Marcar el final de la canción con `#LASTSECONDHINT` (el *Last second hint* de XSanity,
-  que ya usan 7 canciones de la biblioteca): fijarlo en el beat del cursor y verlo en el chart y
-  en el minimapa.
 
 ### 0.8.0 — Analizar el chart
 
