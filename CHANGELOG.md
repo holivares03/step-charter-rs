@@ -6,6 +6,15 @@ Todos los cambios importantes de Step Charter. El formato sigue
 
 ## [Sin publicar]
 
+## [0.7.0] - 2026-12-02
+
+Tamaño de la interfaz, tema y sincronía. La interfaz se puede agrandar hasta 150 % y elegir
+tema: oscuro, claro, el de Windows, seis temas con nombre o uno personalizado. Para
+sincronizar llegan de ArrowVortex el visual sync (B / Alt+B) con sus anclas, repetir una región
+en bucle, los ajustes del waveform con filtro de frecuencias, la lista de labels, el modo
+sincronía sin chart y la detección automática de BPM y offset. Además, los paneles abren en su
+ancho mínimo y tienen un máximo, y las ventanas sólo se recorren con la rueda si no caben.
+
 ### Agregado
 - *Tempo → Detectar BPM y offset…*, como el *Find BPM* de ArrowVortex: analiza la música en
   segundo plano (con avance y *Cancelar*) y propone hasta 3 BPM con su porcentaje. Sin
@@ -481,7 +490,8 @@ Primera versión pública.
 - Reproducción sincronizada de mp3, ogg, wav y flac con volumen, velocidad y ticks.
 - Verificador de biblioteca (`--check`) y opciones de línea de comandos.
 
-[Sin publicar]: https://github.com/holivares03/step-charter-rs/compare/v0.6.0...HEAD
+[Sin publicar]: https://github.com/holivares03/step-charter-rs/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/holivares03/step-charter-rs/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/holivares03/step-charter-rs/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/holivares03/step-charter-rs/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/holivares03/step-charter-rs/compare/v0.3.0...v0.4.0
