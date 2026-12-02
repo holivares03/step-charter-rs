@@ -146,7 +146,7 @@ impl App {
         // entera no cabe en la pantalla, menos con la interfaz agrandada.
         let desc_w = 440.0 * self.view.ui_scale;
         let max_h = super::window_body_max_height(ctx);
-        let win = super::pinned_window(ctx, "Atajos de teclado", pin).open(&mut open).resizable(false).show(ctx, |ui| {
+        let win = super::fit_to_screen(super::pinned_window(ctx, "Atajos de teclado", pin), ctx).open(&mut open).resizable(false).show(ctx, |ui| {
             egui::ScrollArea::vertical().max_height(max_h).show(ui, |ui| {
                 egui::Grid::new("keys").num_columns(2).striped(true).show(ui, |ui| {
                     for (k, d) in [

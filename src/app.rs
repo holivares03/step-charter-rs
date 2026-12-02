@@ -1108,6 +1108,7 @@ impl App {
             appearance::apply_ui_scale(ctx, self.view.ui_scale);
             self.applied_ui_scale = self.view.ui_scale;
         }
+        appearance::apply_combo_height(ctx);
         let theme_key = (self.view.theme, self.view.theme_bg, self.view.theme_accent);
         if self.applied_theme != Some(theme_key) {
             theme::apply_theme(ctx, theme_key);
@@ -1308,6 +1309,16 @@ fn window_body_max_height(ctx: &egui::Context) -> f32 {
     let frame = egui::Frame::window(&style);
     let chrome = title + 2.0 * frame.inner_margin.sum().y + 2.0 * frame.stroke.width;
     (ctx.screen_rect().height() - chrome - 4.0 * style.spacing.item_spacing.y).max(120.0)
+}
+
+/// Le da a una ventana cuyo contenido va en un `ScrollArea` de alto [`window_body_max_height`]
+/// lugar hasta el alto de la pantalla. egui reserva 420 px para el contenido de cada ventana (y
+/// los recuerda entre sesiones) y un `ScrollArea` no pasa de ahí, así que la ventana quedaba en
+/// 420 px y se recorría con la rueda aunque sobrara pantalla. Así mide lo que su contenido y sólo
+/// se recorre si no cabe en la pantalla. No sirve para un `ScrollArea` que llena todo el alto
+/// (`auto_shrink` en `false`, como el del registro): la ventana crecería hasta abajo.
+fn fit_to_screen<'a>(win: egui::Window<'a>, ctx: &egui::Context) -> egui::Window<'a> {
+    win.min_height(window_body_max_height(ctx))
 }
 
 /// Pin en la barra de título de una ventana, a la izquierda de la ✕, como en los diálogos de

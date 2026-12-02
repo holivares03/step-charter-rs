@@ -549,7 +549,8 @@ impl App {
         let cursor_time = self.cursor_time;
         let table = &self.table;
         let pin = self.is_pinned("Propiedades de la canción");
-        let win = super::pinned_window(ctx, "Propiedades de la canción", pin).open(&mut open).default_width(440.0).show(ctx, |ui| {
+        // Se puede ensanchar (los textos largos); el alto es el del contenido, hasta la pantalla.
+        let win = super::fit_to_screen(super::pinned_window(ctx, "Propiedades de la canción", pin), ctx).open(&mut open).default_width(440.0).resizable([true, false]).show(ctx, |ui| {
             let Some(song) = self.song.as_ref() else {
                 ui.label("Abre o crea un simfile primero.");
                 return;

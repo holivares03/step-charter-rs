@@ -380,7 +380,7 @@ impl App {
         let screen = ctx.screen_rect();
         let (mut ins_beats, mut ins_all) = (self.insert_beats, self.insert_all_charts);
         let pin = self.is_pinned("Tempo y sincronía");
-        let win = super::pinned_window(ctx, "Tempo y sincronía", pin)
+        let win = super::fit_to_screen(super::pinned_window(ctx, "Tempo y sincronía", pin), ctx)
             .open(&mut open)
             .default_pos(egui::pos2(screen.right() - 360.0, screen.top() + 60.0))
             .default_width(330.0)

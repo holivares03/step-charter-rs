@@ -74,9 +74,47 @@ pub fn apply_ui_scale(ctx: &egui::Context, scale: f32) {
     });
 }
 
+/// Alto máximo de la lista de un desplegable (ComboBox): la mitad de la pantalla, menos el botón
+/// y el marco. egui la abre debajo del botón si cabe y si no, encima, así que con este alto
+/// siempre entra entera en la pantalla y sólo hay que recorrerla con la rueda si de verdad no
+/// cabe. El de egui son 200 px fijos: listas cortas, como la de los tipos de chart, se recorrían
+/// aunque sobrara espacio.
+pub fn combo_max_height(ctx: &egui::Context) -> f32 {
+    let style = ctx.style();
+    let frame = egui::Frame::popup(&style);
+    let chrome = frame.inner_margin.sum().y + 2.0 * frame.stroke.width + 2.0 * style.spacing.item_spacing.y;
+    ((ctx.screen_rect().height() - style.spacing.interact_size.y) / 2.0 - chrome).floor().max(100.0)
+}
+
+/// Pone el alto máximo de los desplegables según la pantalla (ver [`combo_max_height`]) si
+/// cambió: al cambiar el tamaño de la ventana o el de la interfaz.
+pub fn apply_combo_height(ctx: &egui::Context) {
+    let h = combo_max_height(ctx);
+    if (ctx.style().spacing.combo_height - h).abs() > 0.5 {
+        ctx.all_styles_mut(|s| s.spacing.combo_height = h);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn desplegables_hasta_media_pantalla() {
+        let ctx = egui::Context::default();
+        let raw = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1600.0, 900.0))), ..Default::default() };
+        let _ = ctx.run(raw, |ctx| {
+            apply_combo_height(ctx);
+            let h = ctx.style().spacing.combo_height;
+            // Más que los 200 px de egui y con lugar para el botón y el marco en media pantalla.
+            assert!(h > 400.0 && h < 450.0 - ctx.style().spacing.interact_size.y / 2.0, "{h}");
+            // Con la interfaz agrandada se recalcula (el marco y el botón crecen).
+            apply_ui_scale(ctx, 1.5);
+            apply_combo_height(ctx);
+            let h15 = ctx.style().spacing.combo_height;
+            assert!(h15 < h && h15 > 380.0, "{h15}");
+        });
+    }
 
     #[test]
     fn clamp_y_pasos() {
