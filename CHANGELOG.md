@@ -7,6 +7,22 @@ Todos los cambios importantes de Step Charter. El formato sigue
 ## [Sin publicar]
 
 ### Agregado
+- Visual sync, como en ArrowVortex: en la vista por tiempo, mantén B y mueve el mouse para
+  llevar una línea de beat hasta el golpe del waveform; el BPM se ajusta solo y al soltar B
+  queda un solo paso de deshacer. B no corre lo demás (ajusta el tempo sólo entre las notas o
+  cambios de tempo vecinos, a lo sumo un beat a cada lado); Alt+B cambia el BPM del cambio
+  anterior y corre todo lo que sigue. En el beat 0 mueve el offset. La línea, sus límites y
+  las líneas de beat se ven mientras dura. A diferencia de ArrowVortex, la cuenta incluye los
+  stops y delays del tramo.
+- *Tempo → Ancla del visual sync* y *Tempo → Ancla de la edición de tempo* (se recuerdan): la
+  fila del mouse (la línea del snap más cercana al puntero) o la de los receptores. El visual
+  sync usa la del mouse por defecto, como ArrowVortex; la edición de tempo, la de los
+  receptores (como hasta ahora). Con la del mouse, Ctrl+B sin selección pone el BPM límite
+  bajo el puntero.
+- Ctrl+Alt+Q, W, E, R, T, Y, U, I, O, P y L (los atajos de ArrowVortex): abren el editor de
+  tempo en la fila del ancla con BPM, stop, delay, warp, compás, ticks, combo, speed, scroll,
+  fake o label listo para escribir. Con el ancla del mouse, el editor queda en esa fila (con
+  *Seguir el cursor* para volver).
 - *Tempo → Lista de labels…*, como el *Labels* de ArrowVortex: el label del cursor (escribirlo
   lo crea o lo cambia, borrarlo lo quita), la lista de labels con su posición en tiempo, beat
   o fila (un clic lleva a cada uno) y *Copiar* («posición: texto», uno por línea).

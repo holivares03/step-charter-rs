@@ -729,6 +729,7 @@ impl App {
                 loop_rows: self.loop_rows,
                 // Como en ArrowVortex, sólo con las propiedades de la canción abiertas.
                 preview: self.song.as_ref().filter(|_| self.show_song_props).and_then(|s| s.music_preview()),
+                visual_sync: self.visual_sync.as_ref().map(|v| notefield::SyncMark { target: v.target, bounds: v.bounds() }),
             };
             let layout = notefield::draw(&painter, rect, &input);
             self.handle_field_mouse(ui, &response, &layout);

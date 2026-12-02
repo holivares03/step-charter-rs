@@ -7,7 +7,7 @@ use egui::{Color32, Event, Key, Modifiers, RichText};
 
 use super::{App, Pending, text_input_active};
 use super::tempo::TempoTool;
-use crate::edit::{self, Convert, SegRef, Selection};
+use crate::edit::{self, Convert, SegKind, SegRef, Selection};
 use crate::notefield::{self, Layout};
 use crate::simfile::notes::NoteKind;
 use crate::simfile::timing::{beat_to_row, row_to_beat, ROWS_PER_BEAT, ROWS_PER_MEASURE};
@@ -192,6 +192,26 @@ impl App {
             on!(ctrl, Key::Y, |a: &mut App| a.undo_redo(false));
             on!(none, Key::Space, |a: &mut App| a.toggle_play());
             on!(none, Key::L, |a: &mut App| a.toggle_loop());
+            // Visual sync: mantener B (sin destruir) o Alt+B (destructivo) y mover el mouse.
+            on!(none, Key::B, |a: &mut App| a.start_visual_sync(false));
+            on!(alt, Key::B, |a: &mut App| a.start_visual_sync(true));
+            // Editar un tipo de tempo en la fila del ancla (los atajos de ArrowVortex).
+            let ctrl_alt = Modifiers { alt: true, ..Modifiers::COMMAND };
+            for (key, kind) in [
+                (Key::Q, SegKind::Bpm),
+                (Key::W, SegKind::Stop),
+                (Key::E, SegKind::Delay),
+                (Key::R, SegKind::Warp),
+                (Key::T, SegKind::TimeSig),
+                (Key::Y, SegKind::Ticks),
+                (Key::U, SegKind::Combo),
+                (Key::I, SegKind::Speed),
+                (Key::O, SegKind::Scroll),
+                (Key::P, SegKind::Fake),
+                (Key::L, SegKind::Label),
+            ] {
+                on!(ctrl_alt, key, move |a: &mut App| a.open_tempo_at_anchor(kind));
+            }
             on!(none, Key::ArrowUp, |a: &mut App| a.move_snap(-1));
             on!(none, Key::ArrowDown, |a: &mut App| a.move_snap(1));
             on!(ctrl, Key::ArrowUp, |a: &mut App| a.jump_to_stream(true));
@@ -241,7 +261,10 @@ impl App {
             on!(shift, Key::M, |a: &mut App| a.view.show_minimap = !a.view.show_minimap);
             on!(none, Key::M, |a: &mut App| a.toggle_mute());
             on!(shift, Key::J, |a: &mut App| a.toggle_jump_next());
-            on!(shift, Key::T, |a: &mut App| a.show_tempo = !a.show_tempo);
+            on!(shift, Key::T, |a: &mut App| {
+                a.show_tempo = !a.show_tempo;
+                a.tempo_row_pin = None;
+            });
             on!(shift, Key::P, |a: &mut App| a.show_song_props = !a.show_song_props);
             on!(shift, Key::C, |a: &mut App| a.show_chart_props = !a.show_chart_props);
             on!(shift, Key::N, |a: &mut App| a.open_new_chart());

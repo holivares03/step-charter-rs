@@ -3,7 +3,7 @@
 use egui::RichText;
 
 use super::{App, Pending, AUTOSAVE_CHOICES, CUSTOM_SNAP, DEFAULT_SNAP, NO_SNAP, SNAPS};
-use super::{appearance, looping, theme};
+use super::{appearance, looping, theme, visual_sync};
 use super::tempo::TempoTool;
 use crate::audio;
 use crate::edit::{self, Convert, SegKind};
@@ -319,6 +319,26 @@ impl App {
                         ui.close_menu();
                         self.show_labels = true;
                     }
+                    ui.menu_button("Ancla de la edición de tempo", |ui| {
+                        for a in visual_sync::Anchor::ALL {
+                            if ui.radio(self.tempo_anchor == a, a.name()).clicked() {
+                                self.tempo_anchor = a;
+                                ui.close_menu();
+                            }
+                        }
+                        ui.separator();
+                        ui.weak("Dónde se crea el tempo con Ctrl+B (sin selección) y con Ctrl+Alt+Q…P, que abren el editor de tempo en esa fila con un tipo listo para escribir: Q BPM, W stop, E delay, R warp, T compás, Y ticks, U combo, I speed, O scroll, P fake, L label.");
+                    });
+                    ui.menu_button("Ancla del visual sync", |ui| {
+                        for a in visual_sync::Anchor::ALL {
+                            if ui.radio(self.sync_anchor == a, a.name()).clicked() {
+                                self.sync_anchor = a;
+                                ui.close_menu();
+                            }
+                        }
+                        ui.separator();
+                        ui.weak("La línea de beat que mueve el visual sync, en la vista por tiempo: mantén B y mueve el mouse hasta el golpe del waveform. B no corre lo demás (sólo hasta las notas o cambios de tempo vecinos); Alt+B cambia el BPM anterior y corre todo lo que sigue. En el beat 0 mueve el offset.");
+                    });
                     ui.separator();
                     let has_sel = self.selection.is_some();
                     let mut tool: Option<TempoTool> = None;

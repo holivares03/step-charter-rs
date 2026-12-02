@@ -15,6 +15,10 @@ enum TempoAction {
     /// Mover un segmento de una fila a otra (editor de la caja seleccionada).
     Move(SegKind, i32, i32),
     Tool(TempoTool),
+    /// Una herramienta en una fila dada (el editor de tempo fijo en la fila del mouse).
+    ToolAt(TempoTool, i32),
+    /// El editor de tempo vuelve a seguir al cursor.
+    FollowCursor,
     Jump(i32),
     /// Insertar (filas > 0) o borrar (filas < 0) en el cursor; `true` = en todos los charts.
     InsertRows(i32, bool),
@@ -32,8 +36,15 @@ pub(super) enum TempoTool {
 }
 
 /// Editor del valor de un segmento según su tipo. Devuelve el valor nuevo si cambió.
-fn seg_value_editor(ui: &mut egui::Ui, kind: SegKind, value: &SegValue) -> Option<SegValue> {
+/// Con `focus`, el primer campo queda listo para escribir (Ctrl+Alt+Q…P).
+fn seg_value_editor(ui: &mut egui::Ui, kind: SegKind, value: &SegValue, focus: bool) -> Option<SegValue> {
     let mut new: Option<SegValue> = None;
+    let focus_on = |r: egui::Response| {
+        if focus {
+            r.request_focus();
+        }
+        r
+    };
     ui.horizontal(|ui| match value.clone() {
         SegValue::Num(mut v) => {
             let unit = kind.unit();
@@ -44,14 +55,14 @@ fn seg_value_editor(ui: &mut egui::Ui, kind: SegKind, value: &SegValue) -> Optio
                 SegKind::Scroll | SegKind::Warp | SegKind::Fake => dv.speed(0.01).range(kind.min()..=100000.0).fixed_decimals(3),
                 _ => dv.speed(0.001).range(kind.min()..=100000.0).fixed_decimals(3),
             };
-            if ui.add(dv).changed() {
+            if focus_on(ui.add(dv)).changed() {
                 new = Some(SegValue::Num(v));
             }
         }
         SegValue::Pair(mut a, mut b) => {
             let (ta, sep, tb) =
                 if kind == SegKind::TimeSig { ("Beats por compás", "/", "Figura del beat") } else { ("Multiplicador al acertar", "·", "Multiplicador al fallar") };
-            let ca = ui.add(egui::DragValue::new(&mut a).speed(0.05).range(1..=1000)).on_hover_text(ta).changed();
+            let ca = focus_on(ui.add(egui::DragValue::new(&mut a).speed(0.05).range(1..=1000))).on_hover_text(ta).changed();
             ui.label(sep);
             let cb = ui.add(egui::DragValue::new(&mut b).speed(0.05).range(1..=1000)).on_hover_text(tb).changed();
             if ca || cb {
@@ -59,7 +70,7 @@ fn seg_value_editor(ui: &mut egui::Ui, kind: SegKind, value: &SegValue) -> Optio
             }
         }
         SegValue::Speed(mut r, mut d, mut u) => {
-            let cr = ui.add(egui::DragValue::new(&mut r).speed(0.01).range(-1000.0..=1000.0).fixed_decimals(3).suffix("x")).on_hover_text("Factor de velocidad").changed();
+            let cr = focus_on(ui.add(egui::DragValue::new(&mut r).speed(0.01).range(-1000.0..=1000.0).fixed_decimals(3).suffix("x"))).on_hover_text("Factor de velocidad").changed();
             let cd = ui
                 .add(egui::DragValue::new(&mut d).speed(0.01).range(0.0..=1000.0).fixed_decimals(3))
                 .on_hover_text("Duración de la transición hasta el nuevo factor")
@@ -74,7 +85,7 @@ fn seg_value_editor(ui: &mut egui::Ui, kind: SegKind, value: &SegValue) -> Optio
             }
         }
         SegValue::Label(mut t) => {
-            if ui.add(egui::TextEdit::singleline(&mut t).desired_width(150.0)).on_hover_text(kind.help()).changed() {
+            if focus_on(ui.add(egui::TextEdit::singleline(&mut t).desired_width(150.0))).on_hover_text(kind.help()).changed() {
                 new = Some(SegValue::Label(t));
             }
         }
@@ -83,12 +94,12 @@ fn seg_value_editor(ui: &mut egui::Ui, kind: SegKind, value: &SegValue) -> Optio
 }
 
 /// Una fila del editor de tempo: nombre, editor según el tipo de valor y quitar / heredado.
-fn tempo_seg_row(ui: &mut egui::Ui, td: &TimingData, kind: SegKind, row: i32, actions: &mut Vec<TempoAction>) {
+fn tempo_seg_row(ui: &mut egui::Ui, td: &TimingData, kind: SegKind, row: i32, actions: &mut Vec<TempoAction>, focus: bool) {
     let exact = edit::seg_at(td, kind, row);
     let value = edit::seg_effective(td, kind, row);
     let name = if exact.is_some() { RichText::new(kind.name()).strong() } else { RichText::new(kind.name()) };
     ui.label(name).on_hover_text(kind.help());
-    let new = seg_value_editor(ui, kind, &value);
+    let new = seg_value_editor(ui, kind, &value, focus);
     if let Some(v) = new {
         actions.push(TempoAction::Set(kind, row, v));
     }
@@ -118,10 +129,16 @@ impl App {
     /// Herramientas de tempo: BPM límite (Ctrl+B), selección → stop / stutter y copiar / pegar
     /// tempo. Actúan sobre el timing que usa el chart (el propio o el de la canción).
     pub(super) fn tempo_tool(&mut self, tool: TempoTool) {
+        // Sin fila dada: la del ancla de la edición de tempo (el cursor o el mouse).
+        let row = self.anchor_row(self.tempo_anchor);
+        self.tempo_tool_at(tool, row);
+    }
+
+    /// Una herramienta de tempo con el BPM límite (sin selección) en `cursor`.
+    pub(super) fn tempo_tool_at(&mut self, tool: TempoTool, cursor: i32) {
         if self.audio.is_playing() {
             return;
         }
-        let cursor = self.cursor_row();
         let sel = self.selection.clone();
         if tool == TempoTool::CopyTempo {
             let Some(sel) = self.need_selection() else { return };
@@ -317,6 +334,8 @@ impl App {
                     changed = true;
                 }
                 TempoAction::Tool(tool) => self.tempo_tool(tool),
+                TempoAction::ToolAt(tool, row) => self.tempo_tool_at(tool, row),
+                TempoAction::FollowCursor => self.tempo_row_pin = None,
                 TempoAction::Move(k, from, to) => {
                     let Some(td) = self.timing() else { continue };
                     let mut probe = td.clone();
@@ -379,7 +398,10 @@ impl App {
         }
         let mut open = true;
         let mut actions: Vec<TempoAction> = Vec::new();
-        let row = self.cursor_row();
+        // La fila del mouse (Ctrl+Alt+Q…P con el ancla del mouse) o la del cursor.
+        let pinned = self.tempo_row_pin;
+        let row = pinned.unwrap_or_else(|| self.cursor_row());
+        let focus = self.tempo_focus.take();
         let screen = ctx.screen_rect();
         let (mut ins_beats, mut ins_all) = (self.insert_beats, self.insert_all_charts);
         let pin = self.is_pinned("Tempo y sincronía");
@@ -407,13 +429,25 @@ impl App {
                     }
                     ui.separator();
 
-                    ui.label(format!("En el cursor: beat {:.3}  (fila {})", row_to_beat(row), row));
+                    match pinned {
+                        Some(_) => {
+                            ui.horizontal(|ui| {
+                                ui.label(format!("En la fila del mouse: beat {:.3}  (fila {})", row_to_beat(row), row));
+                                if ui.small_button("Seguir el cursor").on_hover_text("Editar el tempo en la fila del cursor, como antes").clicked() {
+                                    actions.push(TempoAction::FollowCursor);
+                                }
+                            });
+                        }
+                        None => {
+                            ui.label(format!("En el cursor: beat {:.3}  (fila {})", row_to_beat(row), row));
+                        }
+                    }
                     egui::Grid::new("tempo_at_cursor").num_columns(3).spacing([8.0, 4.0]).show(ui, |ui| {
                         for kind in SegKind::BASIC {
-                            tempo_seg_row(ui, td, kind, row, &mut actions);
+                            tempo_seg_row(ui, td, kind, row, &mut actions, focus == Some(kind));
                         }
                     });
-                    ui.small("Si cambias un valor donde no hay segmento, se crea uno en el cursor.");
+                    ui.small("Si cambias un valor donde no hay segmento, se crea uno en esa fila.");
                     ui.horizontal_wrapped(|ui| {
                         let has_sel = self.selection.is_some();
                         let tip = if has_sel {
@@ -422,7 +456,7 @@ impl App {
                             "Cambio de BPM con el mismo valor en el cursor: no altera la sincronía y sirve de límite para ajustar el tempo"
                         };
                         if ui.small_button("BPM límite (Ctrl+B)").on_hover_text(tip).clicked() {
-                            actions.push(TempoAction::Tool(TempoTool::BoundingBpm));
+                            actions.push(TempoAction::ToolAt(TempoTool::BoundingBpm, row));
                         }
                         let stop_tip = "Un stop en el inicio de la selección que dura lo mismo que ella (lo que sigue se retrasa: luego suele borrarse esa zona)";
                         if ui.add_enabled(has_sel, egui::Button::new("Selección → stop").small()).on_hover_text(stop_tip).clicked() {
@@ -435,12 +469,15 @@ impl App {
                     });
                     ui.separator();
 
+                    // Con Ctrl+Alt+T…P (un tipo de StepMania 5), la sección se abre.
+                    let open_sm5 = focus.is_some_and(|k| SegKind::SM5.contains(&k)).then_some(true);
                     egui::CollapsingHeader::new("StepMania 5: compás, ticks, combo, speed, scroll, fakes y labels")
                         .default_open(true)
+                        .open(open_sm5)
                         .show(ui, |ui| {
                             egui::Grid::new("tempo_sm5").num_columns(3).spacing([8.0, 4.0]).show(ui, |ui| {
                                 for kind in SegKind::SM5 {
-                                    tempo_seg_row(ui, td, kind, row, &mut actions);
+                                    tempo_seg_row(ui, td, kind, row, &mut actions, focus == Some(kind));
                                 }
                             });
                         });
@@ -544,7 +581,7 @@ impl App {
                         egui::Frame::popup(ui.style()).show(ui, |ui| {
                             ui.horizontal(|ui| {
                                 ui.label(RichText::new(kind.name()).strong().color(super::theme::readable(notefield::seg_color(kind), ui.visuals()))).on_hover_text(kind.help());
-                                if let Some(v) = seg_value_editor(ui, kind, &value) {
+                                if let Some(v) = seg_value_editor(ui, kind, &value, false) {
                                     actions.push(TempoAction::Set(kind, row, v));
                                 }
                                 if matches!(kind, SegKind::Bpm | SegKind::Scroll) {

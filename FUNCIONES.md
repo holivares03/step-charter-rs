@@ -8,7 +8,7 @@ La lista de ArrowVortex sale de los menús, diálogos, atajos y textos de ArrowV
 tiene la versión actual lo dice en las notas. Al final están los extras propios y las ideas
 nuevas, y en la [sección 13](#13-hoja-de-ruta), la hoja de ruta de las próximas versiones.
 
-**Resumen de paridad con ArrowVortex:** 99 ✅ · 6 🟡 · 21 ❌ (126 funciones)
+**Resumen de paridad con ArrowVortex:** 101 ✅ · 6 🟡 · 19 ❌ (126 funciones)
 
 ---
 
@@ -151,8 +151,8 @@ nuevas, y en la [sección 13](#13-hoja-de-ruta), la hoja de ruta de las próxima
 | Adjust Tempo: insertar y editar BPM, stop, delay, warp | ✅ | Editor de tempo (Shift+T), con lista de segmentos |
 | Adjust Tempo SM5: time sig., tickcount, combo, speed, scroll, fake, label | ✅ | Editor de tempo (Shift+T), sección *StepMania 5* |
 | Insertar un cambio de BPM que encierre la selección (Ctrl+B) | ✅ | Mismo BPM en los extremos de la selección (o en el cursor): no altera la sincronía |
-| Visual sync (arrastrar beats al audio; ancla en cursor o receptor) | ❌ | En ArrowVortex, B / Alt+B (no destructivo / destructivo) |
-| Ancla de la edición de tempo: fila actual o fila del mouse | ❌ | Aquí el tempo se edita siempre en la fila del cursor. De la versión actual de ArrowVortex |
+| Visual sync (arrastrar beats al audio; ancla en cursor o receptor) | ✅ | Mantener B (sin destruir: sólo entre las notas o cambios de tempo vecinos) o Alt+B (destructivo: cambia el BPM anterior) y mover el mouse, en la vista por tiempo; en el beat 0 mueve el offset. *Tempo → Ancla del visual sync*: la fila del mouse (por defecto, como ArrowVortex) o la de los receptores. La cuenta incluye los stops y delays del tramo |
+| Ancla de la edición de tempo: fila actual o fila del mouse | ✅ | *Tempo → Ancla de la edición de tempo* (se recuerda; por defecto, los receptores): Ctrl+B sin selección y Ctrl+Alt+Q…P (+ L, label), que abren el editor de tempo en esa fila con el tipo listo para escribir. De la versión actual de ArrowVortex |
 | Sync mode: cerrar el chart y sincronizar sólo con la música y el tempo | ✅ | *Tempo → Modo sincronía (sin chart)*: sin notas, con el waveform, los beats y el tempo de la canción; los cambios de tempo van a la canción. Elegir un chart vuelve a él. Una canción sin charts se abre así, para sincronizarla antes de crear el primero |
 | Convertir la selección en stop / stutter | ✅ | Menú *Tempo* y editor de tempo; el stutter no desfasa lo que sigue |
 | Seleccionar segmentos de tempo por tipo | ✅ | *Editar → Seleccionar cambios de tempo*, dentro de la región o en todo el chart; también con el mouse (clic, Shift+clic, rectángulo) |
@@ -185,7 +185,7 @@ nuevas, y en la [sección 13](#13-hoja-de-ruta), la hoja de ruta de las próxima
 | Ventana de atajos (F1) | ✅ | |
 | Acerca de (versión, créditos y licencia) | ✅ | *Ayuda → Acerca de Step Charter*, con el enlace al repositorio y la carpeta de datos |
 | Atajos configurables (`shortcuts.txt`) | ❌ | |
-| Ajustes guardados entre sesiones | ✅ | Vista, recientes, snap, volumen, latencia de los ticks, noteskin, minimapa, avanzar al poner una nota, ir al cambio al deshacer, intervalo del autoguardado, buscar actualizaciones al abrir, notas visibles, elementos de la barra de estado, abrir el editor de la caja de tempo, tamaño de la interfaz, tema y ajustes del waveform |
+| Ajustes guardados entre sesiones | ✅ | Vista, recientes, snap, volumen, latencia de los ticks, noteskin, minimapa, avanzar al poner una nota, ir al cambio al deshacer, intervalo del autoguardado, buscar actualizaciones al abrir, notas visibles, elementos de la barra de estado, abrir el editor de la caja de tempo, anclas de la edición de tempo y del visual sync, tamaño de la interfaz, tema y ajustes del waveform |
 | Diálogos fijables (pin) y su posición guardada | ✅ | Pin en la barra de título de las ventanas (tempo, propiedades, F1, F2, *Acerca de*…): fijada no se mueve. La posición y el pin se recuerdan |
 
 ---
@@ -341,7 +341,7 @@ los colores del tema.
 
 Después, la sincronía:
 
-- [ ] Visual sync (B / Alt+B) y editar el tempo en la fila del mouse.
+- [x] Visual sync (B / Alt+B) y editar el tempo en la fila del mouse (*Tempo → Ancla…*).
 - [x] Repetir una región en bucle (L o *Audio → Repetir en bucle*).
 - [x] Ajustes del waveform y filtro de frecuencias (*Vista → Ajustes del waveform*).
 - [ ] Detección automática de BPM y offset.

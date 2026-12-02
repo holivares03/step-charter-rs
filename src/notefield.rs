@@ -289,7 +289,20 @@ pub struct FieldInput<'a> {
     /// Preview de la música (`#SAMPLESTART` / `#SAMPLELENGTH`), en segundos, si se marca (con
     /// las propiedades de la canción abiertas, como en ArrowVortex).
     pub preview: Option<(f64, f64)>,
+    /// Visual sync en curso (mientras se mantiene B).
+    pub visual_sync: Option<SyncMark>,
 }
+
+/// Visual sync en curso: la fila que se mueve y sus límites (en el destructivo, los dos son el
+/// cambio de BPM que cambia).
+#[derive(Clone, Copy, Debug)]
+pub struct SyncMark {
+    pub target: i32,
+    pub bounds: Option<(i32, i32)>,
+}
+
+/// Color de la línea del visual sync.
+pub const SYNC_COLOR: Color32 = Color32::from_rgb(255, 170, 60);
 
 /// Caja de un cambio de tempo dibujada a un lado del notefield.
 #[derive(Clone, Debug)]
@@ -485,7 +498,8 @@ pub fn draw(painter: &Painter, rect: Rect, inp: &FieldInput) -> Layout {
     let row_max = (b_bot * ROWS_PER_BEAT as f64).ceil() as i32 + 1;
 
     // --- Líneas de compás / beat / snap --------------------------------------
-    if view.show_beat_lines {
+    // Con el visual sync, siempre (como las líneas temporales de ArrowVortex).
+    if view.show_beat_lines || inp.visual_sync.is_some() {
         // Líneas de snap (tenues) si hay espacio suficiente.
         // Con un snap personalizado (20avos…) las líneas no son equidistantes: se recorren
         // con `snap::step`. `approx` es la distancia media, para ver si caben.
@@ -558,6 +572,11 @@ pub fn draw(painter: &Painter, rect: Rect, inp: &FieldInput) -> Layout {
     // --- Zonas de gimmicks ------------------------------------------------------
     if view.show_gimmick_zones {
         draw_gimmick_zones(painter, &lay, table, inp.timing, row_min, row_max);
+    }
+
+    // --- Visual sync ------------------------------------------------------------
+    if let Some(m) = inp.visual_sync {
+        draw_visual_sync(painter, &lay, table, m, &small_font);
     }
 
     // --- Preview de la canción y bucle -------------------------------------------
@@ -891,6 +910,30 @@ fn draw_head(painter: &Painter, skin: Option<&Noteskin>, ext: Option<&ExternalSk
 
 /// Color de la región en bucle (notefield, minimapa y barra de estado).
 pub const LOOP_COLOR: Color32 = Color32::from_rgb(110, 230, 140);
+
+/// La línea que mueve el visual sync, más allá de las columnas y con su nombre, y sus límites
+/// punteados.
+fn draw_visual_sync(painter: &Painter, lay: &Layout, table: &TimingTable, m: SyncMark, font: &FontId) {
+    let (x0, x1) = (lay.left - 12.0, lay.right() + 12.0);
+    if let Some((l, r)) = m.bounds {
+        let stroke = Stroke::new(1.5f32, with_alpha(SYNC_COLOR, 0.6));
+        for row in if l == r { vec![l] } else { vec![l, r] } {
+            let y = lay.y_of_row(table, row);
+            let mut x = x0;
+            while x < x1 {
+                painter.line_segment([pos2(x, y), pos2((x + 6.0).min(x1), y)], stroke);
+                x += 10.0;
+            }
+        }
+    }
+    let y = lay.y_of_row(table, m.target);
+    painter.line_segment([pos2(x0, y), pos2(x1, y)], Stroke::new(2.5f32, SYNC_COLOR));
+    let galley = painter.layout_no_wrap("Visual sync".to_string(), font.clone(), SYNC_COLOR);
+    let r = Align2::LEFT_CENTER.anchor_size(pos2(x1 + 4.0, y), galley.size() + vec2(8.0, 2.0));
+    painter.rect_filled(r, 3.0, with_alpha(Color32::from_rgb(20, 20, 24), 0.85));
+    painter.rect_stroke(r, 3.0, Stroke::new(1.0f32, SYNC_COLOR), egui::StrokeKind::Inside);
+    painter.galley(r.min + vec2(4.0, 1.0), galley, SYNC_COLOR);
+}
 
 /// Color de la preview de la canción (notefield y minimapa).
 pub const PREVIEW_COLOR: Color32 = Color32::from_rgb(240, 130, 210);

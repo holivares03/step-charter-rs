@@ -77,6 +77,9 @@ escrito en Rust y **basado profundamente en [ArrowVortex](https://github.com/uvc
 - **Herramientas de tempo** (menú *Tempo*): cambio de BPM límite (Ctrl+B), convertir la
   selección en stop o en stutter, copiar y pegar cambios de tempo, y la lista de labels (ir a
   cada uno, escribir el del cursor y copiarlos).
+- **Visual sync** (mantener B o Alt+B y mover el mouse, en la vista por tiempo): la línea de
+  beat del ancla va hasta el golpe del waveform y el BPM se ajusta solo. Las anclas (*Tempo →
+  Ancla…*) eligen si el tempo se edita y se sincroniza en la fila del mouse o en la del cursor.
 - **Cajas de tempo seleccionables**: con un clic en una caja (BPM, stop, scroll, label…) se
   abre a su lado un editor con su valor, su beat (para moverla) y *Borrar*. Con Shift+clic o
   arrastrando un rectángulo se seleccionan varias, junto con notas o solas; Ctrl+C / Ctrl+V
@@ -158,7 +161,9 @@ ventana.
 | Ctrl+R | Recuantizar: las notas seleccionadas fuera del snap van a la línea más cercana, sin desfasarlas |
 | º (bajo Esc) | Holds ↔ rolls en la selección |
 | Shift+T | Editor de tempo y sincronía |
-| Ctrl+B | Cambio de BPM límite (en el cursor o encerrando la selección) |
+| Ctrl+B | Cambio de BPM límite (en la fila del ancla o encerrando la selección) |
+| B (mantener) / Alt+B | Visual sync en la vista por tiempo: llevar con el mouse la línea del ancla al golpe del waveform (B no corre lo demás, Alt+B sí) |
+| Ctrl+Alt+Q…P, Ctrl+Alt+L | Editor de tempo en la fila del ancla, listo para escribir: BPM, stop, delay, warp, compás, ticks, combo, speed, scroll, fake, label |
 | Shift+P / Shift+C | Propiedades de la canción / del chart |
 | Shift+N / Ctrl+Supr | Nuevo chart / borrar chart |
 | F2 | Registro de mensajes de la sesión |
