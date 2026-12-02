@@ -271,7 +271,7 @@ impl App {
         if music {
             match music_path {
                 Some(mp) => {
-                    self.audio_status = format!("Cargando {}...", mp.file_name().and_then(|n| n.to_str()).unwrap_or(""));
+                    self.audio_status = "Cargando…".into();
                     let tx = self.tx.clone();
                     std::thread::spawn(move || {
                         let r = audio::decode_file(&mp).map(|a| {
@@ -314,7 +314,7 @@ impl App {
             match l {
                 Loaded::Audio(gen, r) if gen == self.load_gen => match r {
                     Ok((a, wf)) => {
-                        self.audio_status = format!("{:.0} Hz, {}", a.rate, fmt_time(a.duration()));
+                        self.audio_status = format!("{} · {:.0} Hz", fmt_time(a.duration()), a.rate);
                         self.audio.set_music(Some(a.clone()));
                         self.music = Some(a);
                         self.waveform = Some(wf);

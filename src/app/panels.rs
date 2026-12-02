@@ -107,7 +107,7 @@ impl App {
                 // Primera columna (nombres) con el mismo ancho en todas las filas, también en las
                 // de offset y BPM (filas de botones: ver `button_row`).
                 let gap = ui.spacing().item_spacing.x;
-                let name_w = ["Artista", "Crédito", "Audio", "Offset", "BPM", "Formato"].iter().map(|s| text_width(ui, s)).fold(0.0, f32::max);
+                let name_w = ["Artista", "Crédito", "Audio", "Duración", "Offset", "BPM", "Formato"].iter().map(|s| text_width(ui, s)).fold(0.0, f32::max);
                 let row_h = ui.spacing().interact_size.y;
                 let name = |ui: &mut egui::Ui, s: &str| {
                     ui.allocate_ui_with_layout(egui::vec2(name_w, row_h), egui::Layout::left_to_right(egui::Align::Center), |ui| {
@@ -120,7 +120,9 @@ impl App {
                 if !credit.is_empty() {
                     panel_field(ui, name_w, "Crédito", credit);
                 }
-                panel_field(ui, name_w, "Audio", format!("{}  {}", song.get_or("MUSIC"), self.audio_status));
+                panel_field(ui, name_w, "Audio", song.get_or("MUSIC"));
+                // Duración y frecuencia, o el estado mientras carga (o el error).
+                panel_field(ui, name_w, "Duración", self.audio_status.as_str());
                 button_row(ui, &mut need, |ui| {
                     name(ui, "Offset");
                     let mut off = song.timing.offset;

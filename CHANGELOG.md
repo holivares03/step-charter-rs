@@ -81,6 +81,9 @@ Todos los cambios importantes de Step Charter. El formato sigue
   las notas (Ctrl + / Ctrl −). `--interfaz N` abre con la interfaz al N %.
 
 ### Cambiado
+- Panel izquierdo: la duración y la frecuencia del audio van en su propia fila, *Duración*,
+  debajo de *Audio* (que queda sólo con el nombre del archivo). Mientras carga dice
+  «Cargando…».
 - Una canción sin charts muestra el notefield en modo sincronía (antes, sólo un aviso): se
   puede sincronizar con el waveform y los beats antes de crear el primer chart.
 - El waveform, al acercarse, usa el audio mismo, así se ven los golpes con más detalle, y se
