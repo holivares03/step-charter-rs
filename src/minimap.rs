@@ -63,7 +63,7 @@ pub struct MinimapInput<'a> {
     pub timing: &'a TimingData,
     /// Marcar los cambios de tempo y las zonas de gimmicks.
     pub tempo_marks: bool,
-    /// Fin de la canción (`#LASTSECONDHINT`), si está fijado.
+    /// Último segundo de la canción (`#LASTSECONDHINT`), si está fijado.
     pub song_end: Option<SongEnd>,
 }
 
@@ -297,7 +297,7 @@ pub fn draw(painter: &Painter, rect: Rect, inp: &MinimapInput) -> MinimapMap {
         draw_tempo_marks(painter, &map, inp, inp.timing, &geom, (content_top, content_bot));
     }
 
-    // Fin de la canción (#LASTSECONDHINT): una línea a todo el ancho, tenue si no tiene efecto.
+    // Último segundo (#LASTSECONDHINT): una línea a todo el ancho, tenue si no tiene efecto.
     if let Some(end) = inp.song_end {
         let y = map.y_of(if inp.time_axis { end.time } else { inp.table.beat_at_time(end.time) });
         if y >= inner.top() - 1.0 && y <= inner.bottom() + 1.0 {

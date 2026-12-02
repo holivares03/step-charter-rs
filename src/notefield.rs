@@ -279,7 +279,7 @@ pub struct FieldInput<'a> {
     pub view_player: u8,
     /// Celdas (fila, columna) de notas que chocan entre jugadores, ordenadas: se marcan en rojo.
     pub collisions: &'a [(i32, u8)],
-    /// Fin de la canción (`#LASTSECONDHINT`), si está fijado.
+    /// Último segundo de la canción (`#LASTSECONDHINT`), si está fijado.
     pub song_end: Option<SongEnd>,
 }
 
@@ -288,12 +288,12 @@ pub struct FieldInput<'a> {
 pub struct SongEnd {
     /// Segundo de la canción.
     pub time: f64,
-    /// `false` si hay notas después (en algún chart): la canción dura hasta la última nota y el
-    /// tag no cambia nada.
+    /// `false` si hay notas después (en algún chart que XSanity cuenta): XSanity usa la última
+    /// nota y el tag no cambia nada.
     pub effective: bool,
 }
 
-/// Color de la línea del fin de la canción.
+/// Color de la línea del último segundo.
 pub const SONG_END_COLOR: Color32 = Color32::from_rgb(255, 120, 200);
 
 /// Caja de un cambio de tempo dibujada a un lado del notefield.
@@ -597,7 +597,7 @@ pub fn draw(painter: &Painter, rect: Rect, inp: &FieldInput) -> Layout {
         painter.rect_stroke(r, 4.0, Stroke::new(1.5f32, Color32::from_rgba_unmultiplied(120, 180, 255, 190)), egui::StrokeKind::Inside);
     }
 
-    // --- Fin de la canción (#LASTSECONDHINT) -------------------------------------
+    // --- Último segundo (#LASTSECONDHINT) ---------------------------------------
     if let Some(end) = inp.song_end {
         draw_song_end(painter, &lay, table, end, &small_font);
     }
@@ -1202,8 +1202,8 @@ fn draw_snap_diamonds(painter: &Painter, lay: &Layout, tex: &crate::noteskin::Te
 /// Caja de un cambio de tempo: seleccionada (relleno de su color y borde blanco) o con el
 /// mouse encima (borde más grueso).
 #[allow(clippy::too_many_arguments)]
-/// Línea punteada a lo ancho del notefield en el segundo del fin de la canción, con su nombre a la
-/// derecha. Sin efecto (hay notas después), más tenue.
+/// Línea punteada a lo ancho del notefield en el último segundo de la canción, con su nombre a
+/// la derecha. Sin efecto (hay notas después), más tenue.
 fn draw_song_end(painter: &Painter, lay: &Layout, table: &TimingTable, end: SongEnd, font: &FontId) {
     let y = if lay.time_based { lay.y_of_time(end.time) } else { lay.y_of_beat(table.beat_at_time(end.time)) };
     if y < lay.rect.top() - 10.0 || y > lay.rect.bottom() + 10.0 {
@@ -1217,7 +1217,7 @@ fn draw_song_end(painter: &Painter, lay: &Layout, table: &TimingTable, end: Song
         painter.line_segment([pos2(x, y), pos2((x + 10.0).min(x1), y)], stroke);
         x += 16.0;
     }
-    let text = if end.effective { "Fin de la canción" } else { "Fin de la canción: sin efecto, hay notas después" };
+    let text = if end.effective { "Último segundo" } else { "Último segundo: sin efecto, hay notas después" };
     let galley = painter.layout_no_wrap(text.to_string(), font.clone(), color);
     let r = Align2::LEFT_CENTER.anchor_size(pos2(x1 + 4.0, y), galley.size() + vec2(8.0, 2.0));
     painter.rect_filled(r, 3.0, with_alpha(Color32::from_rgb(20, 20, 24), 0.85));

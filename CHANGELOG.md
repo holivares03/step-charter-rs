@@ -7,12 +7,14 @@ Todos los cambios importantes de Step Charter. El formato sigue
 ## [Sin publicar]
 
 ### Agregado
-- Fin de la canción (`#LASTSECONDHINT`, el *Last second hint* de XSanity): la canción dura al
-  menos hasta ese segundo aunque las notas terminen antes. Se fija en el cursor, se va a él o se
-  quita en *Tempo → Fin de la canción*, y se escribe en *Propiedades de la canción* (Shift+P),
-  con deshacer. Una línea punteada rosada lo marca en el notefield y en el minimapa; si hay
-  notas después (en algún chart), la línea sale tenue y avisa que no tiene efecto. El cursor y
-  el minimapa llegan hasta él aunque quede después del audio.
+- Último segundo de la canción (`#LASTSECONDHINT`, el *Last second hint* de XSanity): hasta
+  dónde llegan la barra de progreso y el tiempo restante mientras se juega en XSanity. No cambia
+  cuándo termina la canción, porque XSanity siempre toca el audio hasta el final. Se fija al
+  final del audio (lo normal) o en el cursor, se va a él o se quita en *Tempo → Último segundo*,
+  y se escribe en *Propiedades de la canción* (Shift+P), con deshacer. Una línea punteada
+  rosada lo marca en el notefield y en el minimapa. Avisa si no tiene efecto (hay notas
+  después) o si queda después del audio, y si falta en una canción con varios charts, todos
+  *Edit*: XSanity no cuenta esos charts y sin el tag no sabe cuánto dura la canción.
 - *Vista → Tema*: oscuro (el de siempre), claro, el de Windows (cambia solo cuando cambias el
   de Windows), seis temas con nombre o uno personalizado. Los temas con nombre tienen su fondo,
   su superficie (ventanas y menús), su acento y su texto: cuatro oscuros (*Pizarra Ejecutiva*,

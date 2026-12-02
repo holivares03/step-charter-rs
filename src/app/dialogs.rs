@@ -32,22 +32,29 @@ pub struct NewChartForm {
     pub copy_gimmicks: bool,
 }
 
-/// Campos de texto de la canción: (tag, etiqueta).
-/// Qué es el fin de la canción (tooltip).
-pub(super) const SONG_END_HELP: &str = "#LASTSECONDHINT, el Last second hint de XSanity: la canción dura al menos hasta ese segundo aunque las notas terminen antes (por ejemplo, para que se escuche el final). Si hay notas después, manda la última nota.";
+/// Qué es el último segundo (tooltip).
+pub(super) const SONG_END_HELP: &str = "#LASTSECONDHINT, el Last second hint de XSanity: hasta qué segundo llegan la barra de progreso de arriba y el tiempo restante mientras juegas. No cambia cuándo termina la canción: XSanity siempre toca el audio hasta el final. Si una nota va después, XSanity usa la última nota (sin contar los charts Edit cuando la canción tiene más de un chart). Lo normal es ponerlo al final del audio.";
 
-/// Estado del fin de la canción para el menú y las propiedades.
-pub(super) fn song_end_text(hint: Option<f64>, last_note: Option<f64>) -> String {
-    match (hint, last_note) {
-        (None, Some(l)) => format!("Sin fijar: la canción termina en la última nota ({:.3} s).", l),
-        (None, None) => "Sin fijar: la canción termina en la última nota.".to_string(),
-        (Some(h), Some(l)) if !Song::hint_has_effect(h, Some(l)) => format!("En {:.3} s, pero sin efecto: la última nota está en {:.3} s, más tarde.", h, l),
-        (Some(h), Some(l)) if h < l + 0.01 => format!("La canción termina en {:.3} s, justo en la última nota.", h),
-        (Some(h), Some(l)) => format!("La canción termina en {:.3} s; la última nota está en {:.3} s.", h, l),
-        (Some(h), None) => format!("La canción termina en {:.3} s.", h),
+/// Estado del último segundo (`#LASTSECONDHINT`) para el menú y las propiedades. `audio`: lo
+/// que dura el audio, si está cargado.
+pub(super) fn song_end_text(song: &Song, audio: Option<f64>) -> String {
+    let last = song.last_note_second();
+    let Some(h) = song.last_second_hint() else {
+        return match last {
+            Some(l) => format!("Sin fijar: XSanity usa la última nota ({:.3} s).", l),
+            // Hay notas pero ningún chart cuenta: todos son Edit y hay más de uno.
+            None if song.charts.iter().any(|c| c.last_row() > 0) => "Sin fijar: XSanity no cuenta los charts Edit si la canción tiene más de un chart, así que no sabe cuánto dura y la barra de progreso y el tiempo restante no funcionan. Fíjalo al final del audio.".to_string(),
+            None => "Sin fijar.".to_string(),
+        };
+    };
+    match (last, audio) {
+        (Some(l), _) if !Song::hint_has_effect(h, Some(l)) => format!("En {:.3} s, pero sin efecto: XSanity usa la última nota ({:.3} s), que va después.", h, l),
+        (_, Some(a)) if h > a + 0.05 => format!("En {:.3} s, después del final del audio ({:.3} s): la barra de progreso no llega al final.", h, a),
+        _ => format!("La barra de progreso y el tiempo restante de XSanity llegan hasta {:.3} s.", h),
     }
 }
 
+/// Campos de texto de la canción: (tag, etiqueta).
 const SONG_TEXT: &[(&str, &str)] = &[
     ("TITLE", "Título"),
     ("SUBTITLE", "Subtítulo"),
@@ -560,10 +567,11 @@ impl App {
         let mut open = true;
         let mut sets: Vec<(String, Vec<String>)> = Vec::new();
         let mut preview_play = false;
-        // Fin de la canción pedido: Some(Some(t)) = fijarlo, Some(None) = quitarlo.
+        // Último segundo pedido: Some(Some(t)) = fijarlo, Some(None) = quitarlo.
         let mut set_end: Option<Option<f64>> = None;
         let row_sel = self.selection.as_ref().map(|s| (s.r0, s.r1));
         let cursor_time = self.cursor_time;
+        let audio = self.audio_length();
         let table = &self.table;
         let pin = self.is_pinned("Propiedades de la canción");
         let win = super::pinned_window(ctx, "Propiedades de la canción", pin).open(&mut open).default_width(440.0).show(ctx, |ui| {
@@ -678,9 +686,9 @@ impl App {
                     });
                     ui.end_row();
 
-                    // Fin de la canción (#LASTSECONDHINT)
+                    // Último segundo (#LASTSECONDHINT)
                     let hint = song.last_second_hint();
-                    ui.label("Fin de la canción").on_hover_text(SONG_END_HELP);
+                    ui.label("Último segundo").on_hover_text(SONG_END_HELP);
                     ui.horizontal(|ui| {
                         let mut t = hint.unwrap_or(0.0);
                         let drag = egui::DragValue::new(&mut t)
@@ -691,6 +699,10 @@ impl App {
                         if ui.add(drag).on_hover_text("#LASTSECONDHINT, en segundos (0 = sin fijar)").changed() {
                             set_end = Some((t > 0.0).then_some(t));
                         }
+                        let end = egui::Button::new("Final del audio");
+                        if ui.add_enabled(audio.is_some(), end).on_hover_text("Lo normal: la barra de progreso llega al final cuando se acaba el audio").clicked() {
+                            set_end = audio.map(Some);
+                        }
                         if ui.button("En el cursor").clicked() {
                             set_end = Some(Some(cursor_time));
                         }
@@ -700,7 +712,7 @@ impl App {
                     });
                     ui.end_row();
                     ui.label("");
-                    ui.add(egui::Label::new(RichText::new(song_end_text(hint, song.last_note_second())).weak().small()).wrap());
+                    ui.add(egui::Label::new(RichText::new(song_end_text(song, audio)).weak().small()).wrap());
                     ui.end_row();
                 });
 
@@ -769,11 +781,16 @@ impl App {
         }
     }
 
-    /// Fija (`Some`) o quita (`None`) el fin de la canción (`#LASTSECONDHINT`), con deshacer.
+    /// Lo que dura el audio de la canción, si está cargado.
+    pub(super) fn audio_length(&self) -> Option<f64> {
+        self.music.as_ref().map(|m| m.duration())
+    }
+
+    /// Fija (`Some`) o quita (`None`) el último segundo (`#LASTSECONDHINT`), con deshacer.
     pub(super) fn set_song_end(&mut self, t: Option<f64>) {
         let Some(song) = self.song.as_ref() else { return };
         if t.is_some_and(|t| t <= 0.0) {
-            self.msg("El fin de la canción tiene que ir después del segundo 0.");
+            self.msg("El último segundo tiene que ir después del segundo 0.");
             return;
         }
         if song.last_second_hint() == t {
@@ -786,13 +803,13 @@ impl App {
         self.dirty = true;
         let last = self.song.as_ref().and_then(|s| s.last_note_second());
         self.msg(match (t, last) {
-            (Some(t), Some(l)) if !Song::hint_has_effect(t, Some(l)) => format!("Fin de la canción en {:.3} s: sin efecto, la última nota está en {:.3} s", t, l),
-            (Some(t), _) => format!("Fin de la canción en {:.3} s", t),
-            (None, _) => "Fin de la canción quitado: termina en la última nota".to_string(),
+            (Some(t), Some(l)) if !Song::hint_has_effect(t, Some(l)) => format!("Último segundo en {:.3} s: sin efecto, la última nota está en {:.3} s", t, l),
+            (Some(t), _) => format!("Último segundo en {:.3} s", t),
+            (None, _) => "Último segundo quitado".to_string(),
         });
     }
 
-    /// Lleva el cursor al fin de la canción (`#LASTSECONDHINT`).
+    /// Lleva el cursor al último segundo (`#LASTSECONDHINT`).
     pub(super) fn go_to_song_end(&mut self) {
         if let Some(t) = self.song.as_ref().and_then(|s| s.last_second_hint()) {
             self.jump_to_beat(self.table.beat_at_time(t));

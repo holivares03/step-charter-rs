@@ -61,8 +61,9 @@ escrito en Rust y **basado profundamente en [ArrowVortex](https://github.com/uvc
   de BPM del chart actual y, si se marca, sus gimmicks, y puede copiar las
   notas del chart actual convirtiéndolas entre single, half-double y double), borrar chart
   (Ctrl+Supr), propiedades del chart (Shift+C) y de la canción (Shift+P): textos, archivos,
-  Display BPM, preview, fin de la canción (`#LASTSECONDHINT`, también en *Tempo → Fin de la
-  canción*, marcado en el notefield y el minimapa) y los demás tags.
+  Display BPM, preview, último segundo (`#LASTSECONDHINT`, hasta dónde llega la barra de
+  progreso de XSanity; también en *Tempo → Último segundo*, marcado en el notefield y el
+  minimapa) y los demás tags.
 - **Timing de la canción y de cada chart**: el offset y el BPM de la canción se editan en el
   panel izquierdo (±1/±10 ms, mover el primer beat ±½ / ±1) y se aplican a todos los charts.
   Los gimmicks y cambios de tempo son de cada chart: al editarlos en un chart que usaba el

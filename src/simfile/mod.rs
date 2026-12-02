@@ -400,7 +400,10 @@ impl Song {
     }
 
     /// Segundo de `#LASTSECONDHINT` (el *Last second hint* de XSanity y StepMania 5), si está
-    /// fijado: la canción dura al menos hasta ahí aunque las notas terminen antes.
+    /// fijado. XSanity calcula con él el último segundo de la canción (ver `last_note_second`),
+    /// hasta donde llegan la barra de progreso y el tiempo restante del gameplay; no cambia
+    /// cuándo termina la canción: XSanity siempre toca el audio hasta el final (medido en los
+    /// puntajes guardados de la biblioteca, con notas antes y después del final del audio).
     pub fn last_second_hint(&self) -> Option<f64> {
         self.get_or("LASTSECONDHINT").parse::<f64>().ok().filter(|t| t.is_finite() && *t > 0.0)
     }
@@ -422,22 +425,24 @@ impl Song {
         self.header.insert(at, Tag::new("LASTSECONDHINT", &value));
     }
 
-    /// Si `#LASTSECONDHINT` alarga la canción: si queda después de la última nota (o en ella,
-    /// con 10 ms de margen: hay editores que lo guardan justo en la última nota).
+    /// Si `#LASTSECONDHINT` cambia el último segundo de la canción: si queda después de la
+    /// última nota (o en ella, con 10 ms de margen: hay editores que lo guardan justo ahí).
     pub fn hint_has_effect(hint: f64, last_note: Option<f64>) -> bool {
         last_note.is_none_or(|l| hint > l - 0.01)
     }
 
-    /// Segundo de la última nota de la canción: el más tardío entre los charts con notas, cada
-    /// uno con su timing. La canción dura hasta lo más tarde entre esto y `#LASTSECONDHINT`
-    /// (`Song::ReCalculateRadarValuesAndLastSecond` de StepMania 5). StepMania 5 además no cuenta
-    /// los edits cuando hay otros charts, pero XSanity sí debe contarlos: 48 canciones de la
-    /// biblioteca (packs oficiales) tienen todos sus charts en *Edit* y no traen el tag.
+    /// Segundo de la última nota como lo cuenta XSanity para el último segundo de la canción
+    /// (`Song::ReCalculateRadarValuesAndLastSecond` de StepMania 5): el más tardío entre los
+    /// charts con notas, cada uno con su timing, sin los *Edit* si la canción tiene más de un
+    /// chart. El último segundo es lo más tarde entre esto y `#LASTSECONDHINT`. `None` si no
+    /// cuenta ningún chart: sin el tag, XSanity guarda -1 (lo dice su caché en las canciones
+    /// con todos los charts en *Edit*) y su barra de progreso no avanza.
     pub fn last_note_second(&self) -> Option<f64> {
+        let skip_edits = self.charts.len() > 1;
         let mut last: Option<f64> = None;
         for (i, c) in self.charts.iter().enumerate() {
             let row = c.last_row();
-            if row <= 0 || c.steps_type() == "lights-cabinet" {
+            if row <= 0 || (skip_edits && c.difficulty().eq_ignore_ascii_case("edit")) || c.steps_type() == "lights-cabinet" {
                 continue;
             }
             let t = timing::TimingTable::new(self.chart_timing(i)).time_at_row(row);
@@ -618,6 +623,9 @@ mod tests {
     fn ultima_nota_de_la_cancion() {
         use notes::{Note, NoteKind};
         let mut s = song_with_charts();
+        for c in &mut s.charts {
+            c.set("DIFFICULTY", "Hard");
+        }
         // Chart 0 (120 BPM): nota en el beat 8 = 4 s. Chart 2 (17,75 BPM, offset 0,05): beat 1.
         s.charts[0].notes.push(Note::new(8 * timing::ROWS_PER_BEAT, 0, NoteKind::Tap));
         s.charts[2].notes.push(Note::new(timing::ROWS_PER_BEAT, 0, NoteKind::Tap));
@@ -628,9 +636,18 @@ mod tests {
         hold.end_row = 12 * timing::ROWS_PER_BEAT;
         s.charts[0].notes.push(hold);
         assert!((s.last_note_second().unwrap() - 6.0).abs() < 1e-9);
-        // Cada chart con su timing: si el de 120 BPM se vacía, manda el del gimmick.
-        s.charts[0].notes.clear();
+        // Los Edit no cuentan si la canción tiene más de un chart (como en XSanity); cada chart
+        // va con su timing, así que manda el del gimmick.
+        s.charts[0].set("DIFFICULTY", "Edit");
         assert!((s.last_note_second().unwrap() - gimmick).abs() < 1e-9);
+        // Todos Edit: no cuenta ninguno (XSanity guarda -1).
+        for c in &mut s.charts {
+            c.set("DIFFICULTY", "Edit");
+        }
+        assert_eq!(s.last_note_second(), None);
+        // Un solo chart Edit sí cuenta.
+        s.charts.truncate(1);
+        assert!((s.last_note_second().unwrap() - 6.0).abs() < 1e-9);
     }
 
     #[test]

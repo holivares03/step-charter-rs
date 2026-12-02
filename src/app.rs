@@ -832,17 +832,13 @@ impl App {
     /// no corre el final (y la reproducción no seguiría para siempre).
     fn end_row(&self) -> i32 {
         let (Some(chart), Some(td)) = (self.chart(), self.timing()) else { return 0 };
-        // Hasta el final del audio o del #LASTSECONDHINT, lo que sea más tarde.
-        let hint = self.song.as_ref().and_then(|s| s.last_second_hint());
-        let music = match (self.music.as_ref().map(|m| m.duration()), hint) {
-            (Some(m), Some(h)) => Some(m.max(h)),
-            (m, h) => m.or(h),
-        };
+        let music = self.music.as_ref().map(|m| m.duration());
         let last = self.placer.as_ref().map(|p| p.last_row()).unwrap_or_else(|| chart.last_row());
         timing::end_row(last, td, &self.table, music)
     }
 
-    /// El `#LASTSECONDHINT` de la canción para marcarlo en el notefield y el minimapa.
+    /// El último segundo de la canción (`#LASTSECONDHINT`) para marcarlo en el notefield y el
+    /// minimapa.
     fn song_end(&self) -> Option<SongEnd> {
         let song = self.song.as_ref()?;
         let time = song.last_second_hint()?;

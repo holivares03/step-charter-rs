@@ -224,10 +224,12 @@ nuevas, y en la [sección 13](#13-hoja-de-ruta), la hoja de ruta de las próxima
   personalizado (color de fondo y de acento). El notefield y el minimapa siguen oscuros con
   cualquiera.
 - ✅ Panel con conteo de pasos, saltos, holds, rolls, minas y fakes, y avisos de lectura (colas sin hold, etc.).
-- ✅ Fin de la canción (`#LASTSECONDHINT`, el *Last second hint* de XSanity): se fija en el
-  cursor o se escribe en *Tempo → Fin de la canción* y en las propiedades de la canción, y se
-  marca con una línea en el notefield y en el minimapa. Avisa si no tiene efecto porque hay
-  notas después.
+- ✅ Último segundo de la canción (`#LASTSECONDHINT`, el *Last second hint* de XSanity): hasta
+  dónde llegan la barra de progreso y el tiempo restante en XSanity (no cambia cuándo termina
+  la canción: XSanity siempre toca el audio entero). Se fija al final del audio o en el cursor,
+  o se escribe, en *Tempo → Último segundo* y en las propiedades de la canción, y se marca con
+  una línea en el notefield y en el minimapa. Avisa si no tiene efecto porque hay notas después
+  y si falta en una canción con varios charts, todos *Edit*.
 
 ## 12. Ideas para añadir
 
