@@ -193,7 +193,8 @@ impl App {
         let mut open = true;
         let mut create = false;
         let mut cancel = false;
-        let cur = self.song.as_ref().and_then(|s| s.charts.get(self.chart_idx));
+        // En modo sincronía no hay chart actual del que copiar.
+        let cur = self.chart();
         let cur_cols = cur.map(|c| c.num_cols);
         let cur_pump = cur.map(|c| c.style.game == style::Game::Pump).unwrap_or(false);
         let cur_own_timing = cur.map(|c| c.timing.is_some()).unwrap_or(false);
@@ -424,8 +425,12 @@ impl App {
         let mut delete = false;
         let pin = self.is_pinned("Propiedades del chart");
         let win = super::pinned_window(ctx, "Propiedades del chart", pin).open(&mut open).resizable(false).default_width(340.0).show(ctx, |ui| {
-            let Some(chart) = self.song.as_ref().and_then(|s| s.charts.get(self.chart_idx)) else {
-                ui.label("No hay chart. Crea uno con «+ Nuevo» en el panel izquierdo (Shift+N).");
+            let Some(chart) = self.chart() else {
+                ui.label(if self.sync_mode {
+                    "Modo sincronía: no hay un chart abierto. Elige uno en el panel izquierdo."
+                } else {
+                    "No hay chart. Crea uno con «+ Nuevo» en el panel izquierdo (Shift+N)."
+                });
                 return;
             };
             ui.label(RichText::new(chart.display_name()).color(style_color(chart, theme::palette(ui.visuals()))).strong());

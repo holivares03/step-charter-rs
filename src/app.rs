@@ -33,6 +33,7 @@ mod dialogs;
 mod files;
 mod info;
 mod input;
+mod labels;
 mod looping;
 mod menus;
 mod noteskins;
@@ -146,6 +147,8 @@ pub struct StartOptions {
     pub simulate_crash: bool,
     /// `--bucle`: repite en bucle la región de `--select` (o el compás del cursor), como L.
     pub loop_region: bool,
+    /// `--sincronia`: abre en modo sincronía (sin chart, con el timing de la canción).
+    pub sync_mode: bool,
     /// `--interfaz N`: tamaño de la interfaz en porcentaje (100 a 150).
     pub ui_percent: Option<f32>,
     /// `--tema oscuro|claro|windows|personalizado|pizarra|bosque|grafito|indigo|papel|arena`:
@@ -190,6 +193,7 @@ impl StartOptions {
                 }
                 "--tempo" => o.tempo = true,
                 "--bucle" | "--loop" => o.loop_region = true,
+                "--sincronia" | "--sincronía" | "--sync" => o.sync_mode = true,
                 "--select-tempo" => {
                     o.select_tempo = next.cloned();
                     i += 1;
@@ -409,6 +413,18 @@ pub struct App {
     show_theme_colors: bool,
     /// Ventana *Vista → Ajustes del waveform*.
     show_waveform_settings: bool,
+    /// Ventana *Tempo → Lista de labels* y la unidad de sus tiempos (ver `labels`).
+    show_labels: bool,
+    labels_unit: labels::LabelUnit,
+    /// Se está escribiendo el label del cursor (un solo paso de deshacer por edición).
+    label_edit_active: bool,
+    /// Modo sincronía (*Tempo → Modo sincronía*, el *Sync mode* de ArrowVortex): sin chart
+    /// abierto, con el timing de la canción. Una canción sin charts también se ve así (ver
+    /// `in_sync_mode`).
+    sync_mode: bool,
+    /// Chart vacío para dibujar el notefield y el minimapa en modo sincronía (con el estilo del
+    /// chart que se cerró).
+    sync_chart: Option<Chart>,
     /// Waveform filtrado y el filtro con que se calculó (ver `waveform_ui`).
     filtered: Option<((crate::waveform::FilterKind, f32), Arc<Waveform>)>,
     /// Filtro que se está calculando en segundo plano (con la generación de la carga).
@@ -636,6 +652,11 @@ impl App {
             applied_theme: None,
             show_theme_colors: false,
             show_waveform_settings: false,
+            show_labels: false,
+            labels_unit: labels::LabelUnit::Time,
+            label_edit_active: false,
+            sync_mode: false,
+            sync_chart: None,
             filtered: None,
             filter_job: None,
             side_min_w: panels::SIDE_MIN_W,
@@ -689,6 +710,9 @@ impl App {
                 Some("hv") => app.mirror_selection(true, true),
                 _ => {}
             }
+            if start.sync_mode {
+                app.set_sync_mode(true);
+            }
             if start.loop_region {
                 app.toggle_loop();
             }
@@ -712,6 +736,7 @@ impl App {
             Some("atajos") | Some("shortcuts") => app.show_shortcuts = true,
             Some("tema") | Some("theme") => app.show_theme_colors = true,
             Some("waveform") => app.show_waveform_settings = true,
+            Some("labels") => app.show_labels = true,
             Some("actualizar") | Some("update") => {
                 app.show_update = true;
                 app.start_update_check(true);
@@ -761,12 +786,69 @@ impl App {
     // Chart / timing / cursor
     // ------------------------------------------------------------------
 
+    /// El chart abierto; ninguno en modo sincronía.
     fn chart(&self) -> Option<&Chart> {
+        if self.sync_mode {
+            return None;
+        }
         self.song.as_ref().and_then(|s| s.charts.get(self.chart_idx))
     }
 
+    /// El timing que se ve y se edita: el del chart abierto o, en modo sincronía (o sin charts),
+    /// el de la canción.
     fn timing(&self) -> Option<&TimingData> {
-        self.song.as_ref().map(|s| s.chart_timing(self.chart_idx))
+        let song = self.song.as_ref()?;
+        Some(if self.in_sync_mode() { &song.timing } else { song.chart_timing(self.chart_idx) })
+    }
+
+    /// Modo sincronía: pedido (*Tempo → Modo sincronía*) o porque la canción no tiene charts.
+    fn in_sync_mode(&self) -> bool {
+        self.song.as_ref().is_some_and(|s| self.sync_mode || s.charts.is_empty())
+    }
+
+    /// Entra o sale del modo sincronía. El cursor queda en el mismo beat.
+    fn set_sync_mode(&mut self, on: bool) {
+        let has_charts = self.song.as_ref().is_some_and(|s| !s.charts.is_empty());
+        if self.song.is_none() || self.sync_mode == on || (!on && !has_charts) {
+            return;
+        }
+        let beat = self.cursor_beat;
+        self.sync_mode = on;
+        self.stop_placing();
+        self.held_keys.clear();
+        self.clear_selection();
+        self.refresh_player_skins();
+        self.rebuild_timing();
+        self.set_cursor_beat(beat);
+        if self.audio.is_playing() {
+            self.audio.play(self.cursor_time);
+        }
+        if on {
+            self.msg("Modo sincronía: sin chart, con el waveform y el tempo de la canción");
+        } else if let Some(c) = self.chart() {
+            let name = c.display_name();
+            self.msg(format!("Volviste a {}", name));
+        }
+    }
+
+    /// Prepara el chart vacío que se dibuja en modo sincronía (con el estilo del último chart,
+    /// o pump single si la canción no tiene).
+    fn ensure_sync_chart(&mut self) {
+        if !self.in_sync_mode() {
+            self.sync_chart = None;
+            return;
+        }
+        let style = self.song.as_ref().and_then(|s| s.charts.get(self.chart_idx).or(s.charts.first())).map(|c| c.style);
+        let style = style.or_else(|| crate::simfile::style::find("pump-single").copied());
+        let Some(style) = style else { return };
+        if self.sync_chart.as_ref().is_none_or(|c| c.style.id != style.id) {
+            self.sync_chart = Some(Chart::new(style));
+        }
+    }
+
+    /// El chart que se dibuja: el abierto o, en modo sincronía, uno vacío.
+    fn display_chart(&self) -> Option<&Chart> {
+        self.chart().or(self.sync_chart.as_ref().filter(|_| self.in_sync_mode()))
     }
 
     fn select_chart(&mut self, idx: usize) {
@@ -775,11 +857,13 @@ impl App {
             return;
         }
         let idx = idx.min(song.charts.len() - 1);
-        if idx == self.chart_idx {
+        if idx == self.chart_idx && !self.sync_mode {
             return;
         }
         let beat = self.cursor_beat;
         self.chart_idx = idx;
+        // Elegir un chart sale del modo sincronía.
+        self.sync_mode = false;
         self.stop_placing();
         self.held_keys.clear();
         self.clear_selection();
@@ -797,6 +881,7 @@ impl App {
         let beat = self.cursor_beat;
         let n = self.song.as_ref().map(|s| s.charts.len()).unwrap_or(0);
         self.chart_idx = idx.min(n.saturating_sub(1));
+        self.sync_mode = false;
         self.stop_placing();
         self.held_keys.clear();
         self.clear_selection();
@@ -863,19 +948,22 @@ impl App {
     }
 
     fn update_ticks(&mut self) {
-        let Some(chart) = self.chart() else {
+        if self.song.is_none() {
             self.audio.set_ticks(Vec::new(), Vec::new());
             return;
-        };
-        let mut rows: Vec<i32> = chart
-            .notes
+        }
+        // En modo sincronía no hay notas, pero el tick de beat sigue al tempo de la canción.
+        let mut rows: Vec<i32> = self
+            .chart()
+            .map(|c| &c.notes[..])
+            .unwrap_or_default()
             .iter()
             .filter(|n| !n.fake && matches!(n.kind, NoteKind::Tap | NoteKind::Hold | NoteKind::Roll | NoteKind::Lift))
             .map(|n| n.row)
             .collect();
         rows.dedup();
         let note_ticks: Vec<f64> = rows.iter().map(|&r| self.table.time_at_row(r)).collect();
-        let last_beat = row_to_beat(chart.last_row());
+        let last_beat = row_to_beat(self.chart().map(|c| c.last_row()).unwrap_or(0));
         let audio_end = self.music.as_ref().map(|m| self.table.beat_at_time(m.duration())).unwrap_or(0.0);
         let end = last_beat.max(audio_end).ceil() as i64 + 4;
         let beat_ticks: Vec<f64> = (0..end.min(20000)).map(|b| self.table.time_at_beat(b as f64)).collect();
@@ -896,9 +984,13 @@ impl App {
     /// se están poniendo con las teclas no cuentan: un hold que se alarga con la música sonando
     /// no corre el final (y la reproducción no seguiría para siempre).
     fn end_row(&self) -> i32 {
-        let (Some(chart), Some(td)) = (self.chart(), self.timing()) else { return 0 };
+        let Some(td) = self.timing() else { return 0 };
+        if self.chart().is_none() && !self.in_sync_mode() {
+            return 0;
+        }
         let music = self.music.as_ref().map(|m| m.duration());
-        let last = self.placer.as_ref().map(|p| p.last_row()).unwrap_or_else(|| chart.last_row());
+        // En modo sincronía no hay notas: hasta el final de la música (o del tempo).
+        let last = self.placer.as_ref().map(|p| p.last_row()).unwrap_or_else(|| self.chart().map(|c| c.last_row()).unwrap_or(0));
         timing::end_row(last, td, &self.table, music)
     }
 
@@ -1046,6 +1138,12 @@ impl App {
     /// Guarda el timing del chart actual para deshacer. Si usa el de la canción se guarda
     /// `None`: al deshacer vuelve a usarlo (ver `edit_timing_mut`).
     fn push_undo_timing(&mut self) {
+        if self.in_sync_mode() {
+            let Some(song) = self.song.as_ref() else { return };
+            let e = UndoEntry::Timing { chart: None, timing: Some(song.timing.clone()) };
+            self.push_entry(e);
+            return;
+        }
         let Some(c) = self.song.as_ref().and_then(|s| s.charts.get(self.chart_idx)) else { return };
         let e = UndoEntry::Timing { chart: Some(self.chart_idx), timing: c.timing.clone() };
         self.push_entry(e);
@@ -1077,6 +1175,7 @@ impl App {
                 let Some(c) = song.charts.get_mut(chart) else { return };
                 let current = std::mem::replace(&mut c.notes, notes);
                 changed_row = edit::first_changed_row(&current, &c.notes);
+                self.sync_mode = false;
                 if self.chart_idx != chart {
                     self.chart_idx = chart;
                     self.clear_selection();
@@ -1101,6 +1200,8 @@ impl App {
             UndoEntry::Timing { chart: Some(i), timing } => {
                 let Some(c) = song.charts.get_mut(i) else { return };
                 let current = std::mem::replace(&mut c.timing, timing);
+                // Es un cambio de un chart: se vuelve a él (también desde el modo sincronía).
+                self.sync_mode = false;
                 if self.chart_idx != i {
                     self.chart_idx = i;
                     self.clear_selection();
@@ -1136,6 +1237,9 @@ impl App {
     }
 
     fn chart_mut(&mut self) -> Option<&mut Chart> {
+        if self.sync_mode {
+            return None;
+        }
         let idx = self.chart_idx;
         self.song.as_mut().and_then(|s| s.charts.get_mut(idx))
     }
@@ -1182,6 +1286,7 @@ impl App {
         }
         self.poll_loaders(ctx);
         self.update_filter();
+        self.ensure_sync_chart();
         if std::mem::take(&mut self.simulate_crash) {
             panic!("error simulado con --simular-error");
         }
@@ -1256,6 +1361,7 @@ impl App {
         self.shortcuts_window(ctx);
         self.theme_window(ctx);
         self.waveform_window(ctx);
+        self.labels_window(ctx);
         self.log_window(ctx);
         self.about_window(ctx);
         self.update_window(ctx);

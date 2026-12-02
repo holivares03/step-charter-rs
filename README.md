@@ -68,12 +68,15 @@ escrito en Rust y **basado profundamente en [ArrowVortex](https://github.com/uvc
 - **Timing de la canción y de cada chart**: el offset y el BPM de la canción se editan en el
   panel izquierdo (±1/±10 ms, mover el primer beat ±½ / ±1) y se aplican a todos los charts.
   Los gimmicks y cambios de tempo son de cada chart: al editarlos en un chart que usaba el
-  timing de la canción, se le crea uno propio.
+  timing de la canción, se le crea uno propio. En *Tempo → Modo sincronía* (el *Sync mode* de
+  ArrowVortex) se cierra el chart para sincronizar sólo con la música y el tempo de la canción;
+  una canción sin charts se abre así.
 - **Editor de tempo** (Shift+T): BPM, stops, delays y warps en el cursor y los segmentos de
   StepMania 5 (compás, ticks, combo, speed, scroll, fakes y labels) del chart actual, lista de
   todos los segmentos e insertar o borrar beats en el cursor (en este chart o en todos).
 - **Herramientas de tempo** (menú *Tempo*): cambio de BPM límite (Ctrl+B), convertir la
-  selección en stop o en stutter, y copiar y pegar cambios de tempo.
+  selección en stop o en stutter, copiar y pegar cambios de tempo, y la lista de labels (ir a
+  cada uno, escribir el del cursor y copiarlos).
 - **Cajas de tempo seleccionables**: con un clic en una caja (BPM, stop, scroll, label…) se
   abre a su lado un editor con su valor, su beat (para moverla) y *Borrar*. Con Shift+clic o
   arrastrando un rectángulo se seleccionan varias, junto con notas o solas; Ctrl+C / Ctrl+V

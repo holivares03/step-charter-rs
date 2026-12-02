@@ -165,6 +165,7 @@ impl App {
                 let mut step_chart: i32 = 0;
                 let mut open_chart_props = false;
                 let mut ask_delete = false;
+                let mut leave_sync = false;
                 if ui.small_button("Editar propiedades (Shift+P)").clicked() {
                     open_song_props = true;
                 }
@@ -197,7 +198,7 @@ impl App {
                     if c.timing.is_some() {
                         text.push_str("  ⏱");
                     }
-                    let resp = ui.selectable_label(i == self.chart_idx, RichText::new(text).monospace().color(style_color(c, theme::palette(ui.visuals()))));
+                    let resp = ui.selectable_label(i == self.chart_idx && !self.sync_mode, RichText::new(text).monospace().color(style_color(c, theme::palette(ui.visuals()))));
                     let resp = resp.on_hover_text(format!(
                         "{}\n{}{}",
                         c.style_name(),
@@ -209,7 +210,18 @@ impl App {
                     }
                 }
 
-                if let Some(c) = song.charts.get(self.chart_idx) {
+                if self.in_sync_mode() {
+                    ui.separator();
+                    ui.strong("Modo sincronía");
+                    ui.add(egui::Label::new(RichText::new("Sin chart: el waveform, los beats y el tempo de la canción.").weak()).wrap());
+                    if let Some(c) = song.charts.get(self.chart_idx) {
+                        let name = c.display_name();
+                        if ui.small_button(format!("Volver a {}", name)).on_hover_text("O elige un chart de la lista").clicked() {
+                            leave_sync = true;
+                        }
+                    }
+                }
+                if let Some(c) = song.charts.get(self.chart_idx).filter(|_| !self.sync_mode) {
                     ui.separator();
                     button_row(ui, &mut need, |ui| {
                         ui.strong("Chart actual");
@@ -335,6 +347,9 @@ impl App {
                 if let Some(i) = select {
                     self.select_chart(i);
                 }
+                if leave_sync {
+                    self.set_sync_mode(false);
+                }
                 if step_chart != 0 {
                     self.select_chart((self.chart_idx as i32 + step_chart).max(0) as usize);
                 }
@@ -376,6 +391,9 @@ impl App {
                 let show = self.view.status;
                 if let Some(c) = self.chart().filter(|_| show.chart) {
                     ui.label(RichText::new(c.display_name()).color(style_color(c, theme::palette(ui.visuals()))));
+                    sep(ui);
+                } else if show.chart && self.in_sync_mode() {
+                    ui.colored_label(theme::palette(ui.visuals()).info, "Modo sincronía");
                     sep(ui);
                 }
                 if show.snap {
@@ -540,7 +558,7 @@ impl App {
                 // Dibujo (sólo lecturas) y datos para la interacción.
                 let info = {
                     let Some(song) = self.song.as_ref() else { return };
-                    let Some(chart) = song.charts.get(self.chart_idx) else { return };
+                    let (Some(chart), Some(chart_timing)) = (self.display_chart(), self.timing()) else { return };
                     need = need.max(minimap::full_width(chart.num_cols, self.view.minimap_tempo));
                     let table = &self.table;
                     // Del beat 0 a la fila final, los mismos límites que tiene el cursor.
@@ -587,7 +605,7 @@ impl App {
                             let s = self.view.minimap_scale_active() as f64;
                             Some(if time_axis { s } else { s * 0.5 })
                         },
-                        timing: song.chart_timing(self.chart_idx),
+                        timing: chart_timing,
                         tempo_marks: self.view.minimap_tempo,
                         loop_rows: self.loop_rows,
                         // Como en ArrowVortex, sólo con las propiedades de la canción abiertas.
@@ -678,17 +696,18 @@ impl App {
                 }
             }
 
-            let Some(song) = self.song.as_ref() else {
+            if self.song.is_none() {
                 painter.text(rect.center(), egui::Align2::CENTER_CENTER, "Arrastra un .ssc aquí o pulsa Ctrl+O", egui::FontId::proportional(20.0 * self.view.ui_scale), Color32::from_gray(140));
                 return;
-            };
-            let Some(chart) = song.charts.get(self.chart_idx) else {
+            }
+            // En modo sincronía (o sin charts), un chart vacío con el timing de la canción.
+            let (Some(chart), Some(timing)) = (self.display_chart(), self.timing()) else {
                 painter.text(rect.center(), egui::Align2::CENTER_CENTER, "Esta canción no tiene charts: «+ Nuevo» en el panel izquierdo (Shift+N)", egui::FontId::proportional(20.0 * self.view.ui_scale), Color32::from_gray(140));
                 return;
             };
             let input = FieldInput {
                 chart,
-                timing: song.chart_timing(self.chart_idx),
+                timing,
                 table: &self.table,
                 cursor_time: self.cursor_time,
                 cursor_beat: self.cursor_beat,

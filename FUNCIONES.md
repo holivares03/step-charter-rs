@@ -8,7 +8,7 @@ La lista de ArrowVortex sale de los menús, diálogos, atajos y textos de ArrowV
 tiene la versión actual lo dice en las notas. Al final están los extras propios y las ideas
 nuevas, y en la [sección 13](#13-hoja-de-ruta), la hoja de ruta de las próximas versiones.
 
-**Resumen de paridad con ArrowVortex:** 97 ✅ · 6 🟡 · 23 ❌ (126 funciones)
+**Resumen de paridad con ArrowVortex:** 99 ✅ · 6 🟡 · 21 ❌ (126 funciones)
 
 ---
 
@@ -153,13 +153,13 @@ nuevas, y en la [sección 13](#13-hoja-de-ruta), la hoja de ruta de las próxima
 | Insertar un cambio de BPM que encierre la selección (Ctrl+B) | ✅ | Mismo BPM en los extremos de la selección (o en el cursor): no altera la sincronía |
 | Visual sync (arrastrar beats al audio; ancla en cursor o receptor) | ❌ | En ArrowVortex, B / Alt+B (no destructivo / destructivo) |
 | Ancla de la edición de tempo: fila actual o fila del mouse | ❌ | Aquí el tempo se edita siempre en la fila del cursor. De la versión actual de ArrowVortex |
-| Sync mode: cerrar el chart y sincronizar sólo con la música y el tempo | ❌ | |
+| Sync mode: cerrar el chart y sincronizar sólo con la música y el tempo | ✅ | *Tempo → Modo sincronía (sin chart)*: sin notas, con el waveform, los beats y el tempo de la canción; los cambios de tempo van a la canción. Elegir un chart vuelve a él. Una canción sin charts se abre así, para sincronizarla antes de crear el primero |
 | Convertir la selección en stop / stutter | ✅ | Menú *Tempo* y editor de tempo; el stutter no desfasa lo que sigue |
 | Seleccionar segmentos de tempo por tipo | ✅ | *Editar → Seleccionar cambios de tempo*, dentro de la región o en todo el chart; también con el mouse (clic, Shift+clic, rectángulo) |
 | Abrir el editor al seleccionar una sola caja de tempo, como opción (*Selection Tempo Editor*) | ✅ | *Tempo → Abrir el editor al seleccionar una caja de tempo* (se recuerda). De la versión actual de ArrowVortex |
 | Copiar / pegar datos de tempo | ✅ | Ctrl+C / Ctrl+V con cajas de tempo seleccionadas (solas o con notas, también entre ventanas) y menú *Tempo* |
 | Tempo breakdown / stream breakdown (copiar al portapapeles) | ❌ | |
-| Lista de labels: ir a cada uno y copiarlos al portapapeles (*Labels…*) | ❌ | De la versión actual de ArrowVortex |
+| Lista de labels: ir a cada uno y copiarlos al portapapeles (*Labels…*) | ✅ | *Tempo → Lista de labels…*: el label del cursor (escribirlo lo crea, borrarlo lo quita), la lista en tiempo, beat o fila (clic para ir) y *Copiar*. De la versión actual de ArrowVortex |
 
 ## 9. Audio
 
@@ -345,7 +345,7 @@ Después, la sincronía:
 - [x] Repetir una región en bucle (L o *Audio → Repetir en bucle*).
 - [x] Ajustes del waveform y filtro de frecuencias (*Vista → Ajustes del waveform*).
 - [ ] Detección automática de BPM y offset.
-- [ ] Lista de labels y *sync mode*.
+- [x] Lista de labels y *sync mode* (*Tempo → Lista de labels…* y *Tempo → Modo sincronía*).
 
 ### 0.8.0 — Analizar el chart
 
