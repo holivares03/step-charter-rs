@@ -83,7 +83,7 @@ nuevas, y en la [sección 13](#13-hoja-de-ruta), la hoja de ruta de las próxima
 | Opciones de las líneas de beat: snap actual, colores del snap y resaltar la fila del mouse | 🟡 | Las líneas del snap actual se ven siempre (tenues); faltan los colores y resaltar la fila del mouse. De la versión actual de ArrowVortex |
 | Cajas de cambios de tempo | ✅ | Todos los tipos de segmento |
 | Ayuda de tempo (tempo help) | ✅ | Al pasar el mouse por una caja: tipo, valor, beat y explicación |
-| Waveform | ✅ | Un canal a cada lado, como ArrowVortex; con el audio mismo al acercarse (no sólo picos). No se dibuja en la vista de juego |
+| Waveform | ✅ | Uno solo al centro (ArrowVortex dibuja uno por canal): el canal izquierdo hacia la izquierda y el derecho hacia la derecha. Con el audio mismo al acercarse (no sólo picos). No se dibuja en la vista de juego |
 | Ajustes del waveform (colores, estilo, luminancia, suavizado) | ✅ | *Vista → Ajustes del waveform*: presets *Vortex* y *DDReam* de ArrowVortex y el de Step Charter, colores de fondo, onda y filtro (con transparencia), luminancia uniforme o según la amplitud, forma rectificada o con signo y suavizado de 1× a 4×. Se guardan |
 | Filtro de frecuencias del waveform (superpuesto) | ✅ | Pasa altos o pasa bajos (Butterworth de orden 3, la misma intensidad → frecuencia de corte de ArrowVortex, que se muestra en Hz), encima del original o solo. Se aplica al momento (sin botón *Apply filter*) y se calcula en segundo plano |
 | Fondo de la canción (stretch / letterbox / crop, opacidad, ocultar) | 🟡 | Sólo crop, opacidad y ocultar |

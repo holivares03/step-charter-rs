@@ -49,9 +49,9 @@ Todos los cambios importantes de Step Charter. El formato sigue
   las notas (Ctrl + / Ctrl −). `--interfaz N` abre con la interfaz al N %.
 
 ### Cambiado
-- El waveform muestra un canal a cada lado de las columnas (el izquierdo y el derecho), como
-  ArrowVortex, en vez de los dos pegados al centro. Al acercarse usa el audio mismo, así se ven
-  los golpes con más detalle, y se dibuja de a un píxel (antes, de a dos).
+- El waveform, al acercarse, usa el audio mismo, así se ven los golpes con más detalle, y se
+  dibuja de a un píxel (antes, de a dos). Sigue siendo uno solo al centro (ArrowVortex dibuja
+  uno por canal).
 - Las ventanas y listas sólo se recorren con la rueda si no caben en la pantalla. Antes,
   *Propiedades de la canción*, *Tempo y sincronía* y *Atajos de teclado* se quedaban en 420 px
   de alto (y *Propiedades de la canción* en el alto con que la dejaras) aunque sobrara pantalla;

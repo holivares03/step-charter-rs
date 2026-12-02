@@ -2,10 +2,11 @@
 //! frecuencias y dibujo.
 //!
 //! Sigue al waveform de ArrowVortex (`Editor/Waveform.cpp` y `Dialogs/WaveformSettings.cpp`):
-//! un canal a cada lado (izquierdo y derecho), colores de fondo, onda y filtro, presets *Vortex*
-//! y *DDReam*, luminancia uniforme o según la amplitud, forma rectificada o con signo, suavizado
-//! de 1× a 4× y el filtro Butterworth de orden 3, pasa altos o pasa bajos, con la misma relación
-//! entre la intensidad y la frecuencia de corte.
+//! colores de fondo, onda y filtro, presets *Vortex* y *DDReam*, luminancia uniforme o según la
+//! amplitud, forma rectificada o con signo, suavizado de 1× a 4× y el filtro Butterworth de
+//! orden 3, pasa altos o pasa bajos, con la misma relación entre la intensidad y la frecuencia
+//! de corte. A diferencia de ArrowVortex, que dibuja un waveform por canal, aquí es uno solo al
+//! centro de las columnas: el canal izquierdo hacia la izquierda y el derecho hacia la derecha.
 
 use std::sync::Arc;
 
@@ -93,10 +94,12 @@ impl Waveform {
 /// Forma de los picos (*Wave shape* de ArrowVortex).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum WaveShape {
-    /// Simétrica: el pico más alto, positivo o negativo, hacia los dos lados.
+    /// El pico más alto (positivo o negativo) de cada canal: el izquierdo hacia la izquierda y
+    /// el derecho hacia la derecha.
     #[default]
     Rectified,
-    /// El mínimo hacia la izquierda y el máximo hacia la derecha.
+    /// La parte negativa de la onda hacia la izquierda y la positiva hacia la derecha (de los
+    /// dos canales juntos).
     Signed,
 }
 
@@ -283,18 +286,36 @@ pub fn filter_audio(a: &AudioData, kind: FilterKind, strength: f32) -> AudioData
 
 // ------------------------------------------------------------------ dibujo
 
-/// Dibuja el waveform entre `x0` y `x1` (las columnas) y de `top` a `bottom`: el canal
-/// izquierdo en la mitad izquierda y el derecho en la derecha, como ArrowVortex. `time_of(y)`
-/// da el segundo de cada y. Con `filtered`, el waveform filtrado va encima del original (si
-/// `filter_overlay`) o en su lugar.
+/// Extensión hacia la izquierda y hacia la derecha (de 0 a 1) y su luminancia, para los
+/// (mínimo, máximo) de los dos canales en una submuestra.
+fn extents(s: &WaveformSettings, (lo_l, hi_l): (f32, f32), (lo_r, hi_r): (f32, f32)) -> ((f32, f32), (f32, f32)) {
+    let lum = |mag: f32| match s.luminance {
+        WaveLuminance::Uniform => 1.0,
+        WaveLuminance::Amplitude => mag,
+    };
+    match s.shape {
+        WaveShape::Rectified => {
+            let (l, r) = (hi_l.max(-lo_l).min(1.0), hi_r.max(-lo_r).min(1.0));
+            ((l, lum(l)), (r, lum(r)))
+        }
+        WaveShape::Signed => {
+            let (l, r) = ((-lo_l.min(lo_r)).clamp(0.0, 1.0), hi_l.max(hi_r).clamp(0.0, 1.0));
+            let m = lum(l.max(r));
+            ((l, m), (r, m))
+        }
+    }
+}
+
+/// Dibuja el waveform entre `x0` y `x1` (las columnas) y de `top` a `bottom`, uno solo al centro
+/// (ver `WaveShape`). `time_of(y)` da el segundo de cada y. Con `filtered`, el waveform
+/// filtrado va encima del original (si `filter_overlay`) o en su lugar.
 pub fn draw(painter: &Painter, (x0, x1): (f32, f32), (top, bottom): (f32, f32), s: &WaveformSettings, main: &Waveform, filtered: Option<&Waveform>, time_of: impl Fn(f32) -> f64) {
     let width = x1 - x0;
     if width <= 4.0 || bottom <= top {
         return;
     }
-    let gap = (width * 0.04).max(2.0);
-    let half = (width / 2.0 - gap) / 2.0;
-    let centers = [x0 + half, x1 - half];
+    let half = width / 2.0;
+    let cx = x0 + half;
     let layers: Vec<(&Waveform, Color32)> = match filtered {
         Some(f) if s.filter_overlay => vec![(main, rgba(s.wave)), (f, rgba(s.filter_color))],
         Some(f) => vec![(f, rgba(s.wave))],
@@ -312,26 +333,14 @@ pub fn draw(painter: &Painter, (x0, x1): (f32, f32), (top, bottom): (f32, f32), 
             *t = time_of(y + k as f32 / n as f32);
         }
         for &(wf, color) in &layers {
-            for (ch, &cx) in centers.iter().enumerate() {
-                for k in 0..n {
-                    let (a, b) = (times[k].min(times[k + 1]), times[k].max(times[k + 1]));
-                    let (lo, hi) = wf.min_max(ch, a, b);
-                    let (lo, hi) = (lo.max(-1.0), hi.min(1.0));
-                    let mag = hi.max(-lo);
-                    let lum = match s.luminance {
-                        WaveLuminance::Uniform => 1.0,
-                        WaveLuminance::Amplitude => mag,
-                    };
-                    let (l, r) = match s.shape {
-                        WaveShape::Rectified => (mag, mag),
-                        WaveShape::Signed => (-lo, hi),
-                    };
-                    left[k] = (l * half, lum);
-                    right[k] = (r * half, lum);
-                }
-                add_bands(&mut mesh, cx, y, -1.0, &mut left, color);
-                add_bands(&mut mesh, cx, y, 1.0, &mut right, color);
+            for k in 0..n {
+                let (a, b) = (times[k].min(times[k + 1]), times[k].max(times[k + 1]));
+                let ((l, lum_l), (r, lum_r)) = extents(s, wf.min_max(0, a, b), wf.min_max(1, a, b));
+                left[k] = (l * half, lum_l);
+                right[k] = (r * half, lum_r);
             }
+            add_bands(&mut mesh, cx, y, -1.0, &mut left, color);
+            add_bands(&mut mesh, cx, y, 1.0, &mut right, color);
         }
         y += 1.0;
     }
@@ -421,6 +430,25 @@ mod tests {
         // Fuera del audio, nada.
         assert_eq!(wf.min_max(0, 2.0, 3.0), (0.0, 0.0));
         assert_eq!(wf.min_max(0, -2.0, -1.0), (0.0, 0.0));
+    }
+
+    #[test]
+    fn un_solo_waveform() {
+        let mut s = WaveformSettings::default();
+        // Rectificada: cada canal hacia su lado, con su pico más alto.
+        let (l, r) = extents(&s, (-0.5, 0.25), (-0.1, 0.75));
+        assert_eq!((l.0, r.0), (0.5, 0.75));
+        // Con signo: lo negativo a la izquierda y lo positivo a la derecha, de los dos canales.
+        s.shape = WaveShape::Signed;
+        let (l, r) = extents(&s, (-0.5, 0.25), (-0.1, 0.75));
+        assert_eq!((l.0, r.0), (0.5, 0.75));
+        let (l, r) = extents(&s, (-0.2, 0.25), (-0.6, 0.1));
+        assert_eq!((l.0, r.0), (0.6, 0.25));
+        // Según la amplitud: más brillo cuanto más fuerte.
+        s.luminance = WaveLuminance::Amplitude;
+        assert_eq!(extents(&s, (-0.2, 0.25), (-0.6, 0.1)).0 .1, 0.6);
+        // Nunca pasa del borde.
+        assert_eq!(extents(&s, (-3.0, 0.0), (0.0, 0.0)).0 .0, 1.0);
     }
 
     #[test]

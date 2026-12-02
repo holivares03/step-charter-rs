@@ -94,8 +94,8 @@ impl App {
                 ui.end_row();
                 ui.label("Forma");
                 ui.horizontal(|ui| {
-                    ui.radio_value(&mut s.shape, WaveShape::Rectified, "Rectificada").on_hover_text("Simétrica: el pico más alto hacia los dos lados");
-                    ui.radio_value(&mut s.shape, WaveShape::Signed, "Con signo").on_hover_text("La parte negativa de la onda hacia la izquierda y la positiva hacia la derecha");
+                    ui.radio_value(&mut s.shape, WaveShape::Rectified, "Rectificada").on_hover_text("El canal izquierdo hacia la izquierda y el derecho hacia la derecha, cada uno con su pico más alto");
+                    ui.radio_value(&mut s.shape, WaveShape::Signed, "Con signo").on_hover_text("La parte negativa de la onda hacia la izquierda y la positiva hacia la derecha (de los dos canales juntos)");
                 });
                 ui.end_row();
                 ui.label("Suavizado");
