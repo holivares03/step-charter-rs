@@ -32,6 +32,7 @@ mod dialogs;
 mod files;
 mod info;
 mod input;
+mod looping;
 mod menus;
 mod noteskins;
 mod panels;
@@ -139,6 +140,8 @@ pub struct StartOptions {
     pub snap: Option<i32>,
     /// `--simular-error`: falla a propósito en el primer cuadro, para probar el aviso de errores.
     pub simulate_crash: bool,
+    /// `--bucle`: repite en bucle la región de `--select` (o el compás del cursor), como L.
+    pub loop_region: bool,
     /// `--interfaz N`: tamaño de la interfaz en porcentaje (100 a 150).
     pub ui_percent: Option<f32>,
     /// `--tema oscuro|claro|windows|personalizado|pizarra|bosque|grafito|indigo|papel|arena`:
@@ -178,6 +181,7 @@ impl StartOptions {
                     i += 1;
                 }
                 "--tempo" => o.tempo = true,
+                "--bucle" | "--loop" => o.loop_region = true,
                 "--select-tempo" => {
                     o.select_tempo = next.cloned();
                     i += 1;
@@ -319,6 +323,10 @@ pub struct App {
     meta_changed: bool,
     /// Tiempo en que se detiene la reproducción del preview.
     preview_stop: Option<f64>,
+    /// Región que se repite en bucle (filas de inicio y fin), ver `looping`.
+    loop_rows: Option<(i32, i32)>,
+    /// Bucle que tiene el audio, en segundos (para mandarlo sólo cuando cambia).
+    applied_loop: Option<(f64, f64)>,
     /// Editor de tempo → insertar / borrar beats: cantidad y si se aplica a todos los charts.
     insert_beats: f64,
     insert_all_charts: bool,
@@ -550,6 +558,8 @@ impl App {
             meta_edit_active: false,
             meta_changed: false,
             preview_stop: None,
+            loop_rows: None,
+            applied_loop: None,
             insert_beats: 1.0,
             insert_all_charts: false,
             tempo_clipboard: None,
@@ -627,6 +637,9 @@ impl App {
                 Some("v") => app.mirror_selection(false, true),
                 Some("hv") => app.mirror_selection(true, true),
                 _ => {}
+            }
+            if start.loop_region {
+                app.toggle_loop();
             }
             match start.select_tempo.as_deref() {
                 Some("todos") | Some("all") => app.select_tempo(None),
@@ -949,6 +962,7 @@ impl App {
         } else if self.song.is_some() {
             // Las teclas de columna que se mantienen siguen poniendo su nota: el hold crece con
             // la música hasta soltarlas, como en ArrowVortex.
+            self.cursor_into_loop();
             self.audio.play(self.cursor_time);
         }
     }
@@ -1143,12 +1157,17 @@ impl App {
         self.autosave_tick(ctx);
 
         // Reproducción: el cursor sigue al audio.
+        self.sync_audio_loop();
         if self.audio.is_playing() {
             // Se detiene al final del preview o en la fila final, el mismo tope que tiene el
             // cursor: al terminar, no se puede bajar más.
             let end_time = self.table.time_at_row(self.end_row());
             let stop_at = self.preview_stop.unwrap_or(end_time).min(end_time);
             let t = self.audio.time();
+            // Al volver al inicio del bucle, el hold que se estaba poniendo queda como está.
+            if self.applied_loop.is_some() && t + 0.05 < self.cursor_time {
+                self.stop_placing();
+            }
             self.set_cursor_time(t.min(stop_at));
             // Un hold que se empezó con la música en pausa sigue creciendo.
             self.apply_placing();

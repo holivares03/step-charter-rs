@@ -176,9 +176,35 @@ struct State {
     /// positivo = más tarde.
     tick_offset: f64,
     voices: Vec<Voice>,
-    /// Último callback: (instante, posición al inicio del bloque, posición al final).
+    /// Último callback: (instante, posición al inicio del bloque, posición al final). Si en el
+    /// bloque se volvió al inicio del bucle, el final sigue de corrido (pasa del final del bucle):
+    /// `play_time` lo devuelve al bucle.
     clock: Option<(Instant, f64, f64)>,
     device_rate: u32,
+    /// Bucle (inicio, fin) en segundos de audio: al llegar al fin, sigue desde el inicio. Sólo
+    /// si se llega desde antes del fin; empezando después, se reproduce de corrido.
+    loop_range: Option<(f64, f64)>,
+}
+
+/// Lleva al bucle una posición calculada de corrido desde `from` (el inicio del bloque): si se
+/// pasó del fin del bucle viniendo de antes, vuelve a empezar desde el inicio.
+fn wrap_loop(t: f64, from: f64, range: Option<(f64, f64)>) -> f64 {
+    match range {
+        Some((ls, le)) if le > ls && from < le && t >= le => ls + (t - le).rem_euclid(le - ls),
+        _ => t,
+    }
+}
+
+/// Posición de reproducción ahora, interpolada desde el último callback.
+fn play_time(st: &State) -> f64 {
+    match st.clock {
+        Some((at, t0, t1)) if st.playing => {
+            let t = t0 + at.elapsed().as_secs_f64() * st.speed;
+            // No adelantarse demasiado si el callback se retrasa.
+            wrap_loop(t.min(t1 + (t1 - t0)), t0, st.loop_range)
+        }
+        _ => st.pos,
+    }
 }
 
 pub struct AudioPlayer {
@@ -196,58 +222,91 @@ fn render(state: &Mutex<State>, out: &mut [f32], channels: usize) {
 
     if st.playing {
         let dt = st.speed / dev_rate;
-        let t0 = st.pos;
-        let t1 = t0 + dt * frames as f64;
-
-        // Ticks que caen en este bloque (con su corrimiento de latencia).
+        let block_t0 = st.pos;
         let ofs = st.tick_offset;
+        let vol = if st.muted { 0.0 } else { st.volume };
+        let music = st.music.clone();
         let mut new_voices = Vec::new();
-        for (on, list, kind) in [(st.note_tick_on, &st.note_ticks, TickKind::Note), (st.beat_tick_on, &st.beat_ticks, TickKind::Beat)] {
-            if !on {
-                continue;
-            }
-            let start = list.partition_point(|&t| t + ofs < t0);
-            for &t in &list[start..] {
-                let t = t + ofs;
-                if t >= t1 {
-                    break;
+
+        // El bloque va en tramos: uno solo, o uno hasta el fin del bucle y otro desde su inicio.
+        let mut f0 = 0;
+        let mut pos = st.pos;
+        // Los ticks del tramo empiezan aquí: en `pos`, o justo en el inicio del bucle al volver
+        // (así el tick del inicio suena aunque la vuelta caiga un poco después).
+        let mut ticks_from = pos;
+        while f0 < frames {
+            let mut n = frames - f0;
+            let mut ticks_to = pos + dt * n as f64;
+            let mut wrap_to = None;
+            if let Some((ls, le)) = st.loop_range.filter(|(ls, le)| le > ls) {
+                if pos < le && pos + dt * n as f64 >= le {
+                    // Frames antes del fin (el margen evita que 441,0000001 cuente como 442).
+                    n = (((le - pos) / dt - 1e-6).ceil() as usize).clamp(1, n);
+                    // El tick del fin del bucle no suena: ahí vuelve al inicio, que tiene el suyo.
+                    ticks_to = le;
+                    wrap_to = Some(ls + (pos + dt * n as f64 - le).max(0.0));
                 }
-                let delay = ((t - t0) / dt).max(0.0) as usize;
-                new_voices.push(Voice { kind, delay, age: 0 });
+            }
+
+            // Ticks que caen en este tramo (con su corrimiento de latencia).
+            for (on, list, kind) in [(st.note_tick_on, &st.note_ticks, TickKind::Note), (st.beat_tick_on, &st.beat_ticks, TickKind::Beat)] {
+                if !on {
+                    continue;
+                }
+                let start = list.partition_point(|&t| t + ofs < ticks_from);
+                for &t in &list[start..] {
+                    let t = t + ofs;
+                    if t >= ticks_to {
+                        break;
+                    }
+                    let delay = f0 + ((t - pos) / dt).max(0.0) as usize;
+                    new_voices.push(Voice { kind, delay, age: 0 });
+                }
+            }
+
+            if let Some(m) = music.as_ref() {
+                let src_rate = m.rate as f64;
+                let total = m.frames();
+                let mut p = pos;
+                for f in f0..f0 + n {
+                    let x = p * src_rate;
+                    let (l, r) = if x >= 0.0 && x < (total - 1) as f64 {
+                        let i = x as usize;
+                        let a = (x - i as f64) as f32;
+                        let s = &m.samples;
+                        (
+                            s[i * 2] * (1.0 - a) + s[i * 2 + 2] * a,
+                            s[i * 2 + 1] * (1.0 - a) + s[i * 2 + 3] * a,
+                        )
+                    } else {
+                        (0.0, 0.0)
+                    };
+                    let o = &mut out[f * channels..f * channels + channels];
+                    if channels == 1 {
+                        o[0] = (l + r) * 0.5 * vol;
+                    } else {
+                        o[0] = l * vol;
+                        o[1] = r * vol;
+                    }
+                    p += dt;
+                }
+            }
+
+            f0 += n;
+            match wrap_to {
+                Some(p) => {
+                    pos = p;
+                    ticks_from = st.loop_range.map_or(p, |(ls, _)| ls);
+                }
+                None => {
+                    pos += dt * n as f64;
+                    ticks_from = pos;
+                }
             }
         }
         st.voices.extend(new_voices);
-
-        let vol = if st.muted { 0.0 } else { st.volume };
-        if let Some(m) = st.music.clone() {
-            let src_rate = m.rate as f64;
-            let n = m.frames();
-            let mut pos = t0;
-            for f in 0..frames {
-                let x = pos * src_rate;
-                let (l, r) = if x >= 0.0 && x < (n - 1) as f64 {
-                    let i = x as usize;
-                    let a = (x - i as f64) as f32;
-                    let s = &m.samples;
-                    (
-                        s[i * 2] * (1.0 - a) + s[i * 2 + 2] * a,
-                        s[i * 2 + 1] * (1.0 - a) + s[i * 2 + 3] * a,
-                    )
-                } else {
-                    (0.0, 0.0)
-                };
-                let o = &mut out[f * channels..f * channels + channels];
-                if channels == 1 {
-                    o[0] = (l + r) * 0.5 * vol;
-                } else {
-                    o[0] = l * vol;
-                    o[1] = r * vol;
-                }
-                pos += dt;
-            }
-        }
-        st.pos = t1;
-        st.clock = Some((Instant::now(), t0, t1));
+        st.pos = pos;
+        st.clock = Some((Instant::now(), block_t0, block_t0 + dt * frames as f64));
     }
 
     // Mezcla de ticks (sintetizados: un "click" senoidal corto).
@@ -290,6 +349,7 @@ impl State {
             voices: Vec::new(),
             clock: None,
             device_rate: 44100,
+            loop_range: None,
         }
     }
 }
@@ -382,14 +442,20 @@ impl AudioPlayer {
 
     /// Tiempo actual de reproducción (interpolado entre callbacks para que sea suave).
     pub fn time(&self) -> f64 {
-        let st = self.state.lock().unwrap();
-        match st.clock {
-            Some((at, t0, t1)) if st.playing => {
-                let t = t0 + at.elapsed().as_secs_f64() * st.speed;
-                // No adelantarse demasiado si el callback se retrasa.
-                t.min(t1 + (t1 - t0))
+        play_time(&self.state.lock().unwrap())
+    }
+
+    /// Repite (inicio, fin) en bucle, en segundos de audio, o deja de repetir (`None`). El salto
+    /// al inicio lo hace el callback de audio, al sample.
+    pub fn set_loop(&self, range: Option<(f64, f64)>) {
+        let mut st = self.state.lock().unwrap();
+        if st.loop_range != range {
+            // La posición interpolada se calcula con el bucle que tenía el bloque.
+            if st.playing && st.clock.is_some() {
+                st.pos = play_time(&st);
+                st.clock = None;
             }
-            _ => st.pos,
+            st.loop_range = range;
         }
     }
 
@@ -418,8 +484,8 @@ impl AudioPlayer {
     pub fn set_speed(&self, s: f64) {
         let mut st = self.state.lock().unwrap();
         // Mantener continuidad del reloj al cambiar la velocidad.
-        if let (true, Some((at, t0, _))) = (st.playing, st.clock) {
-            st.pos = t0 + at.elapsed().as_secs_f64() * st.speed;
+        if st.playing && st.clock.is_some() {
+            st.pos = play_time(&st);
             st.clock = None;
         }
         st.speed = s.clamp(0.1, 3.0);
@@ -506,5 +572,71 @@ mod tests {
         assert!((881..=884).contains(&f), "frame {}", f);
         // −20 ms: el tick ya pasó antes de t = 0 y no se oye en este bloque.
         assert_eq!(first_tick_frame(-0.020), None);
+    }
+
+    /// Música en rampa: cada sample vale su segundo (así se ve qué parte suena).
+    fn ramp_state() -> State {
+        let mut st = State::new();
+        let samples = (0..44100).flat_map(|i| [i as f32 / 44100.0; 2]).collect();
+        st.music = Some(Arc::new(AudioData { samples, rate: 44100 }));
+        st.playing = true;
+        st.volume = 1.0;
+        st
+    }
+
+    /// Al llegar al fin del bucle sigue desde el inicio, al sample, dentro del mismo bloque.
+    #[test]
+    fn el_bucle_vuelve_al_inicio_al_sample() {
+        let mut st = ramp_state();
+        st.pos = 0.19;
+        st.loop_range = Some((0.1, 0.2));
+        let state = Mutex::new(st);
+        let mut out = vec![0.0f32; 2 * 1000];
+        render(&state, &mut out, 2);
+        // 0,01 s = 441 frames hasta el fin del bucle; el siguiente ya es el inicio.
+        assert!((out[2 * 440] - 0.19998).abs() < 1e-3, "{}", out[2 * 440]);
+        assert!((out[2 * 441] - 0.1).abs() < 1e-3, "{}", out[2 * 441]);
+        let pos = state.lock().unwrap().pos;
+        assert!((pos - (0.1 + 559.0 / 44100.0)).abs() < 1e-4, "{pos}");
+    }
+
+    /// Empezando después del fin del bucle se reproduce de corrido.
+    #[test]
+    fn despues_del_bucle_sigue_de_corrido() {
+        let mut st = ramp_state();
+        st.pos = 0.3;
+        st.loop_range = Some((0.1, 0.2));
+        let state = Mutex::new(st);
+        let mut out = vec![0.0f32; 2 * 1000];
+        render(&state, &mut out, 2);
+        assert!((state.lock().unwrap().pos - (0.3 + 1000.0 / 44100.0)).abs() < 1e-9);
+    }
+
+    /// En la vuelta suena el tick del inicio del bucle, y no el del fin (sonarían dos juntos).
+    #[test]
+    fn en_la_vuelta_suena_un_solo_tick() {
+        let mut st = State::new();
+        st.playing = true;
+        st.beat_ticks = vec![0.1, 0.15, 0.2];
+        st.beat_tick_on = true;
+        st.pos = 0.19;
+        st.loop_range = Some((0.1, 0.2));
+        let state = Mutex::new(st);
+        let mut out = vec![0.0f32; 2 * 1000];
+        render(&state, &mut out, 2);
+        assert_eq!(state.lock().unwrap().voices.len(), 1);
+        let first = out.chunks(2).position(|f| f[0] != 0.0).unwrap();
+        assert!((441..=444).contains(&first), "frame {first}");
+    }
+
+    /// La posición interpolada de corrido vuelve al bucle si pasó del fin viniendo de antes.
+    #[test]
+    fn la_posicion_vuelve_al_bucle() {
+        let range = Some((0.1, 0.2));
+        assert!((wrap_loop(0.205, 0.19, range) - 0.105).abs() < 1e-12);
+        assert_eq!(wrap_loop(0.15, 0.14, range), 0.15);
+        // Empezó después del fin: no hay bucle.
+        assert_eq!(wrap_loop(0.25, 0.21, range), 0.25);
+        assert_eq!(wrap_loop(0.25, 0.19, None), 0.25);
     }
 }

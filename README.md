@@ -46,7 +46,8 @@ escrito en Rust y **basado profundamente en [ArrowVortex](https://github.com/uvc
   `Songs`). En co-op, cada jugador usa el noteskin de `#PRELOADNOTESKIN`. Notas, holds y
   receptores se animan con el beat.
 - **Audio**: mp3/ogg/wav/flac, reproducción sincronizada, velocidad, volumen, silenciar la
-  música (M) y ticks de beat y de notas con ajuste de latencia.
+  música (M), ticks de beat y de notas con ajuste de latencia, y repetir en bucle la selección
+  o el compás del cursor (L) para afinar la sincronía.
 - **Edición**: poner y quitar notas con 1..0 (si mantienes la tecla y mueves el cursor se
   crea un hold; con Shift, un roll), minas con Alt, jugador activo en co-op (`/`),
   deshacer/rehacer, selección por región (Tab, mouse, Ctrl+A) y por tipo de nota
@@ -61,7 +62,8 @@ escrito en Rust y **basado profundamente en [ArrowVortex](https://github.com/uvc
   de BPM del chart actual y, si se marca, sus gimmicks, y puede copiar las
   notas del chart actual convirtiéndolas entre single, half-double y double), borrar chart
   (Ctrl+Supr), propiedades del chart (Shift+C) y de la canción (Shift+P): textos, archivos,
-  Display BPM, preview y los demás tags.
+  Display BPM, preview (marcada en el notefield y el minimapa mientras la ventana está abierta)
+  y los demás tags.
 - **Timing de la canción y de cada chart**: el offset y el BPM de la canción se editan en el
   panel izquierdo (±1/±10 ms, mover el primer beat ±½ / ±1) y se aplican a todos los charts.
   Los gimmicks y cambios de tempo son de cada chart: al editarlos en un chart que usaba el
@@ -159,6 +161,7 @@ ventana.
 | F3 / F4 | Tick de beat / tick de notas |
 | Shift+↑↓ / Shift+←→ | Volumen / velocidad |
 | M | Silenciar la música (los ticks siguen sonando) |
+| L | Repetir en bucle la selección (sin selección, el compás del cursor); otra vez L lo quita |
 | Shift+V / Shift+G / Shift+R | Vista por tiempo o filas / vista de juego (SCROLLS + SPEEDS) / reverse |
 | Shift+M | Mostrar / ocultar el minimapa |
 

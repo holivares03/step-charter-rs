@@ -293,6 +293,9 @@ pub struct NoteCounts {
     pub other: u32,
 }
 
+/// Duración de la preview de la música cuando `#SAMPLELENGTH` falta o es 0 (la de StepMania).
+pub const DEFAULT_PREVIEW_SECONDS: f64 = 12.0;
+
 #[derive(Debug, Clone)]
 pub struct Song {
     pub path: Option<PathBuf>,
@@ -392,6 +395,19 @@ impl Song {
             return None;
         }
         resolve_case_insensitive(&self.dir()?, &v)
+    }
+
+    /// Preview de la música (`#SAMPLESTART` y `#SAMPLELENGTH`, de toda la canción) en segundos:
+    /// (inicio, fin). `None` si no tiene ninguno de los dos. Sin duración, dura
+    /// `DEFAULT_PREVIEW_SECONDS`, como en StepMania (y lo que suena con *Escuchar*).
+    pub fn music_preview(&self) -> Option<(f64, f64)> {
+        let (start, len) = (self.get_or("SAMPLESTART"), self.get_or("SAMPLELENGTH"));
+        if start.is_empty() && len.is_empty() {
+            return None;
+        }
+        let start = start.parse::<f64>().ok().filter(|v| v.is_finite()).unwrap_or(0.0).max(0.0);
+        let len = len.parse::<f64>().ok().filter(|v| v.is_finite() && *v > 0.0).unwrap_or(DEFAULT_PREVIEW_SECONDS);
+        Some((start, start + len))
     }
 
     /// Timing efectivo de un chart (el suyo o el de la canción).
@@ -532,6 +548,24 @@ mod tests {
         gimmick.offset = 0.05;
         s.charts[2].timing = Some(gimmick);
         s
+    }
+
+    #[test]
+    fn preview_de_la_musica() {
+        let mut s = Song::default();
+        s.set("SAMPLESTART", "");
+        s.set("SAMPLELENGTH", "");
+        assert_eq!(s.music_preview(), None, "sin preview");
+        s.set("SAMPLESTART", "45.5");
+        s.set("SAMPLELENGTH", "15");
+        assert_eq!(s.music_preview(), Some((45.5, 60.5)));
+        // Sin duración (o 0), la de StepMania.
+        s.set("SAMPLELENGTH", "0.000000");
+        assert_eq!(s.music_preview(), Some((45.5, 45.5 + DEFAULT_PREVIEW_SECONDS)));
+        // Sólo la duración: desde el principio.
+        s.set("SAMPLESTART", "");
+        s.set("SAMPLELENGTH", "10");
+        assert_eq!(s.music_preview(), Some((0.0, 10.0)));
     }
 
     #[test]

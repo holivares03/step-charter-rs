@@ -7,6 +7,20 @@ Todos los cambios importantes de Step Charter. El formato sigue
 ## [Sin publicar]
 
 ### Agregado
+- Repetir una región en bucle para afinar la sincronía (L o *Audio → Repetir en bucle*): al
+  llegar al final de la región, la música sigue desde su inicio. Repite la selección o, si no
+  hay, el compás del cursor; otra vez L lo quita. Con el bucle puesto, Espacio empieza en su
+  inicio si el cursor está fuera. El salto es exacto (lo hace el audio, no la pantalla) y suena
+  el tick del inicio, no el del fin. La región va en filas, así sigue a las notas si cambias el
+  offset o el BPM. Se marca en verde en el notefield (barras a los lados de las columnas), en
+  el minimapa y en la barra de estado. `--bucle` lo pone al abrir (con `--select`, o el compás
+  de `--beat`).
+- Con *Propiedades de la canción* abierta, la preview de la canción (`#SAMPLESTART` /
+  `#SAMPLELENGTH`) se marca en el notefield, como el *SONG PREVIEW* de ArrowVortex (que también
+  se ve sólo con esa ventana abierta): franja rosada con líneas y barras punteadas (más afuera que
+  las del bucle, así se ven las dos) y «Preview de la canción» junto al inicio; también en el
+  minimapa. Es de toda la canción, así que se ve igual en todos los charts. Sin duración, marca
+  los 12 s de StepMania, lo mismo que suena con *Escuchar*.
 - *Vista → Tema*: oscuro (el de siempre), claro, el de Windows (cambia solo cuando cambias el
   de Windows), seis temas con nombre o uno personalizado. Los temas con nombre tienen su fondo,
   su superficie (ventanas y menús), su acento y su texto: cuatro oscuros (*Pizarra Ejecutiva*,

@@ -4,7 +4,7 @@ use std::time::Instant;
 
 use egui::{Color32, Event, RichText};
 
-use super::{App, fmt_ratio, fmt_time, style_color, theme};
+use super::{looping, App, fmt_ratio, fmt_time, style_color, theme};
 use crate::edit;
 use crate::minimap::{self, MinimapInput};
 use crate::notefield::{self, FieldInput, Layout};
@@ -456,6 +456,11 @@ impl App {
                     );
                     ui.colored_label(theme::palette(ui.visuals()).info, txt);
                 }
+                if let Some((r0, r1)) = self.loop_rows {
+                    sep(ui);
+                    let color = theme::readable(notefield::LOOP_COLOR, ui.visuals());
+                    ui.colored_label(color, format!("Bucle: {}", looping::loop_label(r0, r1))).on_hover_text("L para quitarlo");
+                }
                 if !self.tempo_sel.is_empty() {
                     sep(ui);
                     let txt = format!("{} seleccionado{}", Self::count_text(0, self.tempo_sel.len(), false), if self.tempo_sel.len() == 1 { "" } else { "s" });
@@ -584,6 +589,9 @@ impl App {
                         },
                         timing: song.chart_timing(self.chart_idx),
                         tempo_marks: self.view.minimap_tempo,
+                        loop_rows: self.loop_rows,
+                        // Como en ArrowVortex, sólo con las propiedades de la canción abiertas.
+                        preview: song.music_preview().filter(|_| self.show_song_props),
                     };
                     let map = minimap::draw(&ui.painter_at(rect), rect, &input);
                     // Con el mouse quieto sobre una marca de tempo, qué cambio es.
@@ -698,6 +706,9 @@ impl App {
                 hover: response.hover_pos(),
                 view_player: self.view_player,
                 collisions: &collisions,
+                loop_rows: self.loop_rows,
+                // Como en ArrowVortex, sólo con las propiedades de la canción abiertas.
+                preview: self.song.as_ref().filter(|_| self.show_song_props).and_then(|s| s.music_preview()),
             };
             let layout = notefield::draw(&painter, rect, &input);
             self.handle_field_mouse(ui, &response, &layout);

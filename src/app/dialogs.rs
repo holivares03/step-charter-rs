@@ -728,13 +728,13 @@ impl App {
     /// Reproduce el preview (#SAMPLESTART / #SAMPLELENGTH) y lo detiene al terminar.
     pub(super) fn play_preview(&mut self) {
         let Some(song) = self.song.as_ref() else { return };
-        let start: f64 = song.get_or("SAMPLESTART").parse().unwrap_or(0.0);
-        let len: f64 = song.get_or("SAMPLELENGTH").parse().unwrap_or(0.0);
+        // Sin preview, desde el principio (como la marca: la duración de StepMania).
+        let (start, end) = song.music_preview().unwrap_or((0.0, crate::simfile::DEFAULT_PREVIEW_SECONDS));
         if self.music.is_none() {
             self.msg("El audio todavía no está cargado.");
             return;
         }
-        let len = if len > 0.0 { len } else { 12.0 };
+        let len = end - start;
         self.stop_placing();
         self.audio.play(start);
         self.preview_stop = Some(start + len);

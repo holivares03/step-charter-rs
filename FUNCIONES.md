@@ -53,7 +53,7 @@ nuevas, y en la [sección 13](#13-hoja-de-ruta), la hoja de ruta de las próxima
 | Editar rutas de música, banner, fondo y CD title | ✅ | Al cambiar la música o el fondo se recargan |
 | Buscar audio e imágenes en la carpeta del simfile | ✅ | Lista de los archivos de la carpeta junto a cada campo |
 | Display BPM | ✅ | Real, fijo, rango o aleatorio (`*`) |
-| Preview de la música (inicio/duración, "desde la selección", reproducir) | ✅ | También "inicio en el cursor" |
+| Preview de la música (inicio/duración, "desde la selección", reproducir) | ✅ | También "inicio en el cursor". Con *Propiedades de la canción* abierta, se marca en el notefield y en el minimapa (como el *SONG PREVIEW* de ArrowVortex, que también se ve sólo con esa ventana abierta) |
 
 ## 4. Estilos de juego
 
@@ -224,6 +224,10 @@ nuevas, y en la [sección 13](#13-hoja-de-ruta), la hoja de ruta de las próxima
   personalizado (color de fondo y de acento). El notefield y el minimapa siguen oscuros con
   cualquiera.
 - ✅ Panel con conteo de pasos, saltos, holds, rolls, minas y fakes, y avisos de lectura (colas sin hold, etc.).
+- ✅ Repetir una región en bucle para afinar la sincronía (L o *Audio → Repetir en bucle*): la
+  selección o, sin selección, el compás del cursor; otra vez L lo quita. El salto al inicio es
+  exacto, con el tick del inicio; la región sigue a las notas si cambia el timing, y se marca en
+  el notefield, el minimapa y la barra de estado.
 
 ## 12. Ideas para añadir
 
@@ -241,7 +245,7 @@ Propuestas iniciales (se pueden quitar o reordenar):
 - [ ] Estadísticas: NPS, gráfico de densidad, stream breakdown estilo pump.
 - [ ] Comparar dos charts (diff visual).
 - [ ] Modo práctica: jugar el chart con el teclado, con juicios, o autoplay.
-- [ ] Repetir una región en bucle para afinar la sincronía.
+- [x] Repetir una región en bucle para afinar la sincronía (0.7.0).
 - [x] Autoguardado y recuperación tras un cierre inesperado (0.5.0).
 - [ ] Plantillas de patrones pump (drills, runs, brackets, twists).
 - [ ] Navegador de la biblioteca de canciones con búsqueda.
@@ -338,7 +342,7 @@ los colores del tema.
 Después, la sincronía:
 
 - [ ] Visual sync (B / Alt+B) y editar el tempo en la fila del mouse.
-- [ ] Repetir una región en bucle.
+- [x] Repetir una región en bucle (L o *Audio → Repetir en bucle*).
 - [ ] Ajustes del waveform y filtro de frecuencias.
 - [ ] Detección automática de BPM y offset.
 - [ ] Lista de labels y *sync mode*.
