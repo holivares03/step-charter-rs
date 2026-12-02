@@ -15,8 +15,9 @@ Todos los cambios importantes de Step Charter. El formato sigue
   offset o el BPM. Se marca en verde en el notefield (barras a los lados de las columnas), en
   el minimapa y en la barra de estado. `--bucle` lo pone al abrir (con `--select`, o el compás
   de `--beat`).
-- La preview de la canción (`#SAMPLESTART` / `#SAMPLELENGTH`) se marca en el notefield, como el
-  *SONG PREVIEW* de ArrowVortex: franja rosada con líneas y barras punteadas (más afuera que
+- Con *Propiedades de la canción* abierta, la preview de la canción (`#SAMPLESTART` /
+  `#SAMPLELENGTH`) se marca en el notefield, como el *SONG PREVIEW* de ArrowVortex (que también
+  se ve sólo con esa ventana abierta): franja rosada con líneas y barras punteadas (más afuera que
   las del bucle, así se ven las dos) y «Preview de la canción» junto al inicio; también en el
   minimapa. Es de toda la canción, así que se ve igual en todos los charts. Sin duración, marca
   los 12 s de StepMania, lo mismo que suena con *Escuchar*.

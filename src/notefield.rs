@@ -281,7 +281,8 @@ pub struct FieldInput<'a> {
     pub collisions: &'a [(i32, u8)],
     /// Región que se repite en bucle (filas de inicio y fin).
     pub loop_rows: Option<(i32, i32)>,
-    /// Preview de la música (`#SAMPLESTART` / `#SAMPLELENGTH`), en segundos.
+    /// Preview de la música (`#SAMPLESTART` / `#SAMPLELENGTH`), en segundos, si se marca (con
+    /// las propiedades de la canción abiertas, como en ArrowVortex).
     pub preview: Option<(f64, f64)>,
 }
 

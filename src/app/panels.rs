@@ -590,7 +590,8 @@ impl App {
                         timing: song.chart_timing(self.chart_idx),
                         tempo_marks: self.view.minimap_tempo,
                         loop_rows: self.loop_rows,
-                        preview: song.music_preview(),
+                        // Como en ArrowVortex, sólo con las propiedades de la canción abiertas.
+                        preview: song.music_preview().filter(|_| self.show_song_props),
                     };
                     let map = minimap::draw(&ui.painter_at(rect), rect, &input);
                     // Con el mouse quieto sobre una marca de tempo, qué cambio es.
@@ -706,7 +707,8 @@ impl App {
                 view_player: self.view_player,
                 collisions: &collisions,
                 loop_rows: self.loop_rows,
-                preview: self.song.as_ref().and_then(|s| s.music_preview()),
+                // Como en ArrowVortex, sólo con las propiedades de la canción abiertas.
+                preview: self.song.as_ref().filter(|_| self.show_song_props).and_then(|s| s.music_preview()),
             };
             let layout = notefield::draw(&painter, rect, &input);
             self.handle_field_mouse(ui, &response, &layout);
