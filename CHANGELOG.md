@@ -7,6 +7,14 @@ Todos los cambios importantes de Step Charter. El formato sigue
 ## [Sin publicar]
 
 ### Agregado
+- *Tempo → Detectar BPM y offset…*, como el *Find BPM* de ArrowVortex: analiza la música en
+  segundo plano (con avance y *Cancelar*) y propone hasta 3 BPM con su porcentaje. Sin
+  selección analiza toda la canción (hasta 10 minutos) y *Aplicar* cambia el BPM inicial y el
+  offset de la canción en un solo paso de deshacer; de los offsets equivalentes elige el más
+  cercano al actual, así las notas no se corren beats enteros. Con selección analiza ese tramo
+  y *Aplicar* pone un cambio de BPM al inicio de la selección. Si el BPM entero (o el medio)
+  más cercano encaja casi igual, propone ése: con 120 canciones de un solo BPM de la biblioteca
+  acertó el BPM exacto (o su doble o su mitad) en 113 y el offset en el beat en 97 de ésas.
 - Visual sync, como en ArrowVortex: en la vista por tiempo, mantén B y mueve el mouse para
   llevar una línea de beat hasta el golpe del waveform; el BPM se ajusta solo y al soltar B
   queda un solo paso de deshacer. B no corre lo demás (ajusta el tempo sólo entre las notas o

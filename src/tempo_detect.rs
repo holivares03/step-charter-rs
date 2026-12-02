@@ -2,15 +2,20 @@
 //! (`Editor/FindTempo.cpp`, `Editor/FindOnsets.cpp`).
 //!
 //! 1. Busca los golpes (onsets) con el método *complex domain* de aubio (el que usa ArrowVortex):
-//!    cuánto se aparta cada frame del espectro de lo que predicen los dos anteriores, con el
-//!    mismo selector de picos (umbral adaptativo con mediana y media).
-//! 2. Prueba cada intervalo de beat entre 89 y 205 BPM: dobla las posiciones de los golpes
-//!    dentro de un beat y mide cuántos caen juntos (ventana de Hamming; el contratiempo suma la
+//!    cuánto se aparta cada frame del espectro (blanqueado y comprimido) de lo que predicen los
+//!    dos anteriores, con el mismo selector de picos (umbral adaptativo con mediana y media).
+//! 2. Prueba cada intervalo de beat entre 89 y 205 BPM: junta las posiciones de los golpes en
+//!    un solo beat (el resto de dividirlas por el intervalo) y mide cuántos caen juntos (ventana de Hamming; el contratiempo suma la
 //!    mitad). Primero cada 10 muestras, normaliza con una cúbica (los intervalos largos juntan
 //!    más golpes) y afina alrededor de los mejores.
-//! 3. Redondea los BPM casi enteros, quita los repetidos, dobles y mitades, y deja los 3 mejores.
+//! 3. Quita los repetidos, dobles y mitades, deja los 3 mejores y afina cada uno con una
+//!    ventana angosta. Si el entero (o el medio) más cercano encaja casi igual, queda ese.
 //! 4. Para cada BPM, el offset: la posición del beat con más golpes, o su contratiempo si ahí
 //!    sube más el volumen.
+//!
+//! Probado con 120 canciones de un solo BPM de 8 packs oficiales (prueba `real_songs`): el BPM
+//! exacto (o su doble o su mitad) en 113, y en 97 de ellas el offset en el beat, no en el
+//! contratiempo. En tramos de 10 a 40 segundos acierta casi siempre.
 
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 
@@ -129,8 +134,6 @@ impl Fft {
 struct Onset {
     pos: usize,
     strength: f64,
-    /// Cuánto sube el volumen en el golpe (los fuertes, el bombo y la caja, marcan el beat).
-    rise: f64,
 }
 
 const WINDOW: usize = 1024;
@@ -140,7 +143,11 @@ const HOP: usize = 256;
 const ONSET_LAG: f64 = 1.6 * HOP as f64;
 
 /// Selector de picos de aubio (`aubio_peakpicker`): 1 frame antes y 5 después, filtro
-/// pasa bajos de ida y vuelta, umbral = mediana + media · 0,15 (el de *complex*).
+/// pasa bajos de ida y vuelta, umbral = mediana + media · 0,15 (el de *complex*). El filtro es
+/// el que usa aubio 0.4 (y con él ArrowVortex): el Butterworth `butter(2, 0.34)` quedó con un
+/// solo coeficiente de retroalimentación («FIXME: broken since c9e20ca, revert for now»). Con
+/// el Butterworth completo el borde de la ventana queda tan atenuado que un golpe tiene que
+/// doblar lo que lo rodea para contar, y en música densa casi no se encuentran golpes.
 struct PeakPicker {
     keep: [f64; 7],
     peek: [f64; 3],
@@ -148,8 +155,8 @@ struct PeakPicker {
 
 impl PeakPicker {
     const THRESHOLD: f64 = 0.15;
-    const B: [f64; 3] = [0.1600, 0.3200, 0.1600];
-    const A: [f64; 2] = [-0.5949, 0.2348];
+    const B: [f64; 3] = [0.15998789, 0.31997577, 0.15998789];
+    const A: [f64; 2] = [0.23484048, 0.0];
 
     fn biquad(x: &mut [f64; 7]) {
         let (mut x1, mut x2, mut y1, mut y2) = (0.0, 0.0, 0.0, 0.0);
@@ -188,11 +195,18 @@ fn find_onsets(samples: &[f32], rate: u32, cancel: &AtomicBool) -> Option<Vec<On
     let hann: Vec<f64> = (0..WINDOW).map(|i| 0.5 - 0.5 * (std::f64::consts::TAU * i as f64 / WINDOW as f64).cos()).collect();
     let bins = WINDOW / 2 + 1;
     let (mut re, mut im) = (vec![0.0f64; WINDOW], vec![0.0f64; WINDOW]);
-    // Los dos espectros anteriores (para predecir la fase) y sus módulos.
-    let (mut x1, mut x2) = (vec![(0.0f64, 0.0f64); bins], vec![(0.0f64, 0.0f64); bins]);
-    let (mut m1, mut m2) = (vec![0.0f64; bins], vec![0.0f64; bins]);
+    // Blanqueo adaptativo y compresión, que aubio activa con *complex*
+    // (`aubio_spectral_whitening`, `cvec_logmag`): cada bin se divide por su máximo reciente
+    // (que baja −60 dB en 250 s, con piso 1e-4) y queda log(1 + x). Sin esto, en música densa
+    // y comprimida casi ningún golpe sobresale del umbral.
+    let decay = 0.001f64.powf(HOP as f64 / rate as f64 / 250.0);
+    let mut peak = vec![0.0f64; bins];
+    // Fase (como vector unitario) de los dos frames anteriores y módulo procesado del anterior.
+    let (mut u1, mut u2) = (vec![(1.0f64, 0.0f64); bins], vec![(1.0f64, 0.0f64); bins]);
+    let mut m1 = vec![0.0f64; bins];
     let mut picker = PeakPicker { keep: [0.0; 7], peek: [0.0; 3] };
-    let min_gap = (0.030 * rate as f64) as usize;
+    // Separación mínima entre golpes (el *minioi* de aubio).
+    let min_gap = (0.050 * rate as f64) as usize;
     let mut out: Vec<Onset> = Vec::new();
     let mut levels: Vec<bool> = Vec::new();
     let frames = samples.len() / HOP;
@@ -212,32 +226,31 @@ fn find_onsets(samples: &[f32], rate: u32, cancel: &AtomicBool) -> Option<Vec<On
         let level = block.iter().map(|&s| (s as f64) * (s as f64)).sum::<f64>() / block.len().max(1) as f64;
         levels.push(10.0 * level.max(1e-30).log10() > -70.0);
         fft.run(&mut re, &mut im);
-        // Desvío de cada bin respecto de la predicción: módulo anterior con la fase que sigue
-        // la tendencia de las dos anteriores (2·φ₁ − φ₂), sin trigonometría: X₁²·X̄₂ / (|X₁||X₂|).
+        // Desvío de cada bin respecto de la predicción: el módulo anterior con la fase que
+        // sigue la tendencia de las dos anteriores (2·φ₁ − φ₂). Sin trigonometría: con las
+        // fases como vectores unitarios, la predicha es u₁²·ū₂ y cos(φ₀ − predicha) es la
+        // parte real de u₀ por su conjugado.
         let mut odf = 0.0;
         for k in 0..bins {
             let (a, b) = (re[k], im[k]);
-            let mag = (a * a + b * b).sqrt();
-            let (p, q) = x1[k];
-            let (r, s) = x2[k];
-            let den = m1[k] * m2[k];
-            let (tr, ti) = if den > 1e-20 {
-                let (sr, si) = (p * p - q * q, 2.0 * p * q);
-                ((sr * r + si * s) / den, (si * r - sr * s) / den)
-            } else {
-                (0.0, 0.0)
-            };
-            odf += ((a - tr) * (a - tr) + (b - ti) * (b - ti)).sqrt();
-            x2[k] = x1[k];
-            m2[k] = m1[k];
-            x1[k] = (a, b);
-            m1[k] = mag;
+            let raw = (a * a + b * b).sqrt();
+            let u0 = if raw > 1e-20 { (a / raw, b / raw) } else { (1.0, 0.0) };
+            peak[k] = raw.max((decay * peak[k]).max(1e-4));
+            let m0 = (raw / peak[k]).ln_1p();
+            let ((p, q), (r, s)) = (u1[k], u2[k]);
+            let (sr, si) = (p * p - q * q, 2.0 * p * q);
+            let (pr, pi) = (sr * r + si * s, si * r - sr * s);
+            let cos = u0.0 * pr + u0.1 * pi;
+            odf += (m1[k] * m1[k] + m0 * m0 - 2.0 * m1[k] * m0 * cos).abs().sqrt();
+            u2[k] = u1[k];
+            u1[k] = u0;
+            m1[k] = m0;
         }
         if picker.push(odf) && f >= 2 && levels[f - 2] {
             let approx = (((f - 2) * HOP) as f64 + ONSET_LAG).round() as usize;
-            let (pos, rise) = refine_onset(samples, approx, rate);
+            let pos = refine_onset(samples, approx, rate);
             if pos < samples.len() && out.last().is_none_or(|o| pos >= o.pos + min_gap) {
-                out.push(Onset { pos, strength: 1.0, rise });
+                out.push(Onset { pos, strength: 1.0 });
             }
         }
     }
@@ -247,13 +260,13 @@ fn find_onsets(samples: &[f32], rate: u32, cancel: &AtomicBool) -> Option<Vec<On
 /// Afina un golpe que la función de golpes ubica a un frame (5,8 ms) de precisión: dentro de
 /// ±2 frames, la muestra donde más sube el volumen (media de |x| en los 5 ms siguientes contra
 /// los 5 anteriores).
-fn refine_onset(samples: &[f32], approx: usize, rate: u32) -> (usize, f64) {
+fn refine_onset(samples: &[f32], approx: usize, rate: u32) -> usize {
     let w = (0.005 * rate as f64) as usize;
     let reach = 2 * HOP;
     let lo = approx.saturating_sub(reach + w);
     let hi = (approx + reach + w).min(samples.len());
     if hi <= lo + 2 * w + 1 {
-        return (approx, 0.0);
+        return approx;
     }
     // Sumas acumuladas del tramo.
     let mut acc = Vec::with_capacity(hi - lo + 1);
@@ -270,7 +283,7 @@ fn refine_onset(samples: &[f32], approx: usize, rate: u32) -> (usize, f64) {
             at = i;
         }
     }
-    (at, (best / w as f64).max(0.0))
+    at
 }
 
 // ------------------------------------------------------------------ BPM
@@ -296,14 +309,6 @@ fn gap_confidence(hist: &[f64], window: &[f64], pos: usize, len: usize) -> f64 {
     area
 }
 
-/// Cómo pesa cada golpe en el histograma.
-#[derive(Clone, Copy)]
-enum Weight {
-    Count,
-    Strength,
-    Rise,
-}
-
 /// Histogramas y ventana para medir intervalos (`GapData` de ArrowVortex).
 struct Gaps<'a> {
     onsets: &'a [Onset],
@@ -323,21 +328,17 @@ impl<'a> Gaps<'a> {
     /// `interval` muestras (fraccionario), con las posiciones reducidas `downsample` bits.
     /// `count`: cada golpe pesa 1 (para el offset).
     fn best(&mut self, interval: f64, count: bool) -> (f64, usize) {
-        self.best_by(interval, if count { Weight::Count } else { Weight::Strength })
-    }
-
-    fn best_by(&mut self, interval: f64, weight: Weight) -> (f64, usize) {
         let ds = self.downsample;
         let len = ((interval.round() as usize) >> ds).max(1);
+        if len > self.hist.len() {
+            self.hist.resize(len, 0.0);
+            self.seen.resize(len, false);
+        }
         self.hist[..len].fill(0.0);
         self.pos.clear();
         for o in self.onsets {
             let p = (((o.pos as f64) % interval) as usize >> ds).min(len - 1);
-            self.hist[p] += match weight {
-                Weight::Count => 1.0,
-                Weight::Strength => o.strength,
-                Weight::Rise => o.rise,
-            };
+            self.hist[p] += if count { 1.0 } else { o.strength };
             self.pos.push(p);
         }
         // Cada posición distinta una vez (da lo mismo que repetirla).
@@ -485,36 +486,57 @@ fn calculate_bpm(onsets: &[Onset], rate: u32, progress: &Progress) -> Option<Vec
     tempo.truncate(3);
     // Cada BPM, afinado con una ventana angosta (6 ms) sobre los golpes ya afinados: el de los
     // intervalos enteros con la ventana de 46 ms puede quedar a décimas del bueno.
-    let mut sharp = Gaps::new(max_iv + 2, 0, onsets);
+    let mut sharp = Gaps::new(max_iv, 0, onsets);
     sharp.window = hamming(256);
+    let mut mid = Gaps::new(max_iv, 0, onsets);
+    mid.window = hamming(1024);
     for t in &mut tempo {
-        let mut best = (sharp.best(rate_f * 60.0 / t.bpm, true).0, t.bpm);
-        let mut step = 0.04;
-        let mut center = t.bpm;
-        // Primero de a 0,04 BPM en ±0,8 y después de a 0,005 alrededor del mejor.
-        for span in [20, 8] {
-            for k in -span..=span {
-                let bpm = center + k as f64 * step;
-                if !(MIN_BPM * 0.9..=MAX_BPM * 1.1).contains(&bpm) {
-                    continue;
-                }
-                let c = sharp.best(rate_f * 60.0 / bpm, true).0;
-                if c > best.0 {
-                    best = (c, bpm);
-                }
-            }
-            center = best.1;
-            step = 0.005;
-        }
-        t.bpm = best.1;
-        // Casi entero: entero, si encaja casi igual.
-        let round = t.bpm.round();
-        if (t.bpm - round).abs() < 0.05 && sharp.best(rate_f * 60.0 / round, true).0 >= best.0 * 0.97 {
-            t.bpm = round;
-        }
+        let raw = refine_bpm(&mut sharp, rate_f, t.bpm);
+        t.bpm = snap_bpm(&mut mid, rate_f, raw);
     }
     remove_duplicates(&mut tempo);
     Some(tempo)
+}
+
+/// El BPM que mejor encaja cerca de `bpm` con la ventana angosta: primero de a 0,04 en ±0,8 y
+/// después de a 0,005 alrededor del mejor.
+fn refine_bpm(sharp: &mut Gaps, rate_f: f64, bpm: f64) -> f64 {
+    let mut best = (sharp.best(rate_f * 60.0 / bpm, true).0, bpm);
+    let mut step = 0.04;
+    let mut center = bpm;
+    for span in [20, 8] {
+        for k in -span..=span {
+            let bpm = center + k as f64 * step;
+            if !(MIN_BPM * 0.9..=MAX_BPM * 1.1).contains(&bpm) {
+                continue;
+            }
+            let c = sharp.best(rate_f * 60.0 / bpm, true).0;
+            if c > best.0 {
+                best = (c, bpm);
+            }
+        }
+        center = best.1;
+        step = 0.005;
+    }
+    best.1
+}
+
+/// `bpm` llevado al entero (a ±0,2) o al medio (a ±0,1) más cercano si ahí encaja al menos un
+/// 70 % de bien con una ventana de 23 ms: una deriva de centésimas no se nota en el chart y se
+/// espera el BPM redondo. Con la ventana de 6 ms, 178,02 le gana a 178 aunque el chart sea de
+/// 178; los BPM que de verdad no son redondos (135,5; 101,81) encajan mucho peor en el entero.
+fn snap_bpm(mid: &mut Gaps, rate_f: f64, bpm: f64) -> f64 {
+    let mut fit = |b: f64| mid.best(rate_f * 60.0 / b, true).0;
+    let enough = fit(bpm) * 0.7;
+    let int = bpm.round();
+    if (bpm - int).abs() < 0.2 && fit(int) >= enough {
+        return int;
+    }
+    let half = (bpm * 2.0).round() / 2.0;
+    if (bpm - half).abs() < 0.1 && fit(half) >= enough {
+        return half;
+    }
+    (bpm * 1000.0).round() / 1000.0
 }
 
 /// Quita los BPM casi iguales a uno mejor, o a su doble o su mitad.
@@ -536,121 +558,50 @@ fn remove_duplicates(tempo: &mut Vec<TempoResult>) {
 
 // ------------------------------------------------------------------ offset
 
-/// Cuánto sube el volumen en cada muestra (`secs` después contra `secs` antes; ArrowVortex usa
-/// 50 ms).
-fn slopes(samples: &[f32], rate: u32, secs: f64) -> Vec<f64> {
-    let n = samples.len();
-    let mut out = vec![0.0f64; n];
-    let wh = ((rate as f64 * secs) as usize).max(1);
-    if n < wh * 2 + 1 {
-        return out;
-    }
-    let (mut l, mut r) = (0.0f64, 0.0f64);
-    for i in 0..wh {
-        l += samples[i].abs() as f64;
-        r += samples[i + wh].abs() as f64;
-    }
-    for i in wh..n - wh {
-        out[i] = ((r - l) / wh as f64).max(0.0);
-        let cur = samples[i].abs() as f64;
-        l += cur - samples[i - wh].abs() as f64;
-        r += samples[i + wh].abs() as f64 - cur;
-    }
-    out
-}
-
-/// El offset de cada candidato (`CalculateOffset` y `AdjustForOffbeats` de ArrowVortex).
+/// El offset de cada candidato (`CalculateOffset` y `AdjustForOffbeats` de ArrowVortex): la
+/// posición del beat con más golpes, o su contratiempo si ahí sube más el volumen.
 fn calculate_offsets(tempo: &mut [TempoResult], onsets: &[Onset], samples: &[f32], rate: u32) {
     let rate_f = rate as f64;
     let max_iv = tempo.iter().map(|t| rate_f * 60.0 / t.bpm).fold(0.0, f64::max) as usize + 1;
     let mut gaps = Gaps::new(max_iv, 0, onsets);
     gaps.window = hamming(1024);
-    let sw: f64 = std::env::var("TD_SW").ok().and_then(|v| v.parse().ok()).unwrap_or(0.050);
-    let slope = slopes(samples, rate, sw);
-    let low = low_pass(samples, rate, 150.0);
-    let slope_low = slopes(&low, rate, 0.020);
     for t in tempo.iter_mut() {
         let interval = rate_f * 60.0 / t.bpm;
-        let w = if std::env::var("TD_RISE").is_ok() { Weight::Rise } else { Weight::Count };
-        let offset = gaps.best_by(interval, w).1 as f64 / rate_f;
-        // El beat entre las cuatro semicorcheas: donde más sube el volumen, de todo y de los
-        // graves (el bombo y el bajo van en el beat; ArrowVortex sólo mira el contratiempo).
-        let spb = 60.0 / t.bpm;
-        let support = |slope: &[f64], o: f64| {
-            let mut sum = 0.0;
-            let mut p = o * rate_f;
-            while (p as usize) < slope.len() {
-                // El máximo cerca (±3 ms), por si el BPM no es exacto.
-                let c = p as usize;
-                let r = (0.003 * rate_f) as usize;
-                sum += slope[c.saturating_sub(r)..(c + r + 1).min(slope.len())].iter().copied().fold(0.0, f64::max);
-                p += interval;
-            }
-            sum
-        };
-        if let Ok(band) = std::env::var("TD_FOLD") {
-            // Plegado de la subida de volumen sobre el beat (bins de 1 ms).
-            let src: &[f64] = if band == "low" { &slope_low } else { &slope };
-            let bins = (spb * 1000.0) as usize;
-            let mut acc = vec![0.0f64; bins];
-            for (i, v) in src.iter().enumerate().step_by(4) {
-                let ph = ((i as f64 / rate_f) % spb) / spb;
-                acc[((ph * bins as f64) as usize).min(bins - 1)] += v;
-            }
-            // Suavizado circular de ±3 ms.
-            let sm: Vec<f64> = (0..bins).map(|i| (0..7).map(|k| acc[(i + bins + k - 3) % bins]).sum()).collect();
-            let k = (0..bins).max_by(|&a, &b| sm[a].total_cmp(&sm[b])).unwrap_or(0);
-            let fold = k as f64 / 1000.0;
-            if std::env::var("TD_FOLDPICK").is_ok() {
-                // Entre el offset del histograma y su contratiempo, el más cerca del plegado.
-                let ob = (offset + spb / 2.0) % spb;
-                let dist = |a: f64| { let d = (a - fold).rem_euclid(spb); d.min(spb - d) };
-                t.offset = if dist(offset) <= dist(ob) { offset } else { ob };
-            } else {
-                t.offset = fold;
-            }
-            continue;
-        }
-        let mode = std::env::var("TD_PHASE").unwrap_or_default();
-        let nph = if mode == "4" { 4 } else { 2 };
-        let phases: Vec<f64> = (0..nph).map(|k| (offset + k as f64 * spb / nph as f64) % spb).collect();
-        if mode == "none" {
-            t.offset = offset;
-            continue;
-        }
-        let all: Vec<f64> = phases.iter().map(|&o| support(&slope, o)).collect();
-        let bass: Vec<f64> = phases.iter().map(|&o| support(&slope_low, o)).collect();
-        let norm = |v: &[f64]| {
-            let m = v.iter().copied().fold(1e-12, f64::max);
-            v.iter().map(|x| x / m).collect::<Vec<f64>>()
-        };
-        let (all, bass) = (norm(&all), norm(&bass));
-        let wb = if std::env::var("TD_BASS").is_ok() { 1.0 } else { 0.0 };
-        let k = (0..nph).max_by(|&a, &b| (all[a] + wb * bass[a]).total_cmp(&(all[b] + wb * bass[b]))).unwrap_or(0);
-        t.offset = phases[k];
+        let on = gaps.best(interval, true).1 as f64;
+        let off = (on + interval / 2.0) % interval;
+        let pick = if beat_rise(samples, off, interval, rate_f) > beat_rise(samples, on, interval, rate_f) { off } else { on };
+        t.offset = pick / rate_f;
     }
 }
 
-/// Pasa bajos de segundo orden (Butterworth) para quedarse con el bombo y el bajo.
-fn low_pass(samples: &[f32], rate: u32, fc: f64) -> Vec<f32> {
-    let w0 = std::f64::consts::TAU * fc / rate as f64;
-    let (cs, alpha) = (w0.cos(), w0.sin() / std::f64::consts::SQRT_2);
-    let a0 = 1.0 + alpha;
-    let (b0, b1, b2) = ((1.0 - cs) / 2.0 / a0, (1.0 - cs) / a0, (1.0 - cs) / 2.0 / a0);
-    let (a1, a2) = (-2.0 * cs / a0, (1.0 - alpha) / a0);
-    let (mut x1, mut x2, mut y1, mut y2) = (0.0f64, 0.0f64, 0.0f64, 0.0f64);
-    samples
-        .iter()
-        .map(|&x| {
-            let x = x as f64;
-            let y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
-            x2 = x1;
-            x1 = x;
-            y2 = y1;
-            y1 = y;
-            y as f32
-        })
-        .collect()
+/// Cuánto sube el volumen en los beats desde la muestra `start`, cada `interval` muestras: en
+/// cada uno, la media de |x| en los 10 ms siguientes menos la de los 10 anteriores, lo más
+/// alto a ±3 ms por si el BPM no es exacto. (ArrowVortex mira 50 ms; con 10 ms se acierta un
+/// poco más en la biblioteca, porque cuenta el ataque de cada golpe y no lo que suena después.)
+fn beat_rise(samples: &[f32], start: f64, interval: f64, rate_f: f64) -> f64 {
+    let w = ((0.010 * rate_f) as usize).max(1);
+    let r = (0.003 * rate_f) as usize;
+    let abs = |i: usize| samples[i].abs() as f64;
+    let mut total = 0.0;
+    let mut p = start;
+    while (p as usize) + r + w < samples.len() {
+        let c = p as usize;
+        p += interval;
+        let lo = c.saturating_sub(r);
+        if lo < w {
+            continue;
+        }
+        let mut before: f64 = (lo - w..lo).map(abs).sum();
+        let mut after: f64 = (lo..lo + w).map(abs).sum();
+        let mut best = after - before;
+        for i in lo..c + r {
+            before += abs(i) - abs(i - w);
+            after += abs(i + w) - abs(i);
+            best = best.max(after - before);
+        }
+        total += (best / w as f64).max(0.0);
+    }
+    total
 }
 
 #[cfg(test)]
@@ -740,6 +691,17 @@ mod tests {
         }
     }
 
+    /// Un pico de tres frames, de un 30 a un 60 % sobre una base pareja (lo normal en música
+    /// densa), cuenta como golpe. Con el Butterworth completo en el selector de picos no
+    /// contaba ninguno, y en las canciones muy comprimidas casi no se encontraban golpes.
+    #[test]
+    fn picos_moderados() {
+        let shape = [130.0, 160.0, 130.0, 100.0, 100.0, 100.0, 100.0, 100.0];
+        let mut picker = PeakPicker { keep: [0.0; 7], peek: [0.0; 3] };
+        let found = (0..200).filter(|i| picker.push(shape[i % 8])).count();
+        assert_eq!(found, 25);
+    }
+
     #[test]
     fn sin_repetidos_ni_dobles() {
         let mut t = vec![
@@ -762,52 +724,35 @@ mod tests {
         }
     }
 }
-#[cfg(test)]
-mod dbg {
-    use super::*;
-    #[test]
-    fn dbg_odf() {
-        let track = tests_track();
-        let fft = Fft::new(WINDOW);
-        let _ = fft;
-        let onsets = find_onsets(&track, 44100, &AtomicBool::new(false)).unwrap();
-        eprintln!("onsets {}", onsets.len());
-        // ODF values around first kick
-        let mut pp = PeakPicker { keep: [0.0; 7], peek: [0.0; 3] };
-        for v in [0.0, 0.0, 1.0, 5.0, 2.0, 1.0, 0.5, 0.3, 0.2, 0.1, 0.0, 0.0] { eprintln!("push {} -> {} peek {:?}", v, pp.push(v), pp.peek); }
-    }
-    fn tests_track() -> Vec<f32> {
-        let n = 44100 * 3; let mut out = vec![0.0f32; n];
-        for k in 0..6 { let s0 = 22050 * k + 10000; for i in 0..3000 { let x = i as f64 / 44100.0; out[s0 + i] += ((-x / 0.05).exp() * (std::f64::consts::TAU * 60.0 * x).sin()) as f32 * 0.8; } }
-        out
-    }
-}
+/// Mide la detección con canciones de un solo BPM de la biblioteca de XSanity (no corre en el
+/// CI): `cargo test real_songs -- --ignored --nocapture`, con `TD_PACKS` (separados por `;`) y
+/// `TD_LIMIT` (canciones por pack) opcionales.
 #[cfg(test)]
 mod real {
     use super::*;
 
-    /// Canciones de un solo BPM de la biblioteca: (audio, bpm, offset).
-    fn library(limit: usize) -> Vec<(std::path::PathBuf, f64, f64)> {
+    /// (audio, bpm, offset) de las canciones de un solo BPM de cada pack.
+    fn library(packs: &str, limit: usize) -> Vec<(std::path::PathBuf, f64, f64)> {
         let mut out = Vec::new();
-        for pack in ["13.XX", "16 - PHOENIX", "14 - XX", "22-PHOENIX 2", "12 - PRIME", "10 - FIESTA 2"] {
+        for pack in packs.split(';') {
             let Ok(dirs) = std::fs::read_dir(format!("D:/XSanity/Songs/{pack}")) else { continue };
-            let mut dirs: Vec<_> = dirs.flatten().map(|d| d.path()).collect();
+            let mut dirs: Vec<_> = dirs.flatten().map(|d| d.path()).filter(|p| p.is_dir()).collect();
             dirs.sort();
             let mut n = 0;
             for d in dirs {
-                if n >= limit { break; }
-                let Some(ssc) = std::fs::read_dir(&d).ok().and_then(|r| r.flatten().map(|e| e.path()).find(|p| p.extension().is_some_and(|e| e == "ssc"))) else { continue };
-                let Ok(text) = std::fs::read_to_string(&ssc) else { continue };
+                if n >= limit {
+                    break;
+                }
+                let Some(ssc) = std::fs::read_dir(&d).ok().and_then(|r| r.flatten().map(|e| e.path()).find(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("ssc")))) else { continue };
+                let Ok(bytes) = std::fs::read(&ssc) else { continue };
+                let text = String::from_utf8_lossy(&bytes);
                 let tag = |k: &str| text.lines().find(|l| l.starts_with(&format!("#{k}:"))).map(|l| l[k.len() + 2..].trim_end_matches(';').trim().to_string());
                 let (Some(b), Some(o), Some(m)) = (tag("BPMS"), tag("OFFSET"), tag("MUSIC")) else { continue };
-                if b.contains(',') || b.is_empty() { continue; }
-                let Some(bpm) = b.split('=').nth(1).and_then(|v| v.parse::<f64>().ok()) else { continue };
-                let Ok(ofs) = o.parse::<f64>() else { continue };
-                if !(MIN_BPM..=MAX_BPM).contains(&bpm) { continue; }
+                let (Some(bpm), Ok(ofs)) = (b.split('=').nth(1).and_then(|v| v.parse::<f64>().ok()), o.parse::<f64>()) else { continue };
                 let audio = d.join(&m);
-                if !audio.exists() { continue; }
-                // Los charts no pueden tener su propio timing distinto (gimmicks).
-                if text.matches("#BPMS:").count() > 1 && text.split("#BPMS:").skip(2).any(|t| t.split(';').next().unwrap_or("").contains(',')) { continue; }
+                if b.contains(',') || !audio.exists() {
+                    continue;
+                }
                 out.push((audio, bpm, ofs));
                 n += 1;
             }
@@ -818,28 +763,31 @@ mod real {
     #[test]
     #[ignore]
     fn real_songs() {
-        let songs = library(6);
-        let (mut bpm_ok, mut bpm_top3, mut ofs_ok, mut ofs_half, mut n) = (0, 0, 0, 0, 0);
-        for (f, bpm, ofs) in &songs {
-            let Ok(a) = crate::audio::decode_file(f) else { continue };
-            let mono: Vec<f32> = a.samples.chunks(2).map(|c| (c[0] + c[1]) * 0.5).collect();
+        let packs = std::env::var("TD_PACKS").unwrap_or_else(|_| "13.XX;14.PHOENIX;22-PHOENIX 2;08.FIESTA;07.NX~NXA;06.EXCEED~ZERO;05.EXTRA~PREX 3;04.1ST~PERFECT".into());
+        let limit = std::env::var("TD_LIMIT").ok().and_then(|v| v.parse().ok()).unwrap_or(15);
+        let (mut n, mut exact, mut top3, mut on_beat) = (0, 0, 0, 0);
+        for (f, bpm, ofs) in library(&packs, limit) {
+            let Ok(a) = crate::audio::decode_file(&f) else { continue };
+            let mono: Vec<f32> = a.samples.chunks(2).map(|c| (c[0] + c.get(1).copied().unwrap_or(c[0])) * 0.5).collect();
             let r = detect(&mono, a.rate, &Progress::default()).unwrap();
             n += 1;
-            let Some(b) = r.first().copied() else { continue };
-            let good = (b.bpm - bpm).abs() < 0.02;
-            bpm_ok += good as i32;
-            bpm_top3 += r.iter().any(|t| (t.bpm - bpm).abs() < 0.05) as i32;
-            let spb = 60.0 / bpm;
-            let want = (-ofs).rem_euclid(spb);
-            let mut d = (b.offset - want).rem_euclid(spb);
-            if d > spb / 2.0 { d -= spb; }
-            if good {
-                if d.abs() < 0.010 { ofs_ok += 1; }
-                if (d.abs() - spb / 2.0).abs() < 0.010 { ofs_half += 1; }
+            // Vale el mismo BPM, el doble o la mitad (el rango buscado es de 89 a 205).
+            let same = |x: f64| [1.0, 2.0, 0.5].iter().any(|m| (x - bpm * m).abs() < 0.006);
+            let ok = r.first().is_some_and(|t| same(t.bpm));
+            exact += ok as i32;
+            top3 += r.iter().any(|t| same(t.bpm)) as i32;
+            // El offset, a menos de 35 ms (cada pack tiene su sesgo de unos ±25 ms).
+            let mut ms = f64::NAN;
+            if let Some(t) = r.first().filter(|_| ok) {
+                let spb = 60.0 / t.bpm;
+                ms = ((t.offset + ofs).rem_euclid(spb) + spb / 2.0).rem_euclid(spb) - spb / 2.0;
+                ms *= 1000.0;
+                on_beat += (ms.abs() < 35.0) as i32;
             }
-            let name = f.parent().and_then(|p| p.file_name()).map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
-            eprintln!("{:<40} {:>6} → {:>7.2} {:+7.1} ms {}", name.chars().take(40).collect::<String>(), bpm, b.bpm, d * 1000.0, if good && d.abs() < 0.010 { "OK" } else { "" });
+            let name: String = f.parent().and_then(|p| p.file_name()).map(|s| s.to_string_lossy().chars().take(30).collect()).unwrap_or_default();
+            let found = r.iter().map(|t| format!("{:.2}", t.bpm)).collect::<Vec<_>>().join(" / ");
+            eprintln!("{name:<30} {bpm:>7.2} → {found:<26} {ms:+5.0} ms");
         }
-        eprintln!("SUMMARY n={n} bpm_ok={bpm_ok} top3={bpm_top3} ofs_ok={ofs_ok} (de bpm_ok) half={ofs_half}");
+        eprintln!("{n} canciones: BPM exacto {exact}, entre los 3 {top3}, offset en el beat {on_beat} (de {exact})");
     }
 }

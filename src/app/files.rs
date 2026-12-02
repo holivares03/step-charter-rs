@@ -340,6 +340,7 @@ impl App {
                 }
                 Loaded::UpdateChecked(r) => self.on_update_checked(r),
                 Loaded::UpdateInstalled(r) => self.on_update_installed(r),
+                Loaded::Tempo(id, r) => self.on_detected(id, r),
                 _ => {}
             }
         }

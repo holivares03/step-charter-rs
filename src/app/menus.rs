@@ -319,6 +319,14 @@ impl App {
                         ui.close_menu();
                         self.show_labels = true;
                     }
+                    if ui
+                        .add_enabled(self.song.is_some(), egui::Button::new("Detectar BPM y offset…"))
+                        .on_hover_text("Busca el BPM y el offset en la música, como el Find BPM de ArrowVortex: de toda la canción o, con selección, de ese tramo")
+                        .clicked()
+                    {
+                        ui.close_menu();
+                        self.show_detect = true;
+                    }
                     ui.menu_button("Ancla de la edición de tempo", |ui| {
                         for a in visual_sync::Anchor::ALL {
                             if ui.radio(self.tempo_anchor == a, a.name()).clicked() {
