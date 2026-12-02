@@ -66,6 +66,8 @@ impl App {
         self.preview_stop = None;
         self.loop_rows = None;
         self.sync_mode = false;
+        self.visual_sync = None;
+        self.tempo_row_pin = None;
         self.audio_status.clear();
         self.load_gen += 1;
     }

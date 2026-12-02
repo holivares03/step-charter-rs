@@ -43,6 +43,7 @@ mod skins_import;
 mod tempo;
 mod theme;
 mod updates;
+mod visual_sync;
 mod waveform_ui;
 
 use input::{DragSel, HeldKeys};
@@ -405,6 +406,16 @@ pub struct App {
     /// Abrir el editor junto a la caja de tempo al seleccionar una sola (el *Selection Tempo
     /// Editor* de ArrowVortex; se guarda).
     tempo_box_auto: bool,
+    /// Ancla de la edición de tempo y del visual sync (*Tempo → Ancla…*, ver `visual_sync`).
+    tempo_anchor: visual_sync::Anchor,
+    sync_anchor: visual_sync::Anchor,
+    /// Visual sync en curso (mientras se mantiene B).
+    visual_sync: Option<visual_sync::VisualSync>,
+    /// El editor de tempo quedó en esta fila (la del mouse, con Ctrl+Alt+Q…P); `None` = sigue
+    /// al cursor.
+    tempo_row_pin: Option<i32>,
+    /// Tipo que el editor de tempo deja listo para escribir (una vez).
+    tempo_focus: Option<SegKind>,
     /// Tamaño de la interfaz aplicado a egui (se vuelve a aplicar cuando `view.ui_scale` cambia).
     applied_ui_scale: f32,
     /// Tema aplicado a egui (se vuelve a aplicar cuando cambia el tema o sus colores).
@@ -538,6 +549,9 @@ impl App {
         let autosave_min = cc.storage.and_then(|st| eframe::get_value::<u32>(st, "autosave_min")).unwrap_or(AUTOSAVE_DEFAULT_MIN);
         let update_check = cc.storage.and_then(|st| eframe::get_value::<bool>(st, "update_check")).unwrap_or(true);
         let tempo_box_auto = cc.storage.and_then(|st| eframe::get_value::<bool>(st, "tempo_box_editor")).unwrap_or(true);
+        let tempo_anchor = cc.storage.and_then(|st| eframe::get_value::<visual_sync::Anchor>(st, "tempo_anchor")).unwrap_or(visual_sync::Anchor::Receptors);
+        // Como en ArrowVortex, el visual sync toma la línea del mouse.
+        let sync_anchor = cc.storage.and_then(|st| eframe::get_value::<visual_sync::Anchor>(st, "sync_anchor")).unwrap_or(visual_sync::Anchor::Mouse);
         let pinned: HashSet<String> = cc.storage.and_then(|st| eframe::get_value::<Vec<String>>(st, "pinned_windows")).unwrap_or_default().into_iter().collect();
         let exe_path = std::env::current_exe().ok();
         if let Some(exe) = &exe_path {
@@ -647,6 +661,11 @@ impl App {
             exe_path,
             restart_on_exit: false,
             tempo_box_auto,
+            tempo_anchor,
+            sync_anchor,
+            visual_sync: None,
+            tempo_row_pin: None,
+            tempo_focus: None,
             pinned,
             applied_ui_scale: 0.0,
             applied_theme: None,
@@ -1311,6 +1330,7 @@ impl App {
         if self.confirm.is_none() {
             self.handle_input(ctx);
         }
+        self.tick_visual_sync(ctx);
         self.run_pending(ctx);
         self.autosave_tick(ctx);
 
@@ -1590,6 +1610,8 @@ impl eframe::App for App {
         eframe::set_value(storage, "autosave_min", &self.autosave_min);
         eframe::set_value(storage, "update_check", &self.update_check);
         eframe::set_value(storage, "tempo_box_editor", &self.tempo_box_auto);
+        eframe::set_value(storage, "tempo_anchor", &self.tempo_anchor);
+        eframe::set_value(storage, "sync_anchor", &self.sync_anchor);
         let mut pinned: Vec<&String> = self.pinned.iter().collect();
         pinned.sort();
         eframe::set_value(storage, "pinned_windows", &pinned);

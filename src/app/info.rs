@@ -153,6 +153,8 @@ impl App {
                         ("Ctrl+O / Ctrl+S / Ctrl+Shift+S", "Abrir / Guardar / Guardar como"),
                         ("Espacio", "Reproducir / pausa"),
                         ("L", "Repetir en bucle la selección (sin selección, el compás del cursor); otra vez L lo quita"),
+                        ("B (mantener) / Alt+B", "Visual sync (vista por tiempo): mover con el mouse la línea del ancla hasta el golpe; B no corre lo demás, Alt+B sí"),
+                        ("Ctrl+Alt+Q…P / Ctrl+Alt+L", "Editor de tempo en la fila del ancla: Q BPM, W stop, E delay, R warp, T compás, Y ticks, U combo, I speed, O scroll, P fake, L label"),
                         ("↑ ↓ / rueda del mouse", "Mover el cursor según el snap"),
                         ("← →", "Cambiar snap (sin snap, 1/4 … 1/16, 1/20, 1/24 … 1/192 y el personalizado de Vista → Snap)"),
                         ("Re Pág / Av Pág", "Compás anterior / siguiente"),
