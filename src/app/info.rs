@@ -152,6 +152,7 @@ impl App {
                     for (k, d) in [
                         ("Ctrl+O / Ctrl+S / Ctrl+Shift+S", "Abrir / Guardar / Guardar como"),
                         ("Espacio", "Reproducir / pausa"),
+                        ("L", "Repetir en bucle la selección (sin selección, el compás del cursor); otra vez L lo quita"),
                         ("↑ ↓ / rueda del mouse", "Mover el cursor según el snap"),
                         ("← →", "Cambiar snap (sin snap, 1/4 … 1/16, 1/20, 1/24 … 1/192 y el personalizado de Vista → Snap)"),
                         ("Re Pág / Av Pág", "Compás anterior / siguiente"),

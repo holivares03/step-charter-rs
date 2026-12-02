@@ -279,6 +279,8 @@ pub struct FieldInput<'a> {
     pub view_player: u8,
     /// Celdas (fila, columna) de notas que chocan entre jugadores, ordenadas: se marcan en rojo.
     pub collisions: &'a [(i32, u8)],
+    /// Región que se repite en bucle (filas de inicio y fin).
+    pub loop_rows: Option<(i32, i32)>,
 }
 
 /// Caja de un cambio de tempo dibujada a un lado del notefield.
@@ -567,6 +569,11 @@ pub fn draw(painter: &Painter, rect: Rect, inp: &FieldInput) -> Layout {
     // --- Zonas de gimmicks ------------------------------------------------------
     if view.show_gimmick_zones {
         draw_gimmick_zones(painter, &lay, table, inp.timing, row_min, row_max);
+    }
+
+    // --- Bucle (Audio → Repetir en bucle) ---------------------------------------
+    if let Some((r0, r1)) = inp.loop_rows {
+        draw_loop(painter, &lay, table, r0, r1, &small_font);
     }
 
     // --- Región seleccionada (Tab, Shift+clic, Ctrl+A...) ----------------------
@@ -884,6 +891,39 @@ fn draw_head(painter: &Painter, skin: Option<&Noteskin>, ext: Option<&ExternalSk
             }
         }
     }
+}
+
+/// Color de la región en bucle (notefield, minimapa y barra de estado).
+pub const LOOP_COLOR: Color32 = Color32::from_rgb(110, 230, 140);
+
+/// Región en bucle: una barra a cada lado de las columnas (sobre el fondo negro, así se ve
+/// aunque el waveform sea verde), una línea en el inicio y otra en el fin, una franja tenue
+/// sobre las columnas y «Bucle» junto al inicio.
+fn draw_loop(painter: &Painter, lay: &Layout, table: &TimingTable, r0: i32, r1: i32, font: &FontId) {
+    const GAP: f32 = 4.0;
+    const BAR: f32 = 4.0;
+    let (y0, y1) = (lay.y_of_row(table, r0), lay.y_of_row(table, r1));
+    let (top, bot) = (y0.min(y1), y0.max(y1));
+    if bot < lay.rect.top() || top > lay.rect.bottom() {
+        return;
+    }
+    let (vis_top, vis_bot) = (top.max(lay.rect.top() - 2.0), bot.min(lay.rect.bottom() + 2.0));
+    let (x0, x1) = (lay.left, lay.right());
+    painter.rect_filled(Rect::from_min_max(pos2(x0, vis_top), pos2(x1, vis_bot)), 0.0, with_alpha(LOOP_COLOR, 0.08));
+    for x in [x0 - GAP - BAR, x1 + GAP] {
+        painter.rect_filled(Rect::from_min_max(pos2(x, vis_top), pos2(x + BAR, vis_bot)), 0.0, LOOP_COLOR);
+    }
+    let stroke = Stroke::new(2.0f32, LOOP_COLOR);
+    for y in [y0, y1] {
+        painter.line_segment([pos2(x0 - GAP - BAR, y), pos2(x1 + GAP + BAR, y)], stroke);
+    }
+    // Dentro de la franja, pegado a la línea del inicio (debajo, o encima con la vista
+    // invertida), con fondo oscuro para leerse sobre el waveform. Las notas van encima.
+    let galley = painter.layout_no_wrap("Bucle".to_string(), font.clone(), LOOP_COLOR);
+    let (pos, align) = if y1 >= y0 { (pos2(x0 + 4.0, y0 + 3.0), Align2::LEFT_TOP) } else { (pos2(x0 + 4.0, y0 - 3.0), Align2::LEFT_BOTTOM) };
+    let r = align.anchor_size(pos, galley.size() + vec2(8.0, 2.0));
+    painter.rect_filled(r, 3.0, with_alpha(Color32::from_rgb(20, 20, 24), 0.85));
+    painter.galley(r.min + vec2(4.0, 1.0), galley, LOOP_COLOR);
 }
 
 pub const WARP_COLOR: Color32 = Color32::from_rgb(200, 110, 240);

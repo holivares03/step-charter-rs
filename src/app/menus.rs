@@ -3,7 +3,7 @@
 use egui::RichText;
 
 use super::{App, Pending, AUTOSAVE_CHOICES, CUSTOM_SNAP, DEFAULT_SNAP, NO_SNAP, SNAPS};
-use super::{appearance, theme};
+use super::{appearance, looping, theme};
 use super::tempo::TempoTool;
 use crate::audio;
 use crate::edit::{self, Convert, SegKind};
@@ -551,6 +551,19 @@ impl App {
                         ui.close_menu();
                         self.toggle_play();
                     }
+                    let loop_text = match (self.loop_rows, self.loop_candidate().2) {
+                        (Some(_), _) => "Quitar el bucle",
+                        (None, true) => "Repetir la selección en bucle",
+                        (None, false) => "Repetir el compás en bucle",
+                    };
+                    if ui.add_enabled(self.song.is_some(), egui::Button::new(loop_text).shortcut_text("L")).on_hover_text(looping::LOOP_HELP).clicked() {
+                        ui.close_menu();
+                        self.toggle_loop();
+                    }
+                    if let Some((r0, r1)) = self.loop_rows {
+                        ui.weak(format!("En bucle: {}", looping::loop_label(r0, r1)));
+                    }
+                    ui.separator();
                     let (mut b, mut n) = self.audio.ticks_enabled();
                     let (b0, n0) = (b, n);
                     ui.checkbox(&mut b, "Tick de beat (F3)");

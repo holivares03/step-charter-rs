@@ -62,6 +62,7 @@ impl App {
         self.new_chart = None;
         self.confirm_delete_chart = None;
         self.preview_stop = None;
+        self.loop_rows = None;
         self.audio_status.clear();
         self.load_gen += 1;
     }

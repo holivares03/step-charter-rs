@@ -191,6 +191,7 @@ impl App {
             on!(ctrl_shift, Key::Z, |a: &mut App| a.undo_redo(false));
             on!(ctrl, Key::Y, |a: &mut App| a.undo_redo(false));
             on!(none, Key::Space, |a: &mut App| a.toggle_play());
+            on!(none, Key::L, |a: &mut App| a.toggle_loop());
             on!(none, Key::ArrowUp, |a: &mut App| a.move_snap(-1));
             on!(none, Key::ArrowDown, |a: &mut App| a.move_snap(1));
             on!(ctrl, Key::ArrowUp, |a: &mut App| a.jump_to_stream(true));

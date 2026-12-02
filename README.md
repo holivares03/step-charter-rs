@@ -46,7 +46,8 @@ escrito en Rust y **basado profundamente en [ArrowVortex](https://github.com/uvc
   `Songs`). En co-op, cada jugador usa el noteskin de `#PRELOADNOTESKIN`. Notas, holds y
   receptores se animan con el beat.
 - **Audio**: mp3/ogg/wav/flac, reproducción sincronizada, velocidad, volumen, silenciar la
-  música (M) y ticks de beat y de notas con ajuste de latencia.
+  música (M), ticks de beat y de notas con ajuste de latencia, y repetir en bucle la selección
+  o el compás del cursor (L) para afinar la sincronía.
 - **Edición**: poner y quitar notas con 1..0 (si mantienes la tecla y mueves el cursor se
   crea un hold; con Shift, un roll), minas con Alt, jugador activo en co-op (`/`),
   deshacer/rehacer, selección por región (Tab, mouse, Ctrl+A) y por tipo de nota
@@ -159,6 +160,7 @@ ventana.
 | F3 / F4 | Tick de beat / tick de notas |
 | Shift+↑↓ / Shift+←→ | Volumen / velocidad |
 | M | Silenciar la música (los ticks siguen sonando) |
+| L | Repetir en bucle la selección (sin selección, el compás del cursor); otra vez L lo quita |
 | Shift+V / Shift+G / Shift+R | Vista por tiempo o filas / vista de juego (SCROLLS + SPEEDS) / reverse |
 | Shift+M | Mostrar / ocultar el minimapa |
 
