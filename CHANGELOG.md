@@ -118,6 +118,12 @@ Todos los cambios importantes de Step Charter. El formato sigue
   editan el offset y el BPM inicial. El panel izquierdo sigue diciendo si el chart tiene timing
   propio.
 
+### Arreglado
+- Panel izquierdo: un nombre de audio largo (o un artista, crédito o autor largo) lo
+  ensanchaba más allá de su mínimo y su ancho oscilaba en cada cuadro, sin poder angostarlo.
+  Ahora esas filas van en una línea y, si no caben, se cortan con «…» (al pasar el mouse se ven
+  enteras).
+
 ## [0.6.0] - 2026-12-01
 
 Edición para pump: pegar sin borrar (*Insert Paste*), cursor sin snap, recuantizar al snap sin
