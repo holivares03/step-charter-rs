@@ -81,6 +81,10 @@ Todos los cambios importantes de Step Charter. El formato sigue
   las notas (Ctrl + / Ctrl −). `--interfaz N` abre con la interfaz al N %.
 
 ### Cambiado
+- El panel izquierdo tiene un ancho máximo: al ensancharlo se detiene donde el notefield (con
+  dos columnas de margen a cada lado, para los diamantes del snap y las cajas de tempo más
+  cercanas) sigue a la vista junto al minimapa. El máximo sigue al chart (single o double), a
+  la escala de las notas y al tamaño de la ventana.
 - Panel izquierdo: la duración y la frecuencia del audio van en su propia fila, *Duración*,
   debajo de *Audio* (que queda sólo con el nombre del archivo). Mientras carga dice
   «Cargando…».

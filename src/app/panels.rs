@@ -34,6 +34,18 @@ pub(super) const SIDE_MIN_W: f32 = 96.0;
 pub(super) const MINIMAP_MIN_W: f32 = 60.0;
 const MINIMAP_MAX_W: f32 = 280.0;
 
+/// Columnas de margen que el panel izquierdo deja a cada lado del notefield cuando está en su
+/// ancho máximo: ahí van los diamantes del snap y las cajas de tempo más cercanas.
+const SIDE_MAX_MARGIN_COLS: f32 = 2.0;
+
+/// Ancho máximo del panel izquierdo: el que deja a la vista el notefield (con
+/// `SIDE_MAX_MARGIN_COLS` columnas a cada lado) junto al minimapa. Nunca menos que el mínimo. El
+/// notefield es el del cuadro anterior: si cambia (otro chart, la escala de las notas), egui
+/// angosta el panel en el cuadro siguiente.
+fn side_max_width(screen_w: f32, minimap_w: f32, field_w: f32, col_w: f32, min_w: f32) -> f32 {
+    (screen_w - minimap_w - field_w - 2.0 * SIDE_MAX_MARGIN_COLS * col_w).max(min_w)
+}
+
 /// Fila de botones del panel izquierdo: va en una sola línea y anota su ancho en `need`, que
 /// pasa a ser el ancho mínimo del panel.
 fn button_row<R>(ui: &mut egui::Ui, need: &mut f32, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
@@ -87,7 +99,12 @@ impl App {
         if self.side_stick {
             forget_width(ctx, id);
         }
-        let panel = egui::SidePanel::left(id).resizable(true).default_width(min_w).min_width(min_w).show(ctx, |ui| {
+        // Sin canción no hay notefield que tapar.
+        let max_w = match self.layout.as_ref().filter(|_| self.song.is_some()) {
+            Some(l) => side_max_width(ctx.screen_rect().width(), self.minimap_w, l.field_width(), l.col_w, min_w),
+            None => f32::INFINITY,
+        };
+        let panel = egui::SidePanel::left(id).resizable(true).default_width(min_w).width_range(min_w..=max_w).show(ctx, |ui| {
             egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
                 let Some(song) = self.song.as_ref() else {
                     ui.add_space(8.0);
@@ -520,6 +537,7 @@ impl App {
     /// Minimapa a la derecha: todo el chart, recuadro de la vista y navegación con el mouse.
     pub(super) fn minimap_panel(&mut self, ctx: &egui::Context) {
         if !self.view.show_minimap || self.song.is_none() {
+            self.minimap_w = 0.0;
             return;
         }
         // El panel no se angosta más que el minimapa completo (carriles a su ancho normal) ni que
@@ -678,6 +696,7 @@ impl App {
         let extra = (panel.response.rect.width() - inner_w).max(0.0);
         self.minimap_min_w = (need + extra).ceil().max(MINIMAP_MIN_W);
         self.minimap_stick = stuck_to_min(panel.response.rect.width(), min_w);
+        self.minimap_w = panel.response.rect.width();
     }
 
     pub(super) fn central(&mut self, ctx: &egui::Context) {
@@ -750,5 +769,18 @@ impl App {
                 ctx.request_repaint_after(std::time::Duration::from_millis(250));
             }
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn maximo_del_panel_izquierdo() {
+        // 1920 px, minimapa de 100, single de 5 columnas de 60: quedan 300 + 4 · 60 = 540.
+        assert_eq!(side_max_width(1920.0, 100.0, 300.0, 60.0, 342.0), 1280.0);
+        // Ventana chica: nunca menos que el mínimo.
+        assert_eq!(side_max_width(800.0, 100.0, 600.0, 60.0, 342.0), 342.0);
     }
 }

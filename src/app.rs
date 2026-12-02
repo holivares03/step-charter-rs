@@ -459,6 +459,9 @@ pub struct App {
     minimap_stick: bool,
     /// Ancho de las pestañas *Notas / Densidad* (del cuadro anterior), para centrarlas.
     minimap_tabs_w: f32,
+    /// Ancho del panel del minimapa en el cuadro anterior (0 si no se ve), para el máximo del
+    /// panel izquierdo (ver `panels::side_max_width`).
+    minimap_w: f32,
 }
 
 fn setup_fonts(ctx: &egui::Context) {
@@ -694,6 +697,7 @@ impl App {
             side_stick: true,
             minimap_stick: true,
             minimap_tabs_w: 0.0,
+            minimap_w: 0.0,
         };
         if let Some(e) = autosave_error {
             app.msg(e);
