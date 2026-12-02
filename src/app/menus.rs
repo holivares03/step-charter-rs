@@ -308,6 +308,17 @@ impl App {
                     }
                     ui.checkbox(&mut self.tempo_box_auto, "Abrir el editor al seleccionar una caja de tempo")
                         .on_hover_text("Al seleccionar una sola caja (BPM, stop, scroll…) se abre a su lado su editor, como el Selection Tempo Editor de ArrowVortex. Desactivado, la caja se edita en el editor de tempo (Shift+T).");
+                    let has_charts = self.song.as_ref().is_some_and(|s| !s.charts.is_empty());
+                    let mut sync = self.in_sync_mode();
+                    let sync_tip = "Cierra el chart para sincronizar sólo con la música: sin notas, con el waveform, los beats y el tempo de la canción (el Sync mode de ArrowVortex). Los cambios de tempo van a la canción. Elegir un chart vuelve a él.";
+                    if ui.add_enabled(has_charts, egui::Checkbox::new(&mut sync, "Modo sincronía (sin chart)")).on_hover_text(sync_tip).on_disabled_hover_text("La canción no tiene charts: ya estás en modo sincronía").changed() {
+                        ui.close_menu();
+                        self.set_sync_mode(sync);
+                    }
+                    if ui.add_enabled(self.song.is_some(), egui::Button::new("Lista de labels…")).on_hover_text("Los labels del timing: ir a cada uno, escribir el del cursor y copiarlos").clicked() {
+                        ui.close_menu();
+                        self.show_labels = true;
+                    }
                     ui.separator();
                     let has_sel = self.selection.is_some();
                     let mut tool: Option<TempoTool> = None;

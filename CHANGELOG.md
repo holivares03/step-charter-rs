@@ -7,6 +7,14 @@ Todos los cambios importantes de Step Charter. El formato sigue
 ## [Sin publicar]
 
 ### Agregado
+- *Tempo → Lista de labels…*, como el *Labels* de ArrowVortex: el label del cursor (escribirlo
+  lo crea o lo cambia, borrarlo lo quita), la lista de labels con su posición en tiempo, beat
+  o fila (un clic lleva a cada uno) y *Copiar* («posición: texto», uno por línea).
+- *Tempo → Modo sincronía (sin chart)*, el *Sync mode* de ArrowVortex: cierra el chart para
+  sincronizar sólo con la música, sin notas, con el waveform, los beats (y su tick) y el tempo
+  de la canción. El editor de tempo, las cajas y las herramientas cambian el timing de la
+  canción (el que usan los charts sin timing propio), e insertar o borrar beats va a la canción
+  y a todos los charts. Elegir un chart (o *Volver a…* en el panel izquierdo) vuelve a él.
 - *Vista → Ajustes del waveform* (el botón *Ajustes…* junto a *Mostrar waveform*), como el
   *Waveform settings* de ArrowVortex: presets *Vortex* y *DDReam* de ArrowVortex y el de Step
   Charter, colores de fondo (las columnas del notefield), onda y filtro, con transparencia;
@@ -49,6 +57,8 @@ Todos los cambios importantes de Step Charter. El formato sigue
   las notas (Ctrl + / Ctrl −). `--interfaz N` abre con la interfaz al N %.
 
 ### Cambiado
+- Una canción sin charts muestra el notefield en modo sincronía (antes, sólo un aviso): se
+  puede sincronizar con el waveform y los beats antes de crear el primer chart.
 - El waveform, al acercarse, usa el audio mismo, así se ven los golpes con más detalle, y se
   dibuja de a un píxel (antes, de a dos). Sigue siendo uno solo al centro (ArrowVortex dibuja
   uno por canal).

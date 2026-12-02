@@ -121,13 +121,12 @@ impl App {
         if self.audio.is_playing() {
             return;
         }
-        let idx = self.chart_idx;
         let cursor = self.cursor_row();
         let sel = self.selection.clone();
         if tool == TempoTool::CopyTempo {
             let Some(sel) = self.need_selection() else { return };
-            let Some(song) = self.song.as_ref() else { return };
-            let clip = edit::copy_tempo(song.chart_timing(idx), sel.r0, sel.r1);
+            let Some(td) = self.timing() else { return };
+            let clip = edit::copy_tempo(td, sel.r0, sel.r1);
             if clip.segs.is_empty() {
                 self.msg("No hay cambios de tempo en la selección.");
             } else {
@@ -247,6 +246,10 @@ impl App {
     /// llega a los demás. El offset y el BPM inicial de la canción se editan en el panel
     /// izquierdo (`set_song_offset`, `set_song_bpm`).
     pub(super) fn edit_timing_mut(&mut self) -> Option<&mut TimingData> {
+        // En modo sincronía (o sin charts) se edita el de la canción.
+        if self.in_sync_mode() {
+            return self.song.as_mut().map(|s| &mut s.timing);
+        }
         let idx = self.chart_idx;
         self.song.as_mut()?.own_timing_mut(idx)
     }
@@ -391,12 +394,17 @@ impl App {
                         ui.label("Abre un simfile primero.");
                         return;
                     };
-                    let Some(chart) = song.charts.get(self.chart_idx) else {
-                        ui.label("Esta canción no tiene charts.");
-                        return;
-                    };
-                    let td = song.chart_timing(self.chart_idx);
-                    ui.label(RichText::new(format!("Gimmicks y cambios de tempo de {}", chart.display_name())).strong());
+                    let sync = self.in_sync_mode();
+                    let td = if sync { &song.timing } else { song.chart_timing(self.chart_idx) };
+                    match song.charts.get(self.chart_idx).filter(|_| !sync) {
+                        Some(chart) => {
+                            ui.label(RichText::new(format!("Gimmicks y cambios de tempo de {}", chart.display_name())).strong());
+                        }
+                        None => {
+                            ui.label(RichText::new("Tempo de la canción (modo sincronía)").strong());
+                            ui.weak("Los cambios van al timing de la canción, el que usan los charts sin timing propio.");
+                        }
+                    }
                     ui.separator();
 
                     ui.label(format!("En el cursor: beat {:.3}  (fila {})", row_to_beat(row), row));
@@ -441,15 +449,21 @@ impl App {
                     ui.label(RichText::new("Insertar o borrar beats en el cursor").strong());
                     ui.horizontal(|ui| {
                         ui.add(egui::DragValue::new(&mut ins_beats).speed(0.25).range(0.0..=10000.0).max_decimals(3).suffix(" beats"));
-                        egui::ComboBox::from_id_salt("insert_target")
-                            .selected_text(if ins_all { "Todos los charts" } else { "Este chart" })
-                            .show_ui(ui, |ui| {
-                                ui.selectable_value(&mut ins_all, false, "Este chart");
-                                ui.selectable_value(&mut ins_all, true, "Todos los charts");
-                            })
-                            .response
-                            .on_hover_text("A qué notas y cambios de tempo se aplica");
+                        if sync {
+                            // Sin chart abierto, va a la canción y a todos los charts.
+                            ui.weak("en la canción y todos los charts");
+                        } else {
+                            egui::ComboBox::from_id_salt("insert_target")
+                                .selected_text(if ins_all { "Todos los charts" } else { "Este chart" })
+                                .show_ui(ui, |ui| {
+                                    ui.selectable_value(&mut ins_all, false, "Este chart");
+                                    ui.selectable_value(&mut ins_all, true, "Todos los charts");
+                                })
+                                .response
+                                .on_hover_text("A qué notas y cambios de tempo se aplica");
+                        }
                     });
+                    let ins_target = ins_all || sync;
                     let ins_rows = (ins_beats * ROWS_PER_BEAT as f64).round() as i32;
                     ui.horizontal(|ui| {
                         if ui
@@ -457,14 +471,14 @@ impl App {
                             .on_hover_text("Desplaza hacia abajo las notas y los cambios de tempo desde el cursor")
                             .clicked()
                         {
-                            actions.push(TempoAction::InsertRows(ins_rows, ins_all));
+                            actions.push(TempoAction::InsertRows(ins_rows, ins_target));
                         }
                         if ui
                             .add_enabled(ins_rows > 0, egui::Button::new("Borrar"))
                             .on_hover_text("Elimina las notas y los cambios de tempo de esa zona y sube lo que viene después")
                             .clicked()
                         {
-                            actions.push(TempoAction::InsertRows(-ins_rows, ins_all));
+                            actions.push(TempoAction::InsertRows(-ins_rows, ins_target));
                         }
                     });
                     ui.separator();

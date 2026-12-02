@@ -38,9 +38,8 @@ impl App {
             },
         };
         let (sel, n) = {
-            let Some(song) = self.song.as_ref() else { return };
-            let Some(chart) = song.charts.get(self.chart_idx) else { return };
-            let filter = make(chart, song.chart_timing(self.chart_idx));
+            let (Some(chart), Some(td)) = (self.chart(), self.timing()) else { return };
+            let filter = make(chart, td);
             let sel = region.with_filter(filter);
             let n = edit::count_selected(&chart.notes, &sel);
             (sel, n)
