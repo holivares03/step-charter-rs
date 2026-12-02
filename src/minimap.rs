@@ -9,7 +9,7 @@
 use egui::{pos2, Align2, Color32, FontId, Mesh, Painter, Rect, Stroke};
 
 use crate::edit::SegKind;
-use crate::notefield::{scroll_color, seg_color, segment_labels, speed_end_row, with_alpha, DELAY_COLOR, FAKE_COLOR, LOOP_COLOR, SPEED_COLOR, STOP_COLOR, WARP_COLOR};
+use crate::notefield::{scroll_color, seg_color, segment_labels, speed_end_row, with_alpha, DELAY_COLOR, FAKE_COLOR, LOOP_COLOR, PREVIEW_COLOR, SPEED_COLOR, STOP_COLOR, WARP_COLOR};
 use crate::noteskin;
 use crate::simfile::notes::NoteKind;
 use crate::simfile::style::{Arrow, PlayerMode};
@@ -65,6 +65,8 @@ pub struct MinimapInput<'a> {
     pub tempo_marks: bool,
     /// Región que se repite en bucle (filas de inicio y fin).
     pub loop_rows: Option<(i32, i32)>,
+    /// Preview de la música (`#SAMPLESTART` / `#SAMPLELENGTH`), en segundos.
+    pub preview: Option<(f64, f64)>,
 }
 
 /// Conversión entre posiciones del eje y coordenadas y del minimapa.
@@ -240,6 +242,17 @@ pub fn draw(painter: &Painter, rect: Rect, inp: &MinimapInput) -> MinimapMap {
         let (y0, y1) = (map.y_of(axis(inp, r0)), map.y_of(axis(inp, r1)));
         let r = Rect::from_min_max(pos2(inner.left(), y0.min(y1) - 1.0), pos2(inner.right(), y0.max(y1) + 1.0));
         painter.rect_filled(r, 0.0, Color32::from_rgba_unmultiplied(70, 130, 255, 60));
+    }
+
+    // Preview de la canción: franja rosada con sus bordes a todo el ancho (debajo del bucle).
+    if let Some((t0, t1)) = inp.preview {
+        let p = |t: f64| if inp.time_axis { t } else { inp.table.beat_at_time(t) };
+        let (y0, y1) = (map.y_of(p(t0)), map.y_of(p(t1)));
+        let r = Rect::from_min_max(pos2(inner.left(), y0.min(y1)), pos2(inner.right(), y0.max(y1)));
+        painter.rect_filled(r, 0.0, with_alpha(PREVIEW_COLOR, 0.14));
+        for y in [y0, y1] {
+            painter.line_segment([pos2(rect.left(), y), pos2(rect.right(), y)], Stroke::new(1.0f32, with_alpha(PREVIEW_COLOR, 0.8)));
+        }
     }
 
     // Región en bucle: franja verde con sus bordes a todo el ancho.
@@ -660,6 +673,7 @@ mod tests {
             timing: &td,
             tempo_marks: true,
             loop_rows: None,
+            preview: None,
             nav_view: None,
         };
         // 10 px por beat: el compás 2 (beat 8) está en y = 80 y el stop (beat 9) en y = 90.
@@ -753,6 +767,7 @@ mod tests {
             timing: &td,
             tempo_marks: false,
             loop_rows: None,
+            preview: None,
         };
         let times = step_times(&inp);
         // Las 3 notas dentro del warp (beats 33 a 35) no cuentan.

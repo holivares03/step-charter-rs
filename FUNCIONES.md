@@ -53,7 +53,7 @@ nuevas, y en la [sección 13](#13-hoja-de-ruta), la hoja de ruta de las próxima
 | Editar rutas de música, banner, fondo y CD title | ✅ | Al cambiar la música o el fondo se recargan |
 | Buscar audio e imágenes en la carpeta del simfile | ✅ | Lista de los archivos de la carpeta junto a cada campo |
 | Display BPM | ✅ | Real, fijo, rango o aleatorio (`*`) |
-| Preview de la música (inicio/duración, "desde la selección", reproducir) | ✅ | También "inicio en el cursor" |
+| Preview de la música (inicio/duración, "desde la selección", reproducir) | ✅ | También "inicio en el cursor". Se marca en el notefield (como el *SONG PREVIEW* de ArrowVortex) y en el minimapa |
 
 ## 4. Estilos de juego
 
