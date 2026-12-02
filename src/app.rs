@@ -19,7 +19,7 @@ use crate::audio::{AudioData, AudioPlayer, Waveform};
 use crate::autosave;
 use crate::crash;
 use crate::edit::{self, Clip, SegKind, SegRef, Selection, TempoClip};
-use crate::notefield::{Layout, SongEnd, UiTheme, ViewSettings};
+use crate::notefield::{Layout, UiTheme, ViewSettings};
 use crate::noteskin::{self, ExternalSkin, Noteskin};
 use crate::simfile::notes::{Note, NoteKind};
 use crate::simfile::style::PlayerMode;
@@ -835,14 +835,6 @@ impl App {
         let music = self.music.as_ref().map(|m| m.duration());
         let last = self.placer.as_ref().map(|p| p.last_row()).unwrap_or_else(|| chart.last_row());
         timing::end_row(last, td, &self.table, music)
-    }
-
-    /// El último segundo de la canción (`#LASTSECONDHINT`) para marcarlo en el notefield y el
-    /// minimapa.
-    fn song_end(&self) -> Option<SongEnd> {
-        let song = self.song.as_ref()?;
-        let time = song.last_second_hint()?;
-        Some(SongEnd { time, effective: Song::hint_has_effect(time, song.last_note_second()) })
     }
 
     fn set_cursor_time(&mut self, t: f64) {

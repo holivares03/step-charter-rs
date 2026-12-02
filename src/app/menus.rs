@@ -3,7 +3,7 @@
 use egui::RichText;
 
 use super::{App, Pending, AUTOSAVE_CHOICES, CUSTOM_SNAP, DEFAULT_SNAP, NO_SNAP, SNAPS};
-use super::{appearance, dialogs, theme};
+use super::{appearance, theme};
 use super::tempo::TempoTool;
 use crate::audio;
 use crate::edit::{self, Convert, SegKind};
@@ -332,36 +332,6 @@ impl App {
                     if ui.add_enabled(self.tempo_clipboard.is_some(), egui::Button::new("Pegar tempo en el cursor")).clicked() {
                         tool = Some(TempoTool::PasteTempo);
                     }
-                    ui.separator();
-                    ui.menu_button("Último segundo (#LASTSECONDHINT)", |ui| {
-                        let hint = self.song.as_ref().and_then(|s| s.last_second_hint());
-                        let audio = self.audio_length();
-                        if let Some(song) = self.song.as_ref() {
-                            ui.add(egui::Label::new(RichText::new(dialogs::song_end_text(song, audio)).weak()).wrap()).on_hover_text(dialogs::SONG_END_HELP);
-                            ui.separator();
-                        }
-                        let end = egui::Button::new(match audio {
-                            Some(a) => format!("Fijar al final del audio ({:.3} s)", a),
-                            None => "Fijar al final del audio".to_string(),
-                        });
-                        if ui.add_enabled(self.song.is_some() && audio.is_some(), end).on_hover_text("Lo normal: la barra de progreso llega al final cuando se acaba el audio").clicked() {
-                            ui.close_menu();
-                            self.set_song_end(audio);
-                        }
-                        let here = egui::Button::new(format!("Fijar en el cursor ({:.3} s)", self.cursor_time));
-                        if ui.add_enabled(self.song.is_some(), here).on_hover_text(dialogs::SONG_END_HELP).clicked() {
-                            ui.close_menu();
-                            self.set_song_end(Some(self.cursor_time));
-                        }
-                        if ui.add_enabled(hint.is_some(), egui::Button::new("Ir al último segundo")).clicked() {
-                            ui.close_menu();
-                            self.go_to_song_end();
-                        }
-                        if ui.add_enabled(hint.is_some(), egui::Button::new("Quitar")).on_hover_text("XSanity vuelve a usar la última nota").clicked() {
-                            ui.close_menu();
-                            self.set_song_end(None);
-                        }
-                    });
                     if let Some(t) = tool {
                         ui.close_menu();
                         self.tempo_tool(t);

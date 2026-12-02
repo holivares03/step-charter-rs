@@ -584,7 +584,6 @@ impl App {
                         },
                         timing: song.chart_timing(self.chart_idx),
                         tempo_marks: self.view.minimap_tempo,
-                        song_end: self.song_end(),
                     };
                     let map = minimap::draw(&ui.painter_at(rect), rect, &input);
                     // Con el mouse quieto sobre una marca de tempo, qué cambio es.
@@ -699,7 +698,6 @@ impl App {
                 hover: response.hover_pos(),
                 view_player: self.view_player,
                 collisions: &collisions,
-                song_end: self.song_end(),
             };
             let layout = notefield::draw(&painter, rect, &input);
             self.handle_field_mouse(ui, &response, &layout);
