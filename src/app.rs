@@ -15,8 +15,9 @@ use std::time::Instant;
 
 use egui::{Color32, Event, Key, RichText};
 
-use crate::audio::{AudioData, AudioPlayer, Waveform};
+use crate::audio::{AudioData, AudioPlayer};
 use crate::autosave;
+use crate::waveform::Waveform;
 use crate::crash;
 use crate::edit::{self, Clip, SegKind, SegRef, Selection, TempoClip};
 use crate::notefield::{Layout, UiTheme, ViewSettings};
@@ -41,6 +42,7 @@ mod skins_import;
 mod tempo;
 mod theme;
 mod updates;
+mod waveform_ui;
 
 use input::{DragSel, HeldKeys};
 
@@ -66,6 +68,8 @@ const AUTOSAVE_DEFAULT_MIN: u32 = 2;
 enum Loaded {
     Audio(u64, Result<(Arc<AudioData>, Arc<Waveform>), String>),
     Background(u64, Result<egui::ColorImage, String>),
+    /// Waveform filtrado (ver `waveform_ui`), con el filtro con que se calculó.
+    Filtered(u64, (crate::waveform::FilterKind, f32), Arc<Waveform>),
     /// Resultado de buscar actualizaciones (ver `updates`).
     UpdateChecked(Result<crate::update::Release, String>),
     /// Resultado de descargar e instalar una actualización.
@@ -131,7 +135,7 @@ pub struct StartOptions {
     pub minimap: Option<String>,
     /// `--noteskin <nombre>`: noteskin importado o del simulador a usar ("" = integrado).
     pub noteskin: Option<String>,
-    /// `--dialog cancion|chart|nuevo|importar|acerca|registro|atajos|tema|actualizar`: abre ese diálogo al iniciar.
+    /// `--dialog cancion|chart|nuevo|importar|acerca|registro|atajos|tema|waveform|actualizar`: abre ese diálogo al iniciar.
     pub dialog: Option<String>,
     /// `--player N`: en un chart co-op, ver sólo al jugador N (y ponerle las notas nuevas).
     pub player: Option<u8>,
@@ -147,6 +151,10 @@ pub struct StartOptions {
     /// `--tema oscuro|claro|windows|personalizado|pizarra|bosque|grafito|indigo|papel|arena`:
     /// abre con ese tema.
     pub theme: Option<UiTheme>,
+    /// `--waveform stepcharter|vortex|ddream`: muestra el waveform con ese preset.
+    pub waveform: Option<crate::waveform::Preset>,
+    /// `--filtro altos|bajos[:intensidad]`: activa el filtro de frecuencias del waveform.
+    pub filter: Option<(crate::waveform::FilterKind, Option<f32>)>,
 }
 
 impl StartOptions {
@@ -224,6 +232,29 @@ impl StartOptions {
                         Some("arena") => Some(UiTheme::Sand),
                         _ => None,
                     };
+                    i += 1;
+                }
+                "--waveform" => {
+                    use crate::waveform::Preset;
+                    o.waveform = match next.map(|v| v.to_lowercase()).as_deref() {
+                        Some("stepcharter") | Some("step") => Some(Preset::StepCharter),
+                        Some("vortex") => Some(Preset::Vortex),
+                        Some("ddream") => Some(Preset::DDReam),
+                        _ => None,
+                    };
+                    i += 1;
+                }
+                "--filtro" | "--filter" => {
+                    use crate::waveform::FilterKind;
+                    o.filter = next.and_then(|v| {
+                        let (kind, strength) = v.split_once(':').map_or((v.as_str(), None), |(k, s)| (k, s.parse().ok()));
+                        let kind = match kind.to_lowercase().as_str() {
+                            "altos" | "high" => FilterKind::HighPass,
+                            "bajos" | "low" => FilterKind::LowPass,
+                            _ => return None,
+                        };
+                        Some((kind, strength))
+                    });
                     i += 1;
                 }
                 "--simular-error" => o.simulate_crash = true,
@@ -376,6 +407,12 @@ pub struct App {
     applied_theme: Option<theme::ThemeKey>,
     /// Ventana *Colores del tema* (tema personalizado).
     show_theme_colors: bool,
+    /// Ventana *Vista → Ajustes del waveform*.
+    show_waveform_settings: bool,
+    /// Waveform filtrado y el filtro con que se calculó (ver `waveform_ui`).
+    filtered: Option<((crate::waveform::FilterKind, f32), Arc<Waveform>)>,
+    /// Filtro que se está calculando en segundo plano (con la generación de la carga).
+    filter_job: Option<(u64, (crate::waveform::FilterKind, f32))>,
     /// Ancho mínimo del panel izquierdo: el de su fila de botones más ancha (ver `panels`).
     side_min_w: f32,
     /// Ancho mínimo del panel del minimapa: el del minimapa completo (ver `panels`).
@@ -470,6 +507,17 @@ impl App {
         view.ui_scale = appearance::clamp_ui_scale(view.ui_scale);
         if let Some(t) = start.theme {
             view.theme = t;
+        }
+        if let Some(p) = start.waveform {
+            view.show_waveform = true;
+            view.waveform.apply_preset(p);
+        }
+        if let Some((kind, strength)) = start.filter {
+            view.waveform.filter_on = true;
+            view.waveform.filter_kind = kind;
+            if let Some(s) = strength {
+                view.waveform.filter_strength = s.clamp(0.0, 1.0);
+            }
         }
         let autosave_min = cc.storage.and_then(|st| eframe::get_value::<u32>(st, "autosave_min")).unwrap_or(AUTOSAVE_DEFAULT_MIN);
         let update_check = cc.storage.and_then(|st| eframe::get_value::<bool>(st, "update_check")).unwrap_or(true);
@@ -587,6 +635,9 @@ impl App {
             applied_ui_scale: 0.0,
             applied_theme: None,
             show_theme_colors: false,
+            show_waveform_settings: false,
+            filtered: None,
+            filter_job: None,
             side_min_w: panels::SIDE_MIN_W,
             minimap_min_w: panels::MINIMAP_MIN_W,
             side_stick: true,
@@ -660,6 +711,7 @@ impl App {
             Some("registro") | Some("log") => app.show_log = true,
             Some("atajos") | Some("shortcuts") => app.show_shortcuts = true,
             Some("tema") | Some("theme") => app.show_theme_colors = true,
+            Some("waveform") => app.show_waveform_settings = true,
             Some("actualizar") | Some("update") => {
                 app.show_update = true;
                 app.start_update_check(true);
@@ -1129,6 +1181,7 @@ impl App {
             self.applied_theme = Some(theme_key);
         }
         self.poll_loaders(ctx);
+        self.update_filter();
         if std::mem::take(&mut self.simulate_crash) {
             panic!("error simulado con --simular-error");
         }
@@ -1202,6 +1255,7 @@ impl App {
         self.import_skins_window(ctx);
         self.shortcuts_window(ctx);
         self.theme_window(ctx);
+        self.waveform_window(ctx);
         self.log_window(ctx);
         self.about_window(ctx);
         self.update_window(ctx);

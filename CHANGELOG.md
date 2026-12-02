@@ -7,6 +7,16 @@ Todos los cambios importantes de Step Charter. El formato sigue
 ## [Sin publicar]
 
 ### Agregado
+- *Vista → Ajustes del waveform* (el botón *Ajustes…* junto a *Mostrar waveform*), como el
+  *Waveform settings* de ArrowVortex: presets *Vortex* y *DDReam* de ArrowVortex y el de Step
+  Charter, colores de fondo (las columnas del notefield), onda y filtro, con transparencia;
+  luminancia uniforme o según la amplitud; forma rectificada (simétrica) o con signo; y
+  suavizado de 1× a 4×. Se guardan con la vista.
+- Filtro de frecuencias del waveform, en la misma ventana: pasa altos (los agudos, que marcan
+  el ataque de cada golpe) o pasa bajos (bombo y bajo), con una intensidad que muestra la
+  frecuencia de corte en Hz. Va encima del waveform original, con su color, o solo. Es un
+  Butterworth de orden 3 como el de ArrowVortex, con la misma relación entre intensidad y
+  corte; se aplica al momento y se calcula en segundo plano.
 - Repetir una región en bucle para afinar la sincronía (L o *Audio → Repetir en bucle*): al
   llegar al final de la región, la música sigue desde su inicio. Repite la selección o, si no
   hay, el compás del cursor; otra vez L lo quita. Con el bucle puesto, Espacio empieza en su
@@ -39,6 +49,9 @@ Todos los cambios importantes de Step Charter. El formato sigue
   las notas (Ctrl + / Ctrl −). `--interfaz N` abre con la interfaz al N %.
 
 ### Cambiado
+- El waveform, al acercarse, usa el audio mismo, así se ven los golpes con más detalle, y se
+  dibuja de a un píxel (antes, de a dos). Sigue siendo uno solo al centro (ArrowVortex dibuja
+  uno por canal).
 - Las ventanas y listas sólo se recorren con la rueda si no caben en la pantalla. Antes,
   *Propiedades de la canción*, *Tempo y sincronía* y *Atajos de teclado* se quedaban en 420 px
   de alto (y *Propiedades de la canción* en el alto con que la dejaras) aunque sobrara pantalla;

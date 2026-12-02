@@ -13,6 +13,7 @@ mod noteskin;
 mod simfile;
 mod snap;
 mod update;
+mod waveform;
 
 /// Nombre de la app: título de la ventana y carpeta de datos
 /// (`%APPDATA%\Step Charter\data` en Windows).

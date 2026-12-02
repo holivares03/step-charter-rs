@@ -27,7 +27,8 @@ escrito en Rust y **basado profundamente en [ArrowVortex](https://github.com/uvc
   StepMania 5. Se dibujan también time signatures, tickcounts, combos, speeds, scrolls,
   fakes y labels.
 - **Vista**: por tiempo (como ArrowVortex) o por filas, zoom, tamaño de notas, reverse,
-  waveform, fondo de la canción y compases según las time signatures. Los menús, las
+  waveform (con colores, forma, suavizado y filtro de frecuencias en *Vista → Ajustes del
+  waveform*), fondo de la canción y compases según las time signatures. Los menús, las
   ventanas, los paneles y la barra de estado se agrandan en *Vista → Tamaño de la interfaz* (de
   100 % a 150 %), y *Vista → Tema* elige el tema oscuro, el claro, el de Windows, uno de los
   seis temas con nombre o uno con tus colores (el notefield y el minimapa siguen oscuros).

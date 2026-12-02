@@ -8,7 +8,8 @@ use std::time::{Duration, Instant};
 use egui::RichText;
 
 use super::{App, Loaded, Pending, MAX_RECENT, fmt_time};
-use crate::audio::{self, Waveform};
+use crate::audio;
+use crate::waveform::Waveform;
 use crate::simfile::style::Game;
 use crate::simfile::{self, SimFormat, Song};
 
@@ -54,6 +55,7 @@ impl App {
         self.song = None;
         self.music = None;
         self.waveform = None;
+        self.filtered = None;
         self.background = None;
         self.dirty = false;
         self.undo.clear();
@@ -270,8 +272,9 @@ impl App {
                     let tx = self.tx.clone();
                     std::thread::spawn(move || {
                         let r = audio::decode_file(&mp).map(|a| {
-                            let wf = Waveform::build(&a);
-                            (Arc::new(a), Arc::new(wf))
+                            let a = Arc::new(a);
+                            let wf = Waveform::build(a.clone());
+                            (a, Arc::new(wf))
                         });
                         let _ = tx.send(Loaded::Audio(gen, r));
                     });
@@ -322,6 +325,14 @@ impl App {
                 Loaded::Background(gen, r) if gen == self.load_gen => {
                     if let Ok(img) = r {
                         self.background = Some(ctx.load_texture("background", img, egui::TextureOptions::LINEAR));
+                    }
+                }
+                Loaded::Filtered(gen, key, wf) => {
+                    if self.filter_job.is_some_and(|(g, _)| g == gen) {
+                        self.filter_job = None;
+                    }
+                    if gen == self.load_gen {
+                        self.filtered = Some((key, wf));
                     }
                 }
                 Loaded::UpdateChecked(r) => self.on_update_checked(r),

@@ -93,56 +93,6 @@ pub fn decode_file(path: &Path) -> Result<AudioData, String> {
     Ok(AudioData { samples: out, rate })
 }
 
-/// Picos por bloque para dibujar el waveform.
-pub struct Waveform {
-    pub block: usize,
-    pub rate: u32,
-    /// (min_l, max_l, min_r, max_r) por bloque.
-    pub peaks: Vec<[f32; 4]>,
-}
-
-impl Waveform {
-    pub fn build(a: &AudioData) -> Self {
-        let block = 128;
-        let frames = a.frames();
-        let mut peaks = Vec::with_capacity(frames / block + 1);
-        let mut f = 0;
-        while f < frames {
-            let end = (f + block).min(frames);
-            let mut p = [0.0f32; 4];
-            for i in f..end {
-                let l = a.samples[i * 2];
-                let r = a.samples[i * 2 + 1];
-                p[0] = p[0].min(l);
-                p[1] = p[1].max(l);
-                p[2] = p[2].min(r);
-                p[3] = p[3].max(r);
-            }
-            peaks.push(p);
-            f = end;
-        }
-        Waveform { block, rate: a.rate, peaks }
-    }
-
-    /// Amplitud máxima (izq, der) en el rango de tiempo [t0, t1).
-    pub fn range(&self, t0: f64, t1: f64) -> (f32, f32) {
-        let bps = self.rate as f64 / self.block as f64;
-        let b0 = (t0 * bps).floor();
-        let b1 = (t1 * bps).ceil().max(b0 + 1.0);
-        if b1 <= 0.0 || b0 >= self.peaks.len() as f64 {
-            return (0.0, 0.0);
-        }
-        let b0 = b0.max(0.0) as usize;
-        let b1 = (b1 as usize).min(self.peaks.len());
-        let (mut l, mut r) = (0.0f32, 0.0f32);
-        for p in &self.peaks[b0..b1] {
-            l = l.max(p[1]).max(-p[0]);
-            r = r.max(p[3]).max(-p[2]);
-        }
-        (l, r)
-    }
-}
-
 /// Límite del ajuste de latencia de los ticks, en milisegundos.
 pub const TICK_OFFSET_MAX_MS: i32 = 500;
 
