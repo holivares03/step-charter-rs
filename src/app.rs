@@ -4,7 +4,8 @@
 //! y mouse), `menus`, `panels` (panel izquierdo, barra de estado, minimapa y notefield),
 //! `selection` (selección, portapapeles y transformaciones), `tempo` (edición de tempo),
 //! `noteskins`, `dialogs` (canción y charts), `info` (atajos, registro y *Acerca de*),
-//! `updates`, `skins_import`, `appearance` (tamaño de la interfaz) y `theme` (tema y paleta).
+//! `updates` (y `markdown`, para sus notas), `skins_import`, `appearance` (tamaño de la
+//! interfaz) y `theme` (tema y paleta).
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -36,6 +37,7 @@ mod info;
 mod input;
 mod labels;
 mod looping;
+mod markdown;
 mod menus;
 mod noteskins;
 mod panels;
@@ -398,6 +400,11 @@ pub struct App {
     /// Buscar actualizaciones al abrir (se guarda).
     update_check: bool,
     show_update: bool,
+    /// Última versión nueva que se mostró en la ventana *Actualizaciones* (se guarda): al abrir,
+    /// la ventana se abre sola una vez por versión.
+    update_seen: Option<crate::update::Version>,
+    /// Abrir la ventana *Actualizaciones* apenas no haya otro aviso (la recuperación) abierto.
+    update_auto_open: bool,
     /// Bytes descargados de la actualización.
     update_progress: Arc<AtomicU64>,
     /// Ruta del `.exe` al arrancar (se reemplaza al actualizar y se relanza al reiniciar).
@@ -559,6 +566,7 @@ impl App {
         }
         let autosave_min = cc.storage.and_then(|st| eframe::get_value::<u32>(st, "autosave_min")).unwrap_or(AUTOSAVE_DEFAULT_MIN);
         let update_check = cc.storage.and_then(|st| eframe::get_value::<bool>(st, "update_check")).unwrap_or(true);
+        let update_seen = cc.storage.and_then(|st| eframe::get_value::<crate::update::Version>(st, "update_seen"));
         let tempo_box_auto = cc.storage.and_then(|st| eframe::get_value::<bool>(st, "tempo_box_editor")).unwrap_or(true);
         let tempo_anchor = cc.storage.and_then(|st| eframe::get_value::<visual_sync::Anchor>(st, "tempo_anchor")).unwrap_or(visual_sync::Anchor::Receptors);
         // Como en ArrowVortex, el visual sync toma la línea del mouse.
@@ -668,6 +676,8 @@ impl App {
             update_manual: false,
             update_check,
             show_update: false,
+            update_seen,
+            update_auto_open: false,
             update_progress: Arc::new(AtomicU64::new(0)),
             exe_path,
             restart_on_exit: false,
@@ -1630,6 +1640,9 @@ impl eframe::App for App {
         eframe::set_value(storage, "undo_jump", &self.undo_jump);
         eframe::set_value(storage, "autosave_min", &self.autosave_min);
         eframe::set_value(storage, "update_check", &self.update_check);
+        if let Some(v) = self.update_seen {
+            eframe::set_value(storage, "update_seen", &v);
+        }
         eframe::set_value(storage, "tempo_box_editor", &self.tempo_box_auto);
         eframe::set_value(storage, "tempo_anchor", &self.tempo_anchor);
         eframe::set_value(storage, "sync_anchor", &self.sync_anchor);
