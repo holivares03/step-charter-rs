@@ -110,6 +110,19 @@ impl App {
         self.msg(format!("{} {} ({})", verb, Self::count_text(0, n, false), what));
     }
 
+    /// Selecciona las filas de `r0` a `r1` (incluidas) y lleva el cursor a `r0`, como los botones
+    /// del stream breakdown de ArrowVortex. `what` va en el mensaje.
+    pub(super) fn select_rows(&mut self, r0: i32, r1: i32, what: &str) {
+        let Some(c) = self.chart() else { return };
+        let sel = Selection::rows(r0, r1, c.num_cols);
+        let n = edit::count_selected(&c.notes, &sel);
+        self.sel_anchor = None;
+        self.jump_to_row(r0);
+        self.selection = Some(sel);
+        self.tempo_sel.clear();
+        self.msg(format!("Seleccionado {}: {} notas", what, n));
+    }
+
     /// Selecciona desde el inicio hasta el cursor (`before`) o desde el cursor hasta el final.
     pub(super) fn select_from_cursor(&mut self, before: bool) {
         let Some(c) = self.chart() else { return };

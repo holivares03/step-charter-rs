@@ -501,7 +501,7 @@ impl App {
             }
             ui.separator();
             if let Some(td) = self.timing() {
-                let stats = ChartStats::new(chart, td, &self.table);
+                let stats = ChartStats::new(chart, td, &self.table, self.breakdown_compressed);
                 let view = GraphView {
                     // Toda la canción, como el minimapa: del inicio de la música (o del beat 0, si
                     // empieza antes) a la fila final.
@@ -528,6 +528,12 @@ impl App {
         if let Some(t) = stats_act.seek {
             let row = self.snap_beat(self.table.beat_at_time(t));
             self.jump_to_row(row);
+        }
+        if let Some(c) = stats_act.compressed {
+            self.breakdown_compressed = c;
+        }
+        if let Some((r0, r1, what)) = stats_act.select_rows {
+            self.select_rows(r0, r1 - 1, &what);
         }
         if let Some(text) = stats_act.copy {
             self.msg(format!("Copiado: {}", text.replace('\n', " · ")));
