@@ -390,7 +390,7 @@ impl Placer {
 
 /// Recorta holds que se solapan con la siguiente nota de su columna (StepMania no
 /// admite solapes) y ordena.
-pub fn normalize(notes: &mut Vec<Note>) {
+pub fn normalize(notes: &mut [Note]) {
     sort_notes(notes);
     let mut last_long: std::collections::HashMap<(u8, u8), usize> = std::collections::HashMap::new();
     for i in 0..notes.len() {
@@ -444,7 +444,7 @@ fn retype(n: &mut Note, kind: NoteKind, fake: bool) {
     if let Some(t) = n.token.as_mut() {
         if t.starts_with('{') && t.contains('|') {
             // Con barras: el tipo va en la primera parte y fake en la tercera.
-            let rest = t.splitn(2, '|').nth(1).unwrap_or("").to_string();
+            let rest = t.split_once('|').map(|x| x.1).unwrap_or("").to_string();
             *t = format!("{{{}|{}", ty, rest);
             set_fake(t);
             if let Some(tt) = n.tail_token.as_mut() {
@@ -778,7 +778,7 @@ pub fn side_perm(num_cols: usize) -> Vec<usize> {
     let half = num_cols / 2;
     (0..num_cols)
         .map(|c| {
-            if num_cols % 2 == 0 {
+            if num_cols.is_multiple_of(2) {
                 (c + half) % num_cols
             } else if c < half {
                 c + half + 1
@@ -870,7 +870,7 @@ impl Convert {
 }
 
 /// Aplica una conversión a las notas seleccionadas. Devuelve cuántas cambiaron.
-pub fn convert(notes: &mut Vec<Note>, sel: &Selection, conv: Convert) -> usize {
+pub fn convert(notes: &mut [Note], sel: &Selection, conv: Convert) -> usize {
     let mut count = 0;
     for n in notes.iter_mut().filter(|n| sel.contains(n)) {
         let changed = match conv {
@@ -1494,7 +1494,7 @@ pub fn seg_effective(td: &TimingData, kind: SegKind, row: i32) -> SegValue {
         return SegValue::Num(td.bpm_at_row(row));
     }
     if kind.inherits() {
-        if let Some((_, v)) = seg_list(td, kind).into_iter().filter(|(r, _)| *r <= row).last() {
+        if let Some((_, v)) = seg_list(td, kind).into_iter().rfind(|(r, _)| *r <= row) {
             return v;
         }
     }

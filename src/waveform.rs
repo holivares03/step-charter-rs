@@ -34,7 +34,7 @@ fn peaks(a: &AudioData, block: usize) -> Vec<[f32; 4]> {
         .chunks(block * 2)
         .map(|c| {
             let mut p = [0.0f32; 4];
-            for f in c.chunks_exact(2) {
+            for f in c.as_chunks::<2>().0 {
                 p[0] = p[0].min(f[0]);
                 p[1] = p[1].max(f[0]);
                 p[2] = p[2].min(f[1]);
@@ -426,7 +426,7 @@ mod tests {
         let (lo, hi) = wf.min_max(0, 0.100, 0.105);
         assert!((lo - (-0.8)).abs() < 0.01 && hi == 0.0, "{lo} {hi}");
         let (lo, hi) = wf.min_max(1, 0.6, 0.9);
-        assert!(lo == 0.0 && hi >= 0.796 && hi < 0.84, "{lo} {hi}");
+        assert!(lo == 0.0 && (0.796..0.84).contains(&hi), "{lo} {hi}");
         // Fuera del audio, nada.
         assert_eq!(wf.min_max(0, 2.0, 3.0), (0.0, 0.0));
         assert_eq!(wf.min_max(0, -2.0, -1.0), (0.0, 0.0));

@@ -81,65 +81,6 @@ impl Style {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn offered_pump_styles_order() {
-        // Al crear un chart: los de Pump primero, el co-op después del double y los de
-        // StepMania 5 al final; sin el single co-op.
-        let ids: Vec<&str> = pump_styles().filter(|s| offered(s)).map(|s| s.id).collect();
-        assert_eq!(ids, vec!["pump-single", "pump-halfdouble", "pump-double", "pump-double-p", "pump-couple", "pump-routine"]);
-        assert!(find("pump-couple").unwrap().name.ends_with("(StepMania 5)"));
-        assert!(hint(find("pump-routine").unwrap()).is_some());
-    }
-
-    #[test]
-    fn mirror_perms_are_involutions() {
-        for s in STYLES {
-            for h in [true, false] {
-                let p = s.mirror_perm(h);
-                assert_eq!(p.len(), s.num_cols(), "{}", s.id);
-                for (i, &c) in p.iter().enumerate() {
-                    assert_eq!(p[c], i, "{} h={}", s.id, h);
-                }
-            }
-        }
-    }
-
-    #[test]
-    fn pump_mirror_matches_arrows() {
-        // El espejo horizontal de un DownLeft es un DownRight, etc.
-        let s = find("pump-double").unwrap();
-        let h = s.mirror_perm(true);
-        let v = s.mirror_perm(false);
-        let flip_h = |a: Arrow| match a {
-            Arrow::DownLeft => Arrow::DownRight,
-            Arrow::DownRight => Arrow::DownLeft,
-            Arrow::UpLeft => Arrow::UpRight,
-            Arrow::UpRight => Arrow::UpLeft,
-            x => x,
-        };
-        let flip_v = |a: Arrow| match a {
-            Arrow::DownLeft => Arrow::UpLeft,
-            Arrow::UpLeft => Arrow::DownLeft,
-            Arrow::DownRight => Arrow::UpRight,
-            Arrow::UpRight => Arrow::DownRight,
-            x => x,
-        };
-        for c in 0..10 {
-            assert_eq!(s.arrows[h[c]], flip_h(s.arrows[c]));
-            assert_eq!(s.arrows[v[c]], flip_v(s.arrows[c]));
-        }
-        let hd = find("pump-halfdouble").unwrap();
-        let v = hd.mirror_perm(false);
-        for c in 0..6 {
-            assert_eq!(hd.arrows[v[c]], flip_v(hd.arrows[c]));
-        }
-    }
-}
-
 use Arrow::*;
 
 const PUMP_SINGLE: &[Arrow] = &[DownLeft, UpLeft, Center, UpRight, DownRight];
@@ -222,3 +163,62 @@ pub fn hint(s: &Style) -> Option<&'static str> {
 
 /// Jugadores de un chart co-op (`pump-double-p`).
 pub const COOP_PLAYERS: std::ops::RangeInclusive<u8> = 2..=5;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn offered_pump_styles_order() {
+        // Al crear un chart: los de Pump primero, el co-op después del double y los de
+        // StepMania 5 al final; sin el single co-op.
+        let ids: Vec<&str> = pump_styles().filter(|s| offered(s)).map(|s| s.id).collect();
+        assert_eq!(ids, vec!["pump-single", "pump-halfdouble", "pump-double", "pump-double-p", "pump-couple", "pump-routine"]);
+        assert!(find("pump-couple").unwrap().name.ends_with("(StepMania 5)"));
+        assert!(hint(find("pump-routine").unwrap()).is_some());
+    }
+
+    #[test]
+    fn mirror_perms_are_involutions() {
+        for s in STYLES {
+            for h in [true, false] {
+                let p = s.mirror_perm(h);
+                assert_eq!(p.len(), s.num_cols(), "{}", s.id);
+                for (i, &c) in p.iter().enumerate() {
+                    assert_eq!(p[c], i, "{} h={}", s.id, h);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn pump_mirror_matches_arrows() {
+        // El espejo horizontal de un DownLeft es un DownRight, etc.
+        let s = find("pump-double").unwrap();
+        let h = s.mirror_perm(true);
+        let v = s.mirror_perm(false);
+        let flip_h = |a: Arrow| match a {
+            Arrow::DownLeft => Arrow::DownRight,
+            Arrow::DownRight => Arrow::DownLeft,
+            Arrow::UpLeft => Arrow::UpRight,
+            Arrow::UpRight => Arrow::UpLeft,
+            x => x,
+        };
+        let flip_v = |a: Arrow| match a {
+            Arrow::DownLeft => Arrow::UpLeft,
+            Arrow::UpLeft => Arrow::DownLeft,
+            Arrow::DownRight => Arrow::UpRight,
+            Arrow::UpRight => Arrow::DownRight,
+            x => x,
+        };
+        for c in 0..10 {
+            assert_eq!(s.arrows[h[c]], flip_h(s.arrows[c]));
+            assert_eq!(s.arrows[v[c]], flip_v(s.arrows[c]));
+        }
+        let hd = find("pump-halfdouble").unwrap();
+        let v = hd.mirror_perm(false);
+        for (c, &vc) in v.iter().enumerate() {
+            assert_eq!(hd.arrows[vc], flip_v(hd.arrows[c]));
+        }
+    }
+}

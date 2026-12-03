@@ -87,7 +87,7 @@ impl App {
         std::thread::spawn(move || {
             let f0 = (t0 * music.rate as f64) as usize;
             let f1 = ((t1 * music.rate as f64) as usize).min(music.frames());
-            let mono: Vec<f32> = music.samples[f0 * 2..f1 * 2].chunks_exact(2).map(|c| (c[0] + c[1]) * 0.5).collect();
+            let mono: Vec<f32> = music.samples[f0 * 2..f1 * 2].as_chunks::<2>().0.iter().map(|c| (c[0] + c[1]) * 0.5).collect();
             let r = tempo_detect::detect(&mono, music.rate, &p);
             let _ = tx.send(Loaded::Tempo(id, r));
             ctx.request_repaint();

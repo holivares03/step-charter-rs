@@ -173,8 +173,11 @@ pub fn sha256_hex(data: &[u8]) -> String {
     Sha256::digest(data).iter().map(|b| format!("{:02x}", b)).collect()
 }
 
+/// Lo que trae el `.zip` de una Release: el `.exe` y los documentos (nombre, contenido).
+pub type Extracted = (Vec<u8>, Vec<(&'static str, Vec<u8>)>);
+
 /// Saca del `.zip` el `.exe` y los documentos de la Release.
-pub fn extract(zip_bytes: &[u8]) -> Result<(Vec<u8>, Vec<(&'static str, Vec<u8>)>), String> {
+pub fn extract(zip_bytes: &[u8]) -> Result<Extracted, String> {
     let mut archive = zip::ZipArchive::new(Cursor::new(zip_bytes)).map_err(|e| format!("El .zip descargado no es válido: {}", e))?;
     let mut exe = None;
     let mut docs = Vec::new();

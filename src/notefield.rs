@@ -560,7 +560,7 @@ pub fn draw(painter: &Painter, rect: Rect, inp: &FieldInput) -> Layout {
     }
 
     // Separador entre pads (doubles / couple / routine).
-    if num_cols > chart.style.pad_cols && chart.style.pad_cols > 0 && num_cols % chart.style.pad_cols == 0 {
+    if num_cols > chart.style.pad_cols && chart.style.pad_cols > 0 && num_cols.is_multiple_of(chart.style.pad_cols) {
         let mut c = chart.style.pad_cols;
         while c < num_cols {
             let x = lay.left + c as f32 * lay.col_w;
@@ -667,7 +667,7 @@ pub fn draw(painter: &Painter, rect: Rect, inp: &FieldInput) -> Layout {
         ext_main
     };
 
-    for c in 0..num_cols {
+    for (c, &col_flash) in flash.iter().enumerate() {
         let arrow = chart.style.arrows.get(c).copied().unwrap_or(Arrow::Generic);
         let center = pos2(lay.col_x(c), receptor_y);
         let dst = Rect::from_center_size(center, egui::Vec2::splat(note_size));
@@ -678,13 +678,13 @@ pub fn draw(painter: &Painter, rect: Rect, inp: &FieldInput) -> Layout {
                     if anim.pulse > 0.0 && rec.frames() >= 3 {
                         draw_sheet(painter, rec, 2, dst, mirror, false, Color32::from_white_alpha((anim.pulse * 200.0) as u8));
                     }
-                    if flash[c] > 0.0 && rec.frames() >= 2 {
-                        draw_sheet(painter, rec, 1, dst, mirror, false, Color32::from_white_alpha((flash[c] * 255.0) as u8));
+                    if col_flash > 0.0 && rec.frames() >= 2 {
+                        draw_sheet(painter, rec, 1, dst, mirror, false, Color32::from_white_alpha((col_flash * 255.0) as u8));
                     }
                 }
                 None => {
                     if let Some(tap) = &spr.tap {
-                        draw_sheet(painter, tap, 0, dst, mirror, false, Color32::from_white_alpha(90 + (flash[c] * 165.0) as u8));
+                        draw_sheet(painter, tap, 0, dst, mirror, false, Color32::from_white_alpha(90 + (col_flash * 165.0) as u8));
                     }
                 }
             }
@@ -693,7 +693,7 @@ pub fn draw(painter: &Painter, rect: Rect, inp: &FieldInput) -> Layout {
         match (use_tex, inp.skin, pump_sprite(arrow)) {
             (true, Some(skin), Some((sx, mirror))) => {
                 draw_sprite(painter, &skin.receptors, Rect::from_min_size(pos2(sx, 0.0), vec2(64.0, 64.0)), dst, mirror, Color32::WHITE);
-                let glow = flash[c].max(anim.pulse * 0.45);
+                let glow = col_flash.max(anim.pulse * 0.45);
                 if glow > 0.0 {
                     let gx = match arrow {
                         Arrow::DownLeft | Arrow::DownRight => 0.0,
@@ -705,7 +705,7 @@ pub fn draw(painter: &Painter, rect: Rect, inp: &FieldInput) -> Layout {
                 }
             }
             _ => {
-                let fill = with_alpha(noteskin::arrow_color(arrow), 0.25 + flash[c].max(anim.pulse * 0.4) * 0.6);
+                let fill = with_alpha(noteskin::arrow_color(arrow), 0.25 + col_flash.max(anim.pulse * 0.4) * 0.6);
                 noteskin::draw_vector_note(painter, arrow, center, note_size * 0.9, fill, Color32::from_white_alpha(150));
             }
         }

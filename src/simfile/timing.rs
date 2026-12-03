@@ -288,16 +288,6 @@ impl TimingData {
         bpm
     }
 
-    pub fn time_sig_at_row(&self, row: i32) -> (i32, i32) {
-        let mut ts = (4, 4);
-        for t in &self.time_sigs {
-            if t.row > row {
-                break;
-            }
-            ts = (t.num, t.den);
-        }
-        ts
-    }
 
     /// Rango (min, max) de BPMs usados.
     pub fn bpm_range(&self) -> (f64, f64) {
@@ -537,10 +527,6 @@ impl TimingTable {
         } else {
             e.beat + (e_time - e.time_after) * e.bps_after
         }
-    }
-
-    pub fn offset(&self) -> f64 {
-        self.offset
     }
 }
 
@@ -786,7 +772,7 @@ mod tests {
         let st = slow.build_table();
         let end = end_row(4 * ROWS_PER_BEAT, &slow, &st, Some(99.192));
         let t = st.time_at_row(end);
-        assert!(t >= 99.192 + END_MARGIN_SECS && t < 99.192 + END_MARGIN_SECS + 0.1, "{}", t);
+        assert!((99.192 + END_MARGIN_SECS..99.192 + END_MARGIN_SECS + 0.1).contains(&t), "{}", t);
     }
 
     fn td(bpms: &str, stops: &str, delays: &str, warps: &str, offset: f64) -> TimingData {

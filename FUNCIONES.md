@@ -426,6 +426,7 @@ formatos y notefield de vista previa al lado.
 
 ### En paralelo (PRs `chore:`)
 
-- [ ] CI con `cargo clippy` (hoy da 18 avisos menores).
+- [x] Sin avisos de `cargo clippy` (2026-12-02: se arreglaron los 30 que daba). No va en el CI,
+  porque cada versión de Rust trae avisos nuevos: cada PR revisa los suyos antes de fusionar.
 - [ ] Simfiles de prueba propios (sin canciones con derechos) para correr el `--check` en el CI.
 - [ ] Decidir si se adopta `rustfmt` (un PR sólo de formato).

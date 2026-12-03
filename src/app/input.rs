@@ -13,6 +13,9 @@ use crate::simfile::notes::NoteKind;
 use crate::simfile::timing::{beat_to_row, row_to_beat, ROWS_PER_BEAT, ROWS_PER_MEASURE};
 use crate::simfile::Chart;
 
+/// Lo que hace un atajo: se junta al leer el teclado y se ejecuta después.
+type Action = Box<dyn FnOnce(&mut App)>;
+
 /// Píxeles que mueve el cursor cada paso de la rueda sin snap (los mismos que ArrowVortex).
 const FREE_WHEEL_PX: f32 = 128.0;
 
@@ -174,7 +177,7 @@ impl App {
         let alt = Modifiers::ALT;
         let ctrl_shift = Modifiers { shift: true, ..Modifiers::COMMAND };
 
-        let mut actions: Vec<Box<dyn FnOnce(&mut App)>> = Vec::new();
+        let mut actions: Vec<Action> = Vec::new();
         ctx.input_mut(|i| {
             macro_rules! on {
                 ($m:expr, $k:expr, $f:expr) => {

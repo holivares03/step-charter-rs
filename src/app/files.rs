@@ -325,10 +325,8 @@ impl App {
                         self.msg(format!("Audio: {}", e));
                     }
                 },
-                Loaded::Background(gen, r) if gen == self.load_gen => {
-                    if let Ok(img) = r {
-                        self.background = Some(ctx.load_texture("background", img, egui::TextureOptions::LINEAR));
-                    }
+                Loaded::Background(gen, Ok(img)) if gen == self.load_gen => {
+                    self.background = Some(ctx.load_texture("background", img, egui::TextureOptions::LINEAR));
                 }
                 Loaded::Filtered(gen, key, wf) => {
                     if self.filter_job.is_some_and(|(g, _)| g == gen) {
@@ -382,7 +380,7 @@ impl App {
                 song.format = SimFormat::Ssc;
                 // Las notas guardadas pasan a ser el estado "original".
                 if let Ok(saved) = reload {
-                    for (c, s) in song.charts.iter_mut().zip(saved.charts.into_iter()) {
+                    for (c, s) in song.charts.iter_mut().zip(saved.charts) {
                         c.notes_raw = s.notes_raw;
                         c.notes_orig = s.notes_orig;
                     }
