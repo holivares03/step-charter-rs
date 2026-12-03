@@ -107,7 +107,7 @@ pub(super) fn sync_bounds(target: i32, td: &TimingData, notes: &[&[Note]]) -> (i
 
 /// El cambio de BPM que rige justo antes de `target` (el que cambia el visual sync destructivo).
 pub(super) fn previous_bpm_row(td: &TimingData, target: i32) -> i32 {
-    td.bpms.iter().filter(|b| b.row < target).map(|b| b.row).last().unwrap_or(0)
+    td.bpms.iter().rfind(|b| b.row < target).map_or(0, |b| b.row)
 }
 
 /// BPM para que `beats` duren `span` segundos, si queda en un rango razonable.

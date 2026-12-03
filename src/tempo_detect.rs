@@ -390,8 +390,9 @@ fn cubic_fit(x: &[f64], y: &[f64]) -> impl Fn(f64) -> f64 {
         for r in 0..4 {
             if r != c {
                 let f = m[r][c] / m[c][c];
-                for k in c..5 {
-                    m[r][k] -= f * m[c][k];
+                let pivot = m[c];
+                for (x, p) in m[r][c..].iter_mut().zip(&pivot[c..]) {
+                    *x -= f * p;
                 }
             }
         }
@@ -471,9 +472,9 @@ fn calculate_bpm(onsets: &[Onset], rate: u32, progress: &Progress) -> Option<Vec
     for t in &mut tempo {
         let round = t.bpm.round();
         let diff = (t.bpm - round).abs();
-        if diff < 0.01 {
-            t.bpm = round;
-        } else if diff < 0.05 && confidence(round) > confidence(t.bpm) * 0.99 {
+        // Casi entero, o cerca y el entero encaja casi igual (`confidence` sólo se calcula si
+        // hace falta).
+        if diff < 0.01 || (diff < 0.05 && confidence(round) > confidence(t.bpm) * 0.99) {
             t.bpm = round;
         }
     }

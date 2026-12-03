@@ -223,7 +223,7 @@ pub fn draw(painter: &Painter, rect: Rect, inp: &MinimapInput) -> MinimapMap {
 
     // Separador entre pads (doubles).
     let pad = chart.style.pad_cols;
-    if !inp.density && pad > 0 && num_cols > pad && num_cols % pad == 0 {
+    if !inp.density && pad > 0 && num_cols > pad && num_cols.is_multiple_of(pad) {
         let mut c = pad;
         while c < num_cols {
             let x = lanes_left + c as f32 * lane_w;

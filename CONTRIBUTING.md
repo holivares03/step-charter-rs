@@ -30,6 +30,8 @@
 - La verificación automática (GitHub Actions) debe pasar antes de fusionar.
 - Antes de pedir la fusión:
   - `cargo test` pasa.
+  - `cargo clippy --all-targets` no da avisos. No está en el CI (cada versión de Rust trae
+    avisos nuevos), así que se revisa en cada PR, sobre todo con las funciones nuevas.
   - Si el cambio toca la lectura o el guardado de simfiles, `step-charter --check <carpeta>`
     no muestra cambios nuevos.
   - `FUNCIONES.md` refleja el cambio (estados ✅ / 🟡 / ❌ y la línea de resumen).

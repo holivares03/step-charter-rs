@@ -186,7 +186,7 @@ pub fn parse_notes(text: &str, num_cols: usize, separated: bool) -> (Vec<Note>, 
             }
             stats.measures += 1;
             let n = lines.len().max(1);
-            if ROWS_PER_MEASURE as usize % n != 0 {
+            if !(ROWS_PER_MEASURE as usize).is_multiple_of(n) {
                 stats.odd_measure_sizes += 1;
             }
             for (li, line) in lines.iter().enumerate() {
@@ -316,7 +316,7 @@ pub fn parse_notes(text: &str, num_cols: usize, separated: bool) -> (Vec<Note>, 
 
 /// Orden canónico: por fila, columna y bloque (para búsquedas binarias por fila).
 pub fn sort_notes(notes: &mut [Note]) {
-    notes.sort_by(|a, b| (a.row, a.col, a.block).cmp(&(b.row, b.col, b.block)));
+    notes.sort_by_key(|a| (a.row, a.col, a.block));
 }
 
 fn head_char(n: &Note) -> String {
@@ -443,7 +443,7 @@ mod tests {
         assert_eq!(notes[1].row, 48);
         assert_eq!(notes[1].end_row, 144);
         assert_eq!(notes[2].kind, NoteKind::Mine);
-        assert_eq!(notes[3].fake, true);
+        assert!(notes[3].fake);
     }
 
     #[test]

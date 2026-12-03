@@ -136,11 +136,6 @@ fn is_double_slash(chars: &[char], i: usize) -> bool {
     (i + 1 < chars.len() && chars[i + 1] == '/') || (i > 0 && chars[i - 1] == '/')
 }
 
-/// Escapa un texto para escribirlo como un único parámetro MSD.
-pub fn escape(s: &str) -> String {
-    escape_value(s)
-}
-
 /// Escapa un valor que puede contener varios parámetros (se unen con `:` sin escapar).
 pub fn escape_params(params: &[String]) -> String {
     params.iter().map(|p| escape_value(p)).collect::<Vec<_>>().join(":")
@@ -220,8 +215,8 @@ mod tests {
         let v = parse("#NOTES:\n// measure 0\n1000\n;");
         assert_eq!(v[0].raw, "\n// measure 0\n1000\n");
         assert_eq!(v[0].first(), "\n\n1000\n");
-        let v = parse(&format!("#ARTIST:{};", escape("A // B >///<")));
+        let v = parse(&format!("#ARTIST:{};", escape_value("A // B >///<")));
         assert_eq!(v[0].first(), "A // B >///<");
-        assert_eq!(escape("Re:Start"), "Re\\:Start");
+        assert_eq!(escape_value("Re:Start"), "Re\\:Start");
     }
 }

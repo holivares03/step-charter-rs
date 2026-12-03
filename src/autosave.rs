@@ -214,7 +214,7 @@ pub fn find_orphans(base: &Path) -> Vec<Orphan> {
             }
         }
     }
-    out.sort_by(|a, b| b.saved.cmp(&a.saved));
+    out.sort_by_key(|i| std::cmp::Reverse(i.saved));
     out
 }
 

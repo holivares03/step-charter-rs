@@ -294,11 +294,11 @@ impl App {
                         ui.close_menu();
                         self.requantize_selection();
                     }
-                    if self.chart().map(|c| c.players).unwrap_or(1) > 1 {
-                        if ui.add_enabled(has_sel, egui::Button::new("Pasar la selección al jugador siguiente").shortcut_text("/")).clicked() {
-                            ui.close_menu();
-                            self.slash_key();
-                        }
+                    if self.chart().map(|c| c.players).unwrap_or(1) > 1
+                        && ui.add_enabled(has_sel, egui::Button::new("Pasar la selección al jugador siguiente").shortcut_text("/")).clicked()
+                    {
+                        ui.close_menu();
+                        self.slash_key();
                     }
                 });
                 ui.menu_button("Tempo", |ui| {

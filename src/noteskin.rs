@@ -309,7 +309,6 @@ pub struct ArrowSprites {
 }
 
 pub struct ExternalSkin {
-    pub name: String,
     /// Por dirección pump: ↙ ↖ centro ↗ ↘.
     arrows: [ArrowSprites; 5],
 }
@@ -494,7 +493,7 @@ pub fn load_external(ctx: &egui::Context, dir: &Path) -> Result<ExternalSkin, St
     if arrows.iter().all(|a| a.tap.is_none()) {
         return Err(format!("{} no parece un noteskin pump (no tiene 'Tap Note')", name));
     }
-    Ok(ExternalSkin { name, arrows })
+    Ok(ExternalSkin { arrows })
 }
 
 /// Carpeta donde se copian los noteskins importados de un simulador
