@@ -41,7 +41,7 @@ nuevas, y en la [sección 13](#13-hoja-de-ruta), la hoja de ruta de las próxima
 | Nuevo chart | ✅ | Shift+N; copia los cambios de BPM del chart actual (y, si se marca, sus gimmicks) y puede copiar las notas (convertidas entre single, half-double y double) |
 | Borrar chart | ✅ | Ctrl+Supr, con confirmación y deshacer |
 | Propiedades del chart (tipo, descripción, dificultad, nivel, autor) | ✅ | Shift+C; el tipo sólo cambia entre estilos con el mismo número de columnas |
-| Estadísticas del chart: conteo de notas (cada tipo las selecciona; copiar), NPS promedio y máximo y gráfico de densidad | ✅ | En *Propiedades del chart*, como ArrowVortex. Un salto cuenta como una pisada y el máximo es el mismo del minimapa; el gráfico abarca toda la canción, con el cursor y la línea del BPM (si cambia), y un clic lleva el cursor ahí, igual que el máximo. El NPS y el gráfico son de la versión actual de ArrowVortex |
+| Estadísticas del chart: conteo de notas (cada tipo las selecciona; copiar), NPS promedio y máximo y gráfico de densidad | ✅ | En *Propiedades del chart*, como ArrowVortex. Un salto cuenta como una pisada, y en pump un hold que empieza en el mismo panel a un beat o menos de otro hold no cuenta (el panel queda apretado); el máximo es el mismo del minimapa; el gráfico abarca toda la canción, con el cursor y la línea del BPM (si cambia), y un clic lleva el cursor ahí, igual que el máximo. El NPS y el gráfico son de la versión actual de ArrowVortex |
 | Estimar la dificultad analizando las notas | ❌ | |
 | Convertir ITG couples ↔ routine | ❌ | |
 

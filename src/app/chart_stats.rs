@@ -20,7 +20,7 @@ const GRAPH_BAR_W: f32 = 2.0;
 const BPM_MIN_SECS: f64 = 0.1;
 
 /// Cómo se lee el stream breakdown.
-const BREAKDOWN_TIP: &str = "Compases seguidos con 16 filas con notas o más (un salto cuenta una vez), como en ArrowVortex:
+const BREAKDOWN_TIP: &str = "Compases seguidos con 16 filas con pisadas o más (un salto cuenta una vez; en pump, los holds seguidos en un panel también), como en ArrowVortex:
 16 = compases de 1/16 · /8/ = de 1/24 (24 o más) · *4* = de 1/32 (32 o más).";
 const SHOW_ALL_TIP: &str = "Escribir todo, compás por compás: también los descansos entre streams, entre paréntesis, como 16 (4) /8/.
 Sin esto, como en ArrowVortex, no sale un compás de 1/16 entre dos de 1/24 o 1/32.";
@@ -198,7 +198,8 @@ pub(super) fn stats_ui(ui: &mut Ui, stats: &ChartStats, view: &GraphView) -> Sta
             ui.label(format!("Duración {}", fmt_duration(d))).on_hover_text("De la primera a la última pisada");
             ui.weak("·");
             ui.label(format!("NPS promedio {:.1}", stats.average))
-                .on_hover_text("Notas por segundo de la primera a la última pisada. Un salto cuenta como una pisada; las minas, los fakes y las notas en warps no cuentan.");
+                .on_hover_text("Notas por segundo de la primera a la última pisada. Un salto cuenta como una pisada; las minas, los fakes y las notas en warps no cuentan.
+En pump, tampoco un hold que empieza en el mismo panel a un beat o menos de otro hold: el panel se deja apretado.");
             ui.weak("·");
             ui.label("máximo");
             let link = ui

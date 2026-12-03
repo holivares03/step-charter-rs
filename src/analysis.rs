@@ -3,15 +3,42 @@
 //! breakdown).
 //!
 //! Una pisada es una fila con notas que se evalúan: un salto cuenta como una sola, y no cuentan
-//! las minas, los fakes, las notas especiales ni las notas dentro de warps o fakes.
+//! las minas, los fakes, las notas especiales ni las notas dentro de warps o fakes. En pump
+//! tampoco cuenta un hold que empieza en el mismo panel poco después de que termina otro: el panel
+//! se deja apretado y el hold sale perfect sin volver a pisar.
 
 use crate::simfile::notes::{Note, NoteKind};
-use crate::simfile::timing::{TimingData, TimingTable, ROWS_PER_MEASURE};
+use crate::simfile::style::Game;
+use crate::simfile::timing::{TimingData, TimingTable, ROWS_PER_BEAT, ROWS_PER_MEASURE};
 use crate::simfile::Chart;
 
 /// La nota se evalúa: no es mina, fake ni nota especial, y no está dentro de un warp o un fake.
 fn judged(n: &Note, timing: &TimingData) -> bool {
     !n.fake && !matches!(n.kind, NoteKind::Mine | NoteKind::Special(_) | NoteKind::AutoKeysound) && !timing.is_unjudgable(n.row)
+}
+
+/// En pump, un hold que empieza a lo más esto (filas) después de que termina otro hold en el mismo
+/// panel, sin notas entre medio, no se pisa: el panel sigue apretado. Así, los holds cortos
+/// repetidos en un panel (cada 1/48, o uno por beat) cuentan como una sola pisada.
+const HOLD_CHAIN_MAX_GAP_ROWS: i32 = ROWS_PER_BEAT;
+
+/// Las notas que hay que pisar, en orden: las que se evalúan, sin los holds que siguen a otro
+/// hold en el mismo panel (en pump).
+fn pressed_notes<'a>(chart: &'a Chart, timing: &TimingData) -> Vec<&'a Note> {
+    let mut notes: Vec<&Note> = chart.notes.iter().filter(|n| judged(n, timing)).collect();
+    notes.sort_by_key(|n| (n.row, n.player, n.col));
+    if chart.style.game != Game::Pump {
+        return notes;
+    }
+    // Por panel (jugador, columna): la fila donde termina la última nota y si era un hold.
+    let mut last: std::collections::HashMap<(u8, u8), (i32, bool)> = std::collections::HashMap::new();
+    notes.retain(|n| {
+        let hold = n.kind == NoteKind::Hold;
+        let chained = hold && last.get(&(n.player, n.col)).is_some_and(|&(end, was_hold)| was_hold && n.row - end <= HOLD_CHAIN_MAX_GAP_ROWS);
+        last.insert((n.player, n.col), (n.end_row, hold));
+        !chained
+    });
+    notes
 }
 
 /// Medio ancho (s) de la ventana con que se mide la densidad alrededor de un momento.
@@ -21,7 +48,7 @@ const DENSITY_MAX_STEP_SECS: f64 = 0.1;
 
 /// Momentos (s) de las pisadas del chart, en orden.
 pub fn step_times(chart: &Chart, timing: &TimingData, table: &TimingTable) -> Vec<f64> {
-    let mut rows: Vec<(u8, i32)> = chart.notes.iter().filter(|n| judged(n, timing)).map(|n| (n.player, n.row)).collect();
+    let mut rows: Vec<(u8, i32)> = pressed_notes(chart, timing).iter().map(|n| (n.player, n.row)).collect();
     rows.sort_unstable();
     rows.dedup();
     let mut times: Vec<f64> = rows.iter().map(|&(_, r)| table.time_at_row(r)).collect();
@@ -138,7 +165,7 @@ impl StreamBreakdown {
 /// Tramos de compases del mismo tipo, del primer stream al último (los descansos del principio
 /// y del final no cuentan). Cada fila con pisadas cuenta una vez, aunque sea un salto.
 fn stream_runs(chart: &Chart, timing: &TimingData) -> Vec<Run> {
-    let mut rows: Vec<i32> = chart.notes.iter().filter(|n| judged(n, timing)).map(|n| n.row).collect();
+    let mut rows: Vec<i32> = pressed_notes(chart, timing).iter().map(|n| n.row).collect();
     rows.sort_unstable();
     rows.dedup();
     let (Some(&first), Some(&last)) = (rows.first(), rows.last()) else { return Vec::new() };
@@ -256,6 +283,35 @@ mod tests {
             Note::new(3 * ROWS_PER_BEAT, 1, NoteKind::Hold),
         ]);
         assert_eq!(step_times(&chart, &td, &table), vec![0.0, 1.5]);
+    }
+
+    #[test]
+    fn en_pump_los_holds_seguidos_en_un_panel_son_una_pisada() {
+        let td = TimingData { bpms: vec![BpmSeg { row: 0, bpm: 120.0 }], ..Default::default() };
+        let table = TimingTable::new(&td);
+        let hold = |row: i32, col: u8, len: i32| {
+            let mut n = Note::new(row, col, NoteKind::Hold);
+            n.end_row = row + len;
+            n
+        };
+        let b = ROWS_PER_BEAT;
+        let mut notes: Vec<Note> = (0..6).map(|i| hold(i * 4, 2, 2)).collect(); // 6 holds cortos cada 1/48
+        notes.push(hold(2 * b, 2, 2)); // a más de un beat del anterior: se pisa
+        notes.push(Note::new(3 * b, 2, NoteKind::Tap)); // un tap siempre se pisa
+        notes.push(hold(3 * b + 12, 2, 2)); // después de un tap: se pisa
+        notes.push(hold(4 * b, 2, 2)); // a menos de un beat del hold anterior: no
+        notes.push(hold(4 * b, 0, 2)); // otro panel: se pisa (y es la misma fila)
+        let chart = chart_with(notes.clone());
+        let beats: Vec<f64> = step_times(&chart, &td, &table).iter().map(|t| t * 2.0).collect();
+        assert_eq!(beats, vec![0.0, 2.0, 3.0, 3.25, 4.0]);
+        // En dance (ITG) cada hold se pisa.
+        let mut dance = Chart::new(*crate::simfile::style::find("dance-single").unwrap());
+        dance.notes = notes.into_iter().filter(|n| n.col < 4).collect();
+        assert_eq!(step_times(&dance, &td, &table).len(), 6 + 4);
+        // El stream breakdown cuenta las mismas pisadas: 16 holds cortos por compás en un panel
+        // no son un stream.
+        let chain = chart_with((0..32).map(|i| hold(i * 12, 1, 6)).collect());
+        assert!(stream_breakdown(&chain, &td, true).items.is_empty());
     }
 
     #[test]

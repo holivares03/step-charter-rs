@@ -31,6 +31,11 @@ Todos los cambios importantes de Step Charter. El formato sigue
   vuelve a aparecer hasta la siguiente, y queda el aviso de la barra de estado. Si al abrir está
   el aviso de recuperar copias, espera a que lo cierres. Como la ventana la abre la versión
   instalada, se nota desde la versión que trae este cambio.
+- En pump, un hold que empieza en el mismo panel a un beat o menos de que termina otro hold ya
+  no cuenta como una pisada nueva en la densidad del minimapa (ni en las estadísticas y el
+  stream breakdown): el panel se deja apretado y sale perfect sin volver a pisar. Los holds
+  cortos repetidos en un panel daban picos falsos, como 25 NPS en Phantom -Intermezzo- S7 (ahora
+  4.7); en la biblioteca, el máximo bajaba 1 NPS o más en 265 de 8436 charts de pump.
 
 ### Arreglado
 - Las novedades de la ventana *Actualizaciones* se veían con las marcas de Markdown a la vista
