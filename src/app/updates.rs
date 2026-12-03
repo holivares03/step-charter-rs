@@ -168,8 +168,10 @@ impl App {
                     if !rel.notes.trim().is_empty() {
                         ui.add_space(4.0);
                         ui.label("Novedades:");
-                        egui::ScrollArea::vertical().max_height(240.0).show(ui, |ui| {
-                            ui.label(RichText::new(rel.notes.trim()).small());
+                        // Lo que queda de pantalla después del resto de la ventana (unas 180 px).
+                        let max_h = (super::window_body_max_height(ctx) - 180.0).clamp(160.0, 520.0);
+                        egui::ScrollArea::vertical().max_height(max_h).auto_shrink([false, true]).show(ui, |ui| {
+                            super::markdown::show(ui, rel.notes.trim());
                         });
                     }
                     ui.add_space(6.0);

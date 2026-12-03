@@ -4,7 +4,8 @@
 //! y mouse), `menus`, `panels` (panel izquierdo, barra de estado, minimapa y notefield),
 //! `selection` (selección, portapapeles y transformaciones), `tempo` (edición de tempo),
 //! `noteskins`, `dialogs` (canción y charts), `info` (atajos, registro y *Acerca de*),
-//! `updates`, `skins_import`, `appearance` (tamaño de la interfaz) y `theme` (tema y paleta).
+//! `updates` (y `markdown`, para sus notas), `skins_import`, `appearance` (tamaño de la
+//! interfaz) y `theme` (tema y paleta).
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -36,6 +37,7 @@ mod info;
 mod input;
 mod labels;
 mod looping;
+mod markdown;
 mod menus;
 mod noteskins;
 mod panels;

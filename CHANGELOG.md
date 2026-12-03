@@ -6,6 +6,13 @@ Todos los cambios importantes de Step Charter. El formato sigue
 
 ## [Sin publicar]
 
+### Arreglado
+- Las novedades de la ventana *Actualizaciones* se veían con las marcas de Markdown a la vista
+  (`###`, `*texto*`, `` `código` ``). Ahora los títulos se ven más grandes, los nombres de menú
+  en cursiva, las listas con viñetas y las líneas cortadas se juntan en párrafos. El texto
+  usa el tamaño normal (antes era el pequeño) y el recuadro es más alto si cabe en la pantalla.
+  Se nota al anunciarse la versión siguiente a ésta: la ventana la dibuja la versión instalada.
+
 ## [0.7.0] - 2026-12-02
 
 Tamaño de la interfaz, tema y sincronía. La interfaz se puede agrandar hasta 150 % y elegir
