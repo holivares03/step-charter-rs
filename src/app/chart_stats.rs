@@ -1,11 +1,12 @@
 //! Estadísticas en *Propiedades del chart*, como las de ArrowVortex: el conteo de notas (cada
 //! tipo es un botón que selecciona esas notas), la duración, las notas por segundo (promedio y
-//! máximo) y el gráfico de densidad de toda la canción, con el cursor y el BPM.
+//! máximo), el gráfico de densidad de toda la canción, con el cursor y el BPM, y el stream
+//! breakdown (cada tramo es un botón que lo selecciona).
 
 use egui::{pos2, vec2, Mesh, Rect, Sense, Shape, Stroke, Ui};
 
 use super::{fmt_time, theme};
-use crate::analysis;
+use crate::analysis::{self, StreamBreakdown};
 use crate::minimap::density_color;
 use crate::simfile::timing::{beat_to_row, TimingData, TimingTable, ROWS_PER_MEASURE};
 use crate::simfile::Chart;
@@ -17,6 +18,12 @@ const GRAPH_BAR_W: f32 = 2.0;
 /// Un tramo de BPM más corto que esto (s) no cuenta para la escala de la línea del BPM: así los
 /// BPM enormes de un instante (warps hechos con BPM) no aplastan el resto.
 const BPM_MIN_SECS: f64 = 0.1;
+
+/// Cómo se lee el stream breakdown.
+const BREAKDOWN_TIP: &str = "Compases seguidos con 16 filas con pisadas o más (un salto cuenta una vez; en pump, los holds seguidos en un panel también), como en ArrowVortex:
+16 = compases de 1/16 · /8/ = de 1/24 (24 o más) · *4* = de 1/32 (32 o más).";
+const SHOW_ALL_TIP: &str = "Escribir todo, compás por compás: también los descansos entre streams, entre paréntesis, como 16 (4) /8/.
+Sin esto, como en ArrowVortex, no sale un compás de 1/16 entre dos de 1/24 o 1/32.";
 
 /// Un tipo de nota en el conteo.
 struct CountItem {
@@ -46,10 +53,13 @@ pub(super) struct ChartStats {
     peak: Option<(f64, f64)>,
     /// Tramos de BPM: (inicio en s, BPM), en orden.
     bpms: Vec<(f64, f64)>,
+    breakdown: StreamBreakdown,
+    /// El breakdown lleva todo (también los descansos).
+    show_all: bool,
 }
 
 impl ChartStats {
-    pub(super) fn new(chart: &Chart, td: &TimingData, table: &TimingTable) -> Self {
+    pub(super) fn new(chart: &Chart, td: &TimingData, table: &TimingTable, show_all: bool) -> Self {
         let c = chart.counts();
         let warped = chart.notes.iter().filter(|n| td.is_unjudgable(n.row)).count() as u32;
         let item = |code, one, many, count, tip, always| CountItem { code, one, many, count, tip, always };
@@ -71,6 +81,8 @@ impl ChartStats {
             peak: analysis::peak_nps(&times),
             bpms: td.bpms.iter().map(|b| (table.time_at_row(b.row), b.bpm)).collect(),
             times,
+            breakdown: analysis::stream_breakdown(chart, td, show_all),
+            show_all,
         }
     }
 
@@ -100,6 +112,10 @@ pub(super) struct StatsAction {
     pub seek: Option<f64>,
     /// Copiar este texto.
     pub copy: Option<String>,
+    /// Seleccionar las filas de un tramo del breakdown (de `r0` a `r1`, sin incluirla) y qué es.
+    pub select_rows: Option<(i32, i32, String)>,
+    /// Breakdown con todo (sí o no), si se cambió.
+    pub show_all: Option<bool>,
 }
 
 /// Lo que el gráfico necesita además de las estadísticas.
@@ -182,7 +198,8 @@ pub(super) fn stats_ui(ui: &mut Ui, stats: &ChartStats, view: &GraphView) -> Sta
             ui.label(format!("Duración {}", fmt_duration(d))).on_hover_text("De la primera a la última pisada");
             ui.weak("·");
             ui.label(format!("NPS promedio {:.1}", stats.average))
-                .on_hover_text("Notas por segundo de la primera a la última pisada. Un salto cuenta como una pisada; las minas, los fakes y las notas en warps no cuentan.");
+                .on_hover_text("Notas por segundo de la primera a la última pisada. Un salto cuenta como una pisada; las minas, los fakes y las notas en warps no cuentan.
+En pump, tampoco un hold que empieza en el mismo panel a un beat o menos de otro hold: el panel se deja apretado.");
             ui.weak("·");
             ui.label("máximo");
             let link = ui
@@ -196,7 +213,55 @@ pub(super) fn stats_ui(ui: &mut Ui, stats: &ChartStats, view: &GraphView) -> Sta
     if let Some(t) = density_graph(ui, stats, view) {
         act.seek = Some(t);
     }
+    ui.separator();
+    breakdown_ui(ui, stats, &mut act);
     act
+}
+
+/// Compases (para el texto) de un tramo del breakdown: "compás 12" o "compases 12 a 27".
+fn measures_text(r0: i32, r1: i32) -> String {
+    let (m0, m1) = (r0.div_euclid(ROWS_PER_MEASURE), (r1 - 1).div_euclid(ROWS_PER_MEASURE));
+    if m1 <= m0 {
+        format!("compás {}", m0)
+    } else {
+        format!("compases {} a {}", m0, m1)
+    }
+}
+
+/// El stream breakdown: cada tramo es un botón que lo selecciona (y lleva el cursor a su
+/// inicio), como en ArrowVortex.
+fn breakdown_ui(ui: &mut Ui, stats: &ChartStats, act: &mut StatsAction) {
+    let b = &stats.breakdown;
+    ui.horizontal(|ui| {
+        ui.strong("Stream breakdown").on_hover_text(BREAKDOWN_TIP);
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            let copy = ui.add_enabled(!b.items.is_empty(), egui::Button::new("Copiar").small()).on_hover_text("Copiar el stream breakdown");
+            if copy.clicked() {
+                act.copy = Some(b.text());
+            }
+            let mut show_all = stats.show_all;
+            if ui.checkbox(&mut show_all, "Mostrar todo").on_hover_text(SHOW_ALL_TIP).changed() {
+                act.show_all = Some(show_all);
+            }
+        });
+    });
+    if b.items.is_empty() {
+        ui.weak("Sin streams: ningún compás tiene 16 filas con notas o más.");
+        return;
+    }
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing.x = 4.0;
+        for item in &b.items {
+            let where_ = measures_text(item.r0, item.r1);
+            if ui.add(egui::Button::new(&item.text).small()).on_hover_text(format!("{} · clic: seleccionar", where_)).clicked() {
+                act.select_rows = Some((item.r0, item.r1, format!("«{}» ({})", item.text, where_)));
+            }
+        }
+    });
+    ui.label(format!("Stream: {} compases ({:.1} %) · en 1/16: {}", b.measures, b.percent, b.measures16)).on_hover_text(
+        "Compases de stream y qué parte son de lo que va del primer stream al final del último.
+En 1/16: un compás de 1/24 cuenta 1.5 y uno de 1/32, 2.",
+    );
 }
 
 /// Gráfico de la densidad (notas por segundo) a lo largo de la canción, con los colores del
@@ -270,7 +335,7 @@ mod tests {
     fn stats_of(notes: Vec<Note>, td: &TimingData) -> ChartStats {
         let mut chart = Chart::new(*crate::simfile::style::find("pump-single").unwrap());
         chart.notes = notes;
-        ChartStats::new(&chart, td, &TimingTable::new(td))
+        ChartStats::new(&chart, td, &TimingTable::new(td), false)
     }
 
     #[test]

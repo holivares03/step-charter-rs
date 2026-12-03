@@ -15,6 +15,15 @@ Todos los cambios importantes de Step Charter. El formato sigue
   los colores del minimapa, la línea del cursor y la del BPM si cambia. Un clic o arrastre en el
   gráfico mueve el cursor ahí, y con el mouse encima se ve el compás, el tiempo, las notas por
   segundo y el BPM. *Copiar* copia el conteo y las notas por segundo.
+- Stream breakdown en *Propiedades del chart*, con la notación de ArrowVortex (la de ITG): los
+  compases seguidos con 16 filas con notas o más, como `16 /8/ *4*` (1/16, 1/24 y 1/32). Con
+  *Mostrar todo* (se recuerda entre sesiones) sale compás por compás, también con los descansos
+  entre paréntesis: `16 (4) /8/ *4*`. Cada tramo es un botón que lo selecciona y lleva el cursor
+  a su inicio, y abajo está el total de compases de stream y su equivalente en 1/16. *Copiar*
+  copia el breakdown. Comparado con ArrowVortex en 8685 charts de la biblioteca, los streams dan
+  lo mismo salvo en dos fallas suyas que aquí no están: el último compás del chart tomaba el
+  tipo del anterior, y un compás vacío después de un stream salía como un stream de un compás.
+  El modo comprimido de ArrowVortex (`16-8/32`) no está.
 
 ### Cambiado
 - Cuando hay una versión nueva, la ventana *Actualizaciones* se abre sola al abrir Step Charter
@@ -22,6 +31,11 @@ Todos los cambios importantes de Step Charter. El formato sigue
   vuelve a aparecer hasta la siguiente, y queda el aviso de la barra de estado. Si al abrir está
   el aviso de recuperar copias, espera a que lo cierres. Como la ventana la abre la versión
   instalada, se nota desde la versión que trae este cambio.
+- En pump, un hold que empieza en el mismo panel a un beat o menos de que termina otro hold ya
+  no cuenta como una pisada nueva en la densidad del minimapa (ni en las estadísticas y el
+  stream breakdown): el panel se deja apretado y sale perfect sin volver a pisar. Los holds
+  cortos repetidos en un panel daban picos falsos, como 25 NPS en Phantom -Intermezzo- S7 (ahora
+  4.7); en la biblioteca, el máximo bajaba 1 NPS o más en 265 de 8436 charts de pump.
 
 ### Arreglado
 - Las novedades de la ventana *Actualizaciones* se veían con las marcas de Markdown a la vista

@@ -8,7 +8,7 @@ La lista de ArrowVortex sale de los menús, diálogos, atajos y textos de ArrowV
 tiene la versión actual lo dice en las notas. Al final están los extras propios y las ideas
 nuevas, y en la [sección 13](#13-hoja-de-ruta), la hoja de ruta de las próximas versiones.
 
-**Resumen de paridad con ArrowVortex:** 103 ✅ · 6 🟡 · 18 ❌ (127 funciones)
+**Resumen de paridad con ArrowVortex:** 105 ✅ · 6 🟡 · 17 ❌ (128 funciones)
 
 ---
 
@@ -41,7 +41,7 @@ nuevas, y en la [sección 13](#13-hoja-de-ruta), la hoja de ruta de las próxima
 | Nuevo chart | ✅ | Shift+N; copia los cambios de BPM del chart actual (y, si se marca, sus gimmicks) y puede copiar las notas (convertidas entre single, half-double y double) |
 | Borrar chart | ✅ | Ctrl+Supr, con confirmación y deshacer |
 | Propiedades del chart (tipo, descripción, dificultad, nivel, autor) | ✅ | Shift+C; el tipo sólo cambia entre estilos con el mismo número de columnas |
-| Estadísticas del chart: conteo de notas (cada tipo las selecciona; copiar), NPS promedio y máximo y gráfico de densidad | ✅ | En *Propiedades del chart*, como ArrowVortex. Un salto cuenta como una pisada y el máximo es el mismo del minimapa; el gráfico abarca toda la canción, con el cursor y la línea del BPM (si cambia), y un clic lleva el cursor ahí, igual que el máximo. El NPS y el gráfico son de la versión actual de ArrowVortex |
+| Estadísticas del chart: conteo de notas (cada tipo las selecciona; copiar), NPS promedio y máximo y gráfico de densidad | ✅ | En *Propiedades del chart*, como ArrowVortex. Un salto cuenta como una pisada, y en pump un hold que empieza en el mismo panel a un beat o menos de otro hold no cuenta (el panel queda apretado); el máximo es el mismo del minimapa; el gráfico abarca toda la canción, con el cursor y la línea del BPM (si cambia), y un clic lleva el cursor ahí, igual que el máximo. El NPS y el gráfico son de la versión actual de ArrowVortex |
 | Estimar la dificultad analizando las notas | ❌ | |
 | Convertir ITG couples ↔ routine | ❌ | |
 
@@ -159,7 +159,8 @@ nuevas, y en la [sección 13](#13-hoja-de-ruta), la hoja de ruta de las próxima
 | Seleccionar segmentos de tempo por tipo | ✅ | *Editar → Seleccionar cambios de tempo*, dentro de la región o en todo el chart; también con el mouse (clic, Shift+clic, rectángulo) |
 | Abrir el editor al seleccionar una sola caja de tempo, como opción (*Selection Tempo Editor*) | ✅ | *Tempo → Abrir el editor al seleccionar una caja de tempo* (se recuerda). De la versión actual de ArrowVortex |
 | Copiar / pegar datos de tempo | ✅ | Ctrl+C / Ctrl+V con cajas de tempo seleccionadas (solas o con notas, también entre ventanas) y menú *Tempo* |
-| Tempo breakdown / stream breakdown (copiar al portapapeles) | ❌ | |
+| Stream breakdown (copiar al portapapeles) | ✅ | En *Propiedades del chart*, con la notación de ArrowVortex: `16 /8/ *4*`, y con *Mostrar todo* (se recuerda) compás por compás, también con los descansos: `16 (4) /8/ *4*`. Sin su modo comprimido (`16-8/32`). Cada tramo es un botón que lo selecciona, con el total de compases de stream y su equivalente en 1/16. Sin dos fallas de ArrowVortex: el último compás tomaba el tipo del anterior, y un compás vacío después de un stream salía como un stream de un compás |
+| Tempo breakdown (los cambios de tempo por tipo; clic para ir) | ✅ | *Todos los segmentos* del editor de tempo (Shift+T), con *ir* y quitar |
 | Lista de labels: ir a cada uno y copiarlos al portapapeles (*Labels…*) | ✅ | *Tempo → Lista de labels…*: el label del cursor (escribirlo lo crea, borrarlo lo quita), la lista en tiempo, beat o fila (clic para ir) y *Copiar*. De la versión actual de ArrowVortex |
 
 ## 9. Audio
@@ -246,7 +247,7 @@ Propuestas iniciales (se pueden quitar o reordenar):
   Descartada (2026-12-03): los errores se ven al probar la canción, y es difícil generalizar qué
   es un error o un aviso.
 - [x] Estadísticas: NPS y gráfico de densidad, en *Propiedades del chart* (0.8.0).
-- [ ] Stream breakdown, con la notación de ArrowVortex (la de ITG).
+- [x] Stream breakdown, con la notación de ArrowVortex (la de ITG) (0.8.0).
 - [ ] Comparar dos charts (diff visual).
 - [ ] Modo práctica: jugar el chart con el teclado, con juicios, o autoplay.
 - [x] Repetir una región en bucle para afinar la sincronía (0.7.0).
@@ -355,8 +356,8 @@ Después, la sincronía:
 
 - [x] Estadísticas en *Propiedades del chart*, como ArrowVortex: conteo de notas (cada tipo las
   selecciona), NPS promedio y máximo y gráfico de densidad de toda la canción.
-- [ ] Stream breakdown con la notación de ArrowVortex (la de ITG) y tempo breakdown, para copiar
-  al portapapeles.
+- [x] Stream breakdown con la notación de ArrowVortex (la de ITG), para copiar al portapapeles.
+  El tempo breakdown de ArrowVortex ya estaba: es *Todos los segmentos* del editor de tempo.
 - [ ] Estimar el nivel con el método de ArrowVortex, entrenado con los charts oficiales de pump
   (de 1st a Phoenix; los demás packs usan niveles de ITG).
 - [ ] Comparar dos charts (por definir: si compara charts o canciones).
