@@ -30,6 +30,7 @@ use crate::simfile::{self, Chart, Song, Tag};
 use crate::snap;
 
 mod appearance;
+mod chart_stats;
 mod detect;
 mod dialogs;
 mod files;
