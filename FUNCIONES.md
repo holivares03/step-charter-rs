@@ -8,7 +8,7 @@ La lista de ArrowVortex sale de los menús, diálogos, atajos y textos de ArrowV
 tiene la versión actual lo dice en las notas. Al final están los extras propios y las ideas
 nuevas, y en la [sección 13](#13-hoja-de-ruta), la hoja de ruta de las próximas versiones.
 
-**Resumen de paridad con ArrowVortex:** 102 ✅ · 6 🟡 · 18 ❌ (126 funciones)
+**Resumen de paridad con ArrowVortex:** 103 ✅ · 6 🟡 · 18 ❌ (127 funciones)
 
 ---
 
@@ -41,6 +41,7 @@ nuevas, y en la [sección 13](#13-hoja-de-ruta), la hoja de ruta de las próxima
 | Nuevo chart | ✅ | Shift+N; copia los cambios de BPM del chart actual (y, si se marca, sus gimmicks) y puede copiar las notas (convertidas entre single, half-double y double) |
 | Borrar chart | ✅ | Ctrl+Supr, con confirmación y deshacer |
 | Propiedades del chart (tipo, descripción, dificultad, nivel, autor) | ✅ | Shift+C; el tipo sólo cambia entre estilos con el mismo número de columnas |
+| Estadísticas del chart: conteo de notas (cada tipo las selecciona; copiar), NPS promedio y máximo y gráfico de densidad | ✅ | En *Propiedades del chart*, como ArrowVortex. Un salto cuenta como una pisada y el máximo es el mismo del minimapa; el gráfico abarca toda la canción, con el cursor y la línea del BPM (si cambia), y un clic lleva el cursor ahí, igual que el máximo. El NPS y el gráfico son de la versión actual de ArrowVortex |
 | Estimar la dificultad analizando las notas | ❌ | |
 | Convertir ITG couples ↔ routine | ❌ | |
 
@@ -241,8 +242,11 @@ Propuestas iniciales (se pueden quitar o reordenar):
 - [x] Co-op: mostrar sólo un jugador y avisar si dos jugadores chocan (0.6.0).
 - [ ] Importar / exportar formato UCS (Andamiro).
 - [x] Convertir entre estilos pump: single ↔ double ↔ half-double (0.6.0).
-- [ ] Validador de charts con lista navegable (holds sin cola, notas en warps, saltos imposibles…).
-- [ ] Estadísticas: NPS, gráfico de densidad, stream breakdown estilo pump.
+- ~~Validador de charts con lista navegable (holds sin cola, notas en warps, saltos imposibles…).~~
+  Descartada (2026-12-03): los errores se ven al probar la canción, y es difícil generalizar qué
+  es un error o un aviso.
+- [x] Estadísticas: NPS y gráfico de densidad, en *Propiedades del chart* (0.8.0).
+- [ ] Stream breakdown, con la notación de ArrowVortex (la de ITG).
 - [ ] Comparar dos charts (diff visual).
 - [ ] Modo práctica: jugar el chart con el teclado, con juicios, o autoplay.
 - [x] Repetir una región en bucle para afinar la sincronía (0.7.0).
@@ -349,10 +353,16 @@ Después, la sincronía:
 
 ### 0.8.0 — Analizar el chart
 
-- [ ] Validador con lista navegable (holds sin cola, notas en warps, saltos imposibles…).
-- [ ] NPS, gráfico de densidad, stream breakdown estilo pump y tempo breakdown (copiar al
-  portapapeles).
-- [ ] Estimar el nivel y comparar dos charts.
+- [x] Estadísticas en *Propiedades del chart*, como ArrowVortex: conteo de notas (cada tipo las
+  selecciona), NPS promedio y máximo y gráfico de densidad de toda la canción.
+- [ ] Stream breakdown con la notación de ArrowVortex (la de ITG) y tempo breakdown, para copiar
+  al portapapeles.
+- [ ] Estimar el nivel con el método de ArrowVortex, entrenado con los charts oficiales de pump
+  (de 1st a Phoenix; los demás packs usan niveles de ITG).
+- [ ] Comparar dos charts (por definir: si compara charts o canciones).
+
+El validador de charts se descartó (2026-12-03): los errores se ven al probar la canción, y es
+difícil generalizar qué es un error o un aviso.
 
 ### 0.9.0 — Formatos
 
@@ -422,7 +432,8 @@ También en la 1.0.0:
 Poner, mover y estirar notas con el mouse (sacado de la 0.6.0 el 2026-11-30), abrir `.dwi` y
 `.osu`, exportar notas como Lua, convertir ITG couples ↔ routine, noteskins propios de
 ArrowVortex y clásico por cuantización, estilos configurables, convertir la música a otros
-formatos y notefield de vista previa al lado.
+formatos, notefield de vista previa al lado y validador de charts (sacado de la 0.8.0 el
+2026-12-03).
 
 ### En paralelo (PRs `chore:`)
 

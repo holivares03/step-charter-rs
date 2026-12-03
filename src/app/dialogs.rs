@@ -5,6 +5,7 @@ use std::path::Path;
 
 use egui::RichText;
 
+use super::chart_stats::{stats_ui, ChartStats, GraphView, StatsAction};
 use super::{style_color, text_input_active, theme, App, UndoEntry};
 use crate::edit::{self, Converted};
 use crate::simfile::style::{self, PlayerMode, Style};
@@ -423,6 +424,7 @@ impl App {
         let mut new_style: Option<Style> = None;
         let mut new_players: Option<u8> = None;
         let mut delete = false;
+        let mut stats_act = StatsAction::default();
         let pin = self.is_pinned("Propiedades del chart");
         let win = super::pinned_window(ctx, "Propiedades del chart", pin).open(&mut open).resizable(false).default_width(340.0).show(ctx, |ui| {
             let Some(chart) = self.chart() else {
@@ -494,17 +496,23 @@ impl App {
                     ui.end_row();
                 }
             });
+            if chart.timing.is_some() {
+                ui.weak("Este chart tiene timing propio.");
+            }
             ui.separator();
-            let c = chart.counts();
-            ui.weak(format!(
-                "{} pasos · {} saltos · {} holds · {} rolls · {} minas{}",
-                c.steps,
-                c.jumps,
-                c.holds,
-                c.rolls,
-                c.mines,
-                if chart.timing.is_some() { " · timing propio" } else { "" }
-            ));
+            if let Some(td) = self.timing() {
+                let stats = ChartStats::new(chart, td, &self.table);
+                let view = GraphView {
+                    // Toda la canción, como el minimapa: del inicio de la música (o del beat 0, si
+                    // empieza antes) a la fila final.
+                    range: (self.table.time_at_row(0).min(0.0), self.table.time_at_row(self.end_row())),
+                    cursor: self.cursor_time,
+                    table: &self.table,
+                    timing: td,
+                };
+                stats_act = stats_ui(ui, &stats, &view);
+                ui.separator();
+            }
             ui.horizontal(|ui| {
                 if ui.button(RichText::new("Borrar este chart…").color(theme::palette(ui.visuals()).error)).clicked() {
                     delete = true;
@@ -514,6 +522,17 @@ impl App {
         let pin = super::window_pin(ctx, win.as_ref().map(|r| &r.response), "Propiedades del chart", pin);
         self.set_pinned("Propiedades del chart", pin);
         self.show_chart_props = open;
+        if let Some(code) = stats_act.select {
+            self.select_by_code(code);
+        }
+        if let Some(t) = stats_act.seek {
+            let row = self.snap_beat(self.table.beat_at_time(t));
+            self.jump_to_row(row);
+        }
+        if let Some(text) = stats_act.copy {
+            self.msg(format!("Copiado: {}", text.replace('\n', " · ")));
+            ctx.copy_text(text);
+        }
         if delete {
             self.ask_delete_chart();
         }

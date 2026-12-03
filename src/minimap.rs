@@ -8,6 +8,7 @@
 
 use egui::{pos2, Align2, Color32, FontId, Mesh, Painter, Rect, Stroke};
 
+use crate::analysis;
 use crate::edit::SegKind;
 use crate::notefield::{scroll_color, seg_color, segment_labels, speed_end_row, with_alpha, DELAY_COLOR, FAKE_COLOR, LOOP_COLOR, PREVIEW_COLOR, SPEED_COLOR, STOP_COLOR, WARP_COLOR};
 use crate::noteskin;
@@ -147,7 +148,7 @@ fn axis(inp: &MinimapInput, row: i32) -> f64 {
     }
 }
 
-fn density_color(t: f32) -> Color32 {
+pub fn density_color(t: f32) -> Color32 {
     let lerp = |a: (f32, f32, f32), b: (f32, f32, f32), k: f32| {
         Color32::from_rgb((a.0 + (b.0 - a.0) * k) as u8, (a.1 + (b.1 - a.1) * k) as u8, (a.2 + (b.2 - a.2) * k) as u8)
     };
@@ -374,53 +375,12 @@ fn arrow_color(chart: &Chart, col: usize) -> Color32 {
     noteskin::arrow_color(chart.style.arrows.get(col).copied().unwrap_or(Arrow::Generic))
 }
 
-/// Media ventana (s) con la que se cuentan las notas por segundo de la densidad.
-const DENSITY_WINDOW_SECS: f64 = 1.0;
-/// Cada cuánto (s) se mide la densidad para buscar su máximo.
-const DENSITY_MAX_STEP_SECS: f64 = 0.1;
-
-/// Momentos (s) de las pisadas del chart, en orden: sin minas, fakes, notas especiales ni
-/// notas dentro de warps o fakes (no se evalúan), y un salto cuenta como una sola pisada.
-fn step_times(inp: &MinimapInput) -> Vec<f64> {
-    let mut rows: Vec<(u8, i32)> = inp
-        .chart
-        .notes
-        .iter()
-        .filter(|n| !n.fake && !matches!(n.kind, NoteKind::Mine | NoteKind::Special(_) | NoteKind::AutoKeysound))
-        .filter(|n| !inp.timing.is_unjudgable(n.row))
-        .map(|n| (n.player, n.row))
-        .collect();
-    rows.sort_unstable();
-    rows.dedup();
-    let mut times: Vec<f64> = rows.iter().map(|&(_, r)| inp.table.time_at_row(r)).collect();
-    times.sort_by(f64::total_cmp);
-    times
-}
-
-/// Notas por segundo alrededor del momento `t`: cada pisada a menos de
-/// `DENSITY_WINDOW_SECS` pesa según lo cerca que esté (un triángulo), así la curva sale suave y
-/// una nota por beat a 120 BPM da 2. Se mide en el tiempo, no en el eje del minimapa: no cambia
-/// con la vista (por tiempo, por filas o de juego) ni con los warps, stops o scrolls.
-fn nps_at(times: &[f64], t: f64) -> f64 {
-    let w = DENSITY_WINDOW_SECS;
-    let first = times.partition_point(|&x| x <= t - w);
-    times[first..].iter().take_while(|&&x| x < t + w).map(|&x| 1.0 - (x - t).abs() / w).sum::<f64>() / w
-}
-
-/// Máximo de notas por segundo del chart, medido cada `DENSITY_MAX_STEP_SECS` (no depende de
-/// la vista ni del zoom del minimapa, así los colores no cambian).
-fn max_nps(times: &[f64]) -> f64 {
-    let (Some(&first), Some(&last)) = (times.first(), times.last()) else { return 0.0 };
-    let n = (((last - first) / DENSITY_MAX_STEP_SECS).ceil() as usize).min(1_000_000);
-    (0..=n).map(|i| nps_at(times, first + i as f64 * DENSITY_MAX_STEP_SECS)).fold(0.0, f64::max)
-}
-
 /// Barras de densidad (notas por segundo) entre las x de `body`, en cubetas de 2 px desde el
 /// inicio del chart. La escala de color es la del chart completo, así no cambia al desplazarse.
 fn draw_density(painter: &Painter, map: &MinimapMap, inp: &MinimapInput, body: (f32, f32)) {
     let inner = map.rect;
-    let times = step_times(inp);
-    let max = max_nps(&times);
+    let times = analysis::step_times(inp.chart, inp.timing, inp.table);
+    let max = analysis::max_nps(&times);
     if max <= 0.0 {
         return;
     }
@@ -439,7 +399,7 @@ fn draw_density(painter: &Painter, map: &MinimapMap, inp: &MinimapInput, body: (
             continue;
         }
         let t = if inp.time_axis { center } else { inp.table.time_at_beat(center) };
-        let v = nps_at(&times, t);
+        let v = analysis::nps_at(&times, t);
         if v <= 0.0 {
             continue;
         }
@@ -617,7 +577,6 @@ pub fn tempo_hover_text(map: &MinimapMap, inp: &MinimapInput, y: f32) -> Option<
 mod tests {
     use super::*;
     use crate::simfile::timing::{BpmSeg, ScrollSeg, SpeedSeg, StopSeg};
-    use crate::simfile::timing::ROWS_PER_BEAT;
 
     #[test]
     fn ancho_completo() {
@@ -739,47 +698,6 @@ mod tests {
         assert!(m.cursor_for_pointer(500.0, view, 11.0) >= 30.0);
         // Sin vista, el eje es el del chart.
         assert_eq!(axis_range((0.0, 300.0), None, 5.0), (0.0, 300.0));
-    }
-
-    #[test]
-    fn densidad_en_notas_por_segundo_sin_picos_en_los_warps() {
-        // Una nota por beat a 120 BPM = 2 notas por segundo; un warp de 4 beats en el beat 32.
-        let td = TimingData {
-            bpms: vec![BpmSeg { row: 0, bpm: 120.0 }],
-            warps: vec![crate::simfile::timing::WarpSeg { row: 32 * ROWS_PER_BEAT, beats: 4.0 }],
-            ..Default::default()
-        };
-        let table = TimingTable::new(&td);
-        let mut chart = Chart::new(*crate::simfile::style::find("pump-single").unwrap());
-        chart.notes = (0..64).map(|b| crate::simfile::notes::Note::new(b * ROWS_PER_BEAT, (b % 5) as u8, NoteKind::Tap)).collect();
-        let inp = MinimapInput {
-            chart: &chart,
-            table: &table,
-            time_axis: false,
-            reverse: false,
-            range: (0.0, 64.0),
-            view: None,
-            nav_view: None,
-            cursor: 0.0,
-            selection: None,
-            density: true,
-            scale: None,
-            timing: &td,
-            tempo_marks: false,
-            loop_rows: None,
-            preview: None,
-        };
-        let times = step_times(&inp);
-        // Las 3 notas dentro del warp (beats 33 a 35) no cuentan.
-        assert_eq!(times.len(), 61);
-        assert!((nps_at(&times, 5.0) - 2.0).abs() < 1e-9);
-        assert!((nps_at(&times, 5.2) - 2.0).abs() < 1e-9);
-        // Sin picos: el máximo es 3, donde la nota del inicio del warp y la que sigue al warp
-        // caen en el mismo momento (como un salto), más las dos vecinas a medio segundo.
-        let max = max_nps(&times);
-        assert!((max - 3.0).abs() < 1e-9, "{}", max);
-        assert_eq!(nps_at(&[], 1.0), 0.0);
-        assert_eq!(max_nps(&[]), 0.0);
     }
 
     #[test]

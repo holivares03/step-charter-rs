@@ -6,6 +6,16 @@ Todos los cambios importantes de Step Charter. El formato sigue
 
 ## [Sin publicar]
 
+### Agregado
+- Estadísticas en *Propiedades del chart* (Shift+C), como en ArrowVortex: el conteo de pasos,
+  saltos, minas, holds, rolls y fakes (y lifts, notas especiales y notas en warps, si hay), donde
+  cada tipo es un botón que selecciona esas notas; la duración (de la primera a la última
+  pisada); las notas por segundo en promedio y el máximo (el mismo del minimapa en modo
+  densidad; un clic lleva al tramo más denso), y el gráfico de densidad de toda la canción, con
+  los colores del minimapa, la línea del cursor y la del BPM si cambia. Un clic o arrastre en el
+  gráfico mueve el cursor ahí, y con el mouse encima se ve el compás, el tiempo, las notas por
+  segundo y el BPM. *Copiar* copia el conteo y las notas por segundo.
+
 ### Cambiado
 - Cuando hay una versión nueva, la ventana *Actualizaciones* se abre sola al abrir Step Charter
   (antes sólo se avisaba en la barra de estado). Se abre una vez por versión: si la cierras, no
