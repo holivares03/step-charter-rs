@@ -21,8 +21,8 @@ const BPM_MIN_SECS: f64 = 0.1;
 
 /// Cómo se lee el stream breakdown (normal y comprimido).
 const BREAKDOWN_TIP: &str = "Compases seguidos con 16 filas con notas o más (un salto cuenta una vez), como en ArrowVortex:
-16 = compases de 1/16 · /8/ = de 1/24 (24 o más) · *4* = de 1/32 (32 o más) · (2) = descanso.
-Un descanso de un compás entre dos streams no se escribe.";
+16 = compases de 1/16 · /8/ = de 1/24 (24 o más) · *4* = de 1/32 (32 o más).
+Los descansos entre streams no se escriben (ArrowVortex los pone entre paréntesis).";
 const COMPRESSED_TIP: &str = "Más fácil de leer, con menos detalle: sólo los streams del tipo principal, contados en ese tipo.
 Descansos: - hasta 4 compases · / menos de 32 · | 32 o más.
 Con más de 25 elementos, los streams separados por - se suman y llevan *.";

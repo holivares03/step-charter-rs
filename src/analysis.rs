@@ -166,9 +166,9 @@ fn stream_runs(chart: &Chart, timing: &TimingData) -> Vec<Run> {
 }
 
 /// Stream breakdown del chart, como el de ArrowVortex:
-/// - Normal: `16` = compases de 1/16, `/8/` = de 1/24, `*4*` = de 1/32 y `(2)` = descanso. Un
-///   tramo de un compás de menor tipo que los dos de al lado (un descanso de un compás entre dos
-///   streams, o un compás de 1/16 entre dos de 1/24) no se escribe.
+/// - Normal: `16` = compases de 1/16, `/8/` = de 1/24 y `*4*` = de 1/32. Los descansos no se
+///   escriben (ArrowVortex los pone entre paréntesis, como `(2)`), y tampoco un compás de un
+///   tipo más lento que los dos de al lado (uno de 1/16 entre dos de 1/24), como en ArrowVortex.
 /// - Comprimido: sólo los streams del tipo principal (el de más compases, o el más rápido si
 ///   empatan), que suman los de tipos más rápidos y se cuentan en ese tipo (con 1/24, cada
 ///   compás vale 1.5; con 1/32, 2); los descansos son `-` (hasta 4 compases), `/` (menos de 32)
@@ -214,7 +214,7 @@ fn normal_items(runs: &[Run]) -> Vec<BreakdownItem> {
             continue;
         }
         let text = match run.kind {
-            StreamKind::Break => format!("({})", n),
+            StreamKind::Break => continue,
             StreamKind::S16 => n.to_string(),
             StreamKind::S24 => format!("/{}/", n),
             StreamKind::S32 => format!("*{}*", n),
@@ -393,11 +393,11 @@ mod tests {
     }
 
     #[test]
-    fn breakdown_normal_como_arrowvortex() {
+    fn breakdown_normal_sin_descansos() {
         // Descanso, 4 de 1/16, descanso de 2, 2 de 1/16, 2 de 1/24, 1 de 1/32, descanso.
         let measures = [4, 16, 16, 16, 16, 4, 4, 16, 16, 24, 24, 32, 0, 4];
         let b = breakdown(&measures, false);
-        assert_eq!(b.text(false), "4 (2) 2 /2/ *1*");
+        assert_eq!(b.text(false), "4 2 /2/ *1*");
         assert_eq!((b.items[0].r0, b.items[0].r1), (ROWS_PER_MEASURE, 5 * ROWS_PER_MEASURE));
         assert_eq!(b.measures, 9);
         // 6 de 1/16 + 2 de 1/24 (3) + 1 de 1/32 (2).
@@ -410,8 +410,8 @@ mod tests {
     fn breakdown_sin_tramos_de_un_compas_entre_otros_mas_rapidos() {
         assert_eq!(breakdown(&[16, 16, 4, 16, 16], false).text(false), "2 2");
         assert_eq!(breakdown(&[24, 16, 24], false).text(false), "/1/ /1/");
-        // Un descanso de un compás al lado de uno más largo sí se escribe.
-        assert_eq!(breakdown(&[16, 4, 4, 16], false).text(false), "1 (2) 1");
+        // Los descansos no se escriben, sean del largo que sean; un stream suelto de un compás sí.
+        assert_eq!(breakdown(&[16, 4, 4, 16, 4, 16], false).text(false), "1 1 1");
     }
 
     #[test]
@@ -430,7 +430,7 @@ mod tests {
         let s = |n: usize| std::iter::repeat_n(16usize, n);
         let rest = |n: usize| std::iter::repeat_n(4usize, n);
         let measures: Vec<usize> = s(4).chain(rest(1)).chain(s(8)).chain(rest(3)).chain(s(2)).chain(rest(6)).chain(s(1)).collect();
-        assert_eq!(breakdown(&measures, false).text(false), "4 8 (3) 2 (6) 1");
+        assert_eq!(breakdown(&measures, false).text(false), "4 8 2 1");
         let b = breakdown(&measures, true);
         assert_eq!(b.text(true), "4-8-2/1");
         // El signo abarca el descanso: del final del stream anterior al inicio del siguiente.
