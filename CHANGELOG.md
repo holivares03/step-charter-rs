@@ -17,13 +17,13 @@ Todos los cambios importantes de Step Charter. El formato sigue
   segundo y el BPM. *Copiar* copia el conteo y las notas por segundo.
 - Stream breakdown en *Propiedades del chart*, con la notación de ArrowVortex (la de ITG): los
   compases seguidos con 16 filas con notas o más, como `16 /8/ *4*` (1/16, 1/24 y 1/32). Con
-  *Mostrar descansos* (se recuerda entre sesiones) también salen los descansos entre paréntesis,
-  como en ArrowVortex: `16 (4) /8/ *4*`. Cada tramo es un botón que lo selecciona y lleva el
-  cursor a su inicio, y abajo está el total de compases de stream y su equivalente en 1/16.
-  *Copiar* copia el breakdown. Comparado con ArrowVortex en 8685 charts de la biblioteca, da lo
-  mismo salvo en dos fallas suyas que aquí no están: el último compás del chart tomaba el tipo
-  del anterior, y un compás vacío después de un stream salía como un stream de un compás. El
-  modo comprimido de ArrowVortex (`16-8/32`) no está.
+  *Mostrar todo* (se recuerda entre sesiones) sale compás por compás, también con los descansos
+  entre paréntesis: `16 (4) /8/ *4*`. Cada tramo es un botón que lo selecciona y lleva el cursor
+  a su inicio, y abajo está el total de compases de stream y su equivalente en 1/16. *Copiar*
+  copia el breakdown. Comparado con ArrowVortex en 8685 charts de la biblioteca, los streams dan
+  lo mismo salvo en dos fallas suyas que aquí no están: el último compás del chart tomaba el
+  tipo del anterior, y un compás vacío después de un stream salía como un stream de un compás.
+  El modo comprimido de ArrowVortex (`16-8/32`) no está.
 
 ### Cambiado
 - Cuando hay una versión nueva, la ventana *Actualizaciones* se abre sola al abrir Step Charter

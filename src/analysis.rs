@@ -165,11 +165,11 @@ fn stream_runs(chart: &Chart, timing: &TimingData) -> Vec<Run> {
 }
 
 /// Stream breakdown del chart, con la notación de ArrowVortex: `16` = compases de 1/16, `/8/` =
-/// de 1/24 y `*4*` = de 1/32. Los descansos entre streams, como `(2)`, se escriben sólo con
-/// `breaks`. Como en ArrowVortex, no se escribe un tramo de un compás de un tipo más lento que
-/// los dos de al lado (un descanso de un compás entre dos streams, o un compás de 1/16 entre dos
-/// de 1/24).
-pub fn stream_breakdown(chart: &Chart, timing: &TimingData, breaks: bool) -> StreamBreakdown {
+/// de 1/24 y `*4*` = de 1/32. Por defecto salen sólo los streams, y como en ArrowVortex no se
+/// escribe un compás de un tipo más lento que los dos de al lado (uno de 1/16 entre dos de 1/24).
+/// Con `show_all` sale todo: también los descansos entre paréntesis, como `(2)`, y esos tramos de
+/// un compás (ArrowVortex no escribe un descanso de un compás entre dos streams).
+pub fn stream_breakdown(chart: &Chart, timing: &TimingData, show_all: bool) -> StreamBreakdown {
     let runs = stream_runs(chart, timing);
     let sum = |k: StreamKind| runs.iter().filter(|r| r.kind == k).map(Run::len).sum::<i32>();
     let (m16, m24, m32) = (sum(StreamKind::S16), sum(StreamKind::S24), sum(StreamKind::S32));
@@ -179,23 +179,23 @@ pub fn stream_breakdown(chart: &Chart, timing: &TimingData, breaks: bool) -> Str
         _ => 0,
     };
     StreamBreakdown {
-        items: breakdown_items(&runs, breaks),
+        items: breakdown_items(&runs, show_all),
         measures,
         measures16: (m16 as f64 + m24 as f64 * 1.5 + m32 as f64 * 2.0) as i32,
         percent: if span > 0 { measures as f64 / span as f64 * 100.0 } else { 0.0 },
     }
 }
 
-fn breakdown_items(runs: &[Run], breaks: bool) -> Vec<BreakdownItem> {
+fn breakdown_items(runs: &[Run], show_all: bool) -> Vec<BreakdownItem> {
     let mut out = Vec::new();
     for (i, run) in runs.iter().enumerate() {
         let n = run.len();
         let lower_than_both = i > 0 && i + 1 < runs.len() && run.kind < runs[i - 1].kind && run.kind < runs[i + 1].kind;
-        if n <= 1 && lower_than_both {
+        if !show_all && n <= 1 && lower_than_both {
             continue;
         }
         let text = match run.kind {
-            StreamKind::Break if breaks => format!("({})", n),
+            StreamKind::Break if show_all => format!("({})", n),
             StreamKind::Break => continue,
             StreamKind::S16 => n.to_string(),
             StreamKind::S24 => format!("/{}/", n),
@@ -289,8 +289,8 @@ mod tests {
         chart_with(notes)
     }
 
-    fn breakdown(measures: &[usize], breaks: bool) -> StreamBreakdown {
-        stream_breakdown(&chart_of(measures, false), &TimingData::default(), breaks)
+    fn breakdown(measures: &[usize], show_all: bool) -> StreamBreakdown {
+        stream_breakdown(&chart_of(measures, false), &TimingData::default(), show_all)
     }
 
     #[test]
@@ -305,8 +305,8 @@ mod tests {
         assert_eq!(b.measures16, 11);
         // 9 compases de stream de los 11 que van del primer stream al final del último.
         assert!((b.percent - 900.0 / 11.0).abs() < 1e-9, "{}", b.percent);
-        // Con los descansos, como ArrowVortex (sin los del principio ni los del final); los
-        // totales no cambian.
+        // Todo: también los descansos (sin los del principio ni los del final); los totales no
+        // cambian.
         let b = breakdown(&measures, true);
         assert_eq!(b.text(), "4 (2) 2 /2/ *1*");
         assert_eq!((b.items[1].r0, b.items[1].r1), (5 * ROWS_PER_MEASURE, 7 * ROWS_PER_MEASURE));
@@ -315,11 +315,13 @@ mod tests {
 
     #[test]
     fn breakdown_sin_tramos_de_un_compas_entre_otros_mas_rapidos() {
-        assert_eq!(breakdown(&[16, 16, 4, 16, 16], true).text(), "2 2");
-        assert_eq!(breakdown(&[24, 16, 24], true).text(), "/1/ /1/");
-        // Un descanso de dos compases sí se escribe, y un stream suelto de un compás también.
-        assert_eq!(breakdown(&[16, 4, 4, 16, 4, 16], true).text(), "1 (2) 1 1");
+        // Como en ArrowVortex, sin un compás de 1/16 entre dos de 1/24; un stream suelto de un
+        // compás sí sale.
+        assert_eq!(breakdown(&[24, 16, 24], false).text(), "/1/ /1/");
         assert_eq!(breakdown(&[16, 4, 4, 16, 4, 16], false).text(), "1 1 1");
+        // Con todo, salen también los tramos de un compás.
+        assert_eq!(breakdown(&[24, 16, 24], true).text(), "/1/ 1 /1/");
+        assert_eq!(breakdown(&[16, 4, 4, 16, 4, 16], true).text(), "1 (2) 1 (1) 1");
     }
 
     #[test]

@@ -22,8 +22,8 @@ const BPM_MIN_SECS: f64 = 0.1;
 /// Cómo se lee el stream breakdown.
 const BREAKDOWN_TIP: &str = "Compases seguidos con 16 filas con notas o más (un salto cuenta una vez), como en ArrowVortex:
 16 = compases de 1/16 · /8/ = de 1/24 (24 o más) · *4* = de 1/32 (32 o más).";
-const BREAKS_TIP: &str = "Escribir también los descansos entre streams, entre paréntesis, como ArrowVortex: 16 (4) /8/.
-Un descanso de un compás entre dos streams no se escribe.";
+const SHOW_ALL_TIP: &str = "Escribir todo, compás por compás: también los descansos entre streams, entre paréntesis, como 16 (4) /8/.
+Sin esto, como en ArrowVortex, no sale un compás de 1/16 entre dos de 1/24 o 1/32.";
 
 /// Un tipo de nota en el conteo.
 struct CountItem {
@@ -54,12 +54,12 @@ pub(super) struct ChartStats {
     /// Tramos de BPM: (inicio en s, BPM), en orden.
     bpms: Vec<(f64, f64)>,
     breakdown: StreamBreakdown,
-    /// El breakdown lleva los descansos.
-    breaks: bool,
+    /// El breakdown lleva todo (también los descansos).
+    show_all: bool,
 }
 
 impl ChartStats {
-    pub(super) fn new(chart: &Chart, td: &TimingData, table: &TimingTable, breaks: bool) -> Self {
+    pub(super) fn new(chart: &Chart, td: &TimingData, table: &TimingTable, show_all: bool) -> Self {
         let c = chart.counts();
         let warped = chart.notes.iter().filter(|n| td.is_unjudgable(n.row)).count() as u32;
         let item = |code, one, many, count, tip, always| CountItem { code, one, many, count, tip, always };
@@ -81,8 +81,8 @@ impl ChartStats {
             peak: analysis::peak_nps(&times),
             bpms: td.bpms.iter().map(|b| (table.time_at_row(b.row), b.bpm)).collect(),
             times,
-            breakdown: analysis::stream_breakdown(chart, td, breaks),
-            breaks,
+            breakdown: analysis::stream_breakdown(chart, td, show_all),
+            show_all,
         }
     }
 
@@ -114,8 +114,8 @@ pub(super) struct StatsAction {
     pub copy: Option<String>,
     /// Seleccionar las filas de un tramo del breakdown (de `r0` a `r1`, sin incluirla) y qué es.
     pub select_rows: Option<(i32, i32, String)>,
-    /// Breakdown con descansos (sí o no), si se cambió.
-    pub breaks: Option<bool>,
+    /// Breakdown con todo (sí o no), si se cambió.
+    pub show_all: Option<bool>,
 }
 
 /// Lo que el gráfico necesita además de las estadísticas.
@@ -238,9 +238,9 @@ fn breakdown_ui(ui: &mut Ui, stats: &ChartStats, act: &mut StatsAction) {
             if copy.clicked() {
                 act.copy = Some(b.text());
             }
-            let mut breaks = stats.breaks;
-            if ui.checkbox(&mut breaks, "Mostrar descansos").on_hover_text(BREAKS_TIP).changed() {
-                act.breaks = Some(breaks);
+            let mut show_all = stats.show_all;
+            if ui.checkbox(&mut show_all, "Mostrar todo").on_hover_text(SHOW_ALL_TIP).changed() {
+                act.show_all = Some(show_all);
             }
         });
     });
