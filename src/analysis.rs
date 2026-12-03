@@ -128,11 +128,10 @@ pub struct StreamBreakdown {
 }
 
 impl StreamBreakdown {
-    /// El texto para copiar: como ArrowVortex, separado por espacios (`16 (4) 8`) o, el
-    /// comprimido, todo junto (`16-8/32`).
-    pub fn text(&self, compressed: bool) -> String {
+    /// El texto para copiar, separado por espacios como en ArrowVortex (`16 (4) 8`).
+    pub fn text(&self) -> String {
         let parts: Vec<&str> = self.items.iter().map(|i| i.text.as_str()).collect();
-        parts.join(if compressed { "" } else { " " })
+        parts.join(" ")
     }
 }
 
@@ -165,16 +164,12 @@ fn stream_runs(chart: &Chart, timing: &TimingData) -> Vec<Run> {
     runs
 }
 
-/// Stream breakdown del chart, como el de ArrowVortex:
-/// - Normal: `16` = compases de 1/16, `/8/` = de 1/24 y `*4*` = de 1/32. Los descansos no se
-///   escriben (ArrowVortex los pone entre paréntesis, como `(2)`), y tampoco un compás de un
-///   tipo más lento que los dos de al lado (uno de 1/16 entre dos de 1/24), como en ArrowVortex.
-/// - Comprimido: sólo los streams del tipo principal (el de más compases, o el más rápido si
-///   empatan), que suman los de tipos más rápidos y se cuentan en ese tipo (con 1/24, cada
-///   compás vale 1.5; con 1/32, 2); los descansos son `-` (hasta 4 compases), `/` (menos de 32)
-///   y `|` (32 o más). Con más de 25 elementos, los streams separados por `-` se suman y llevan
-///   `*`.
-pub fn stream_breakdown(chart: &Chart, timing: &TimingData, compressed: bool) -> StreamBreakdown {
+/// Stream breakdown del chart, con la notación de ArrowVortex: `16` = compases de 1/16, `/8/` =
+/// de 1/24 y `*4*` = de 1/32. Los descansos entre streams, como `(2)`, se escriben sólo con
+/// `breaks`. Como en ArrowVortex, no se escribe un tramo de un compás de un tipo más lento que
+/// los dos de al lado (un descanso de un compás entre dos streams, o un compás de 1/16 entre dos
+/// de 1/24).
+pub fn stream_breakdown(chart: &Chart, timing: &TimingData, breaks: bool) -> StreamBreakdown {
     let runs = stream_runs(chart, timing);
     let sum = |k: StreamKind| runs.iter().filter(|r| r.kind == k).map(Run::len).sum::<i32>();
     let (m16, m24, m32) = (sum(StreamKind::S16), sum(StreamKind::S24), sum(StreamKind::S32));
@@ -183,29 +178,15 @@ pub fn stream_breakdown(chart: &Chart, timing: &TimingData, compressed: bool) ->
         (Some(a), Some(b)) => b.m1 - a.m0,
         _ => 0,
     };
-    let items = if compressed {
-        let items = compressed_items(&runs, (m16, m24, m32));
-        if items.len() > 25 {
-            asteriskize(&items)
-        } else {
-            items
-        }
-    } else {
-        normal_items(&runs)
-    };
     StreamBreakdown {
-        items,
+        items: breakdown_items(&runs, breaks),
         measures,
         measures16: (m16 as f64 + m24 as f64 * 1.5 + m32 as f64 * 2.0) as i32,
         percent: if span > 0 { measures as f64 / span as f64 * 100.0 } else { 0.0 },
     }
 }
 
-fn item(text: String, m0: i32, m1: i32) -> BreakdownItem {
-    BreakdownItem { text, r0: m0 * ROWS_PER_MEASURE, r1: m1 * ROWS_PER_MEASURE }
-}
-
-fn normal_items(runs: &[Run]) -> Vec<BreakdownItem> {
+fn breakdown_items(runs: &[Run], breaks: bool) -> Vec<BreakdownItem> {
     let mut out = Vec::new();
     for (i, run) in runs.iter().enumerate() {
         let n = run.len();
@@ -214,93 +195,13 @@ fn normal_items(runs: &[Run]) -> Vec<BreakdownItem> {
             continue;
         }
         let text = match run.kind {
+            StreamKind::Break if breaks => format!("({})", n),
             StreamKind::Break => continue,
             StreamKind::S16 => n.to_string(),
             StreamKind::S24 => format!("/{}/", n),
             StreamKind::S32 => format!("*{}*", n),
         };
-        out.push(item(text, run.m0, run.m1));
-    }
-    out
-}
-
-fn compressed_items(runs: &[Run], (m16, m24, m32): (i32, i32, i32)) -> Vec<BreakdownItem> {
-    // El tipo "pensado" del chart: el más rápido, salvo que otro más lento tenga más compases.
-    let mut main = runs.iter().map(|r| r.kind).max().unwrap_or(StreamKind::Break);
-    if main == StreamKind::Break {
-        return Vec::new();
-    }
-    if m24 > m32 && main > StreamKind::S24 {
-        main = StreamKind::S24;
-    }
-    if m16 > m32 && m16 > m24 && main > StreamKind::S16 {
-        main = StreamKind::S16;
-    }
-    let mult = match main {
-        StreamKind::S24 => 1.5,
-        StreamKind::S32 => 2.0,
-        _ => 1.0,
-    };
-    let mut out = Vec::new();
-    let (mut run, mut rest) = (0i32, 0i32);
-    let (mut start, mut end) = (runs[0].m0, runs[0].m0);
-    for r in runs {
-        let n = (r.len() as f64 * mult) as i32;
-        let is_stream = r.kind >= main;
-        if is_stream && rest == 0 {
-            run += n;
-            end = r.m1;
-        } else if !is_stream && run == 0 {
-            rest += n;
-        } else if is_stream {
-            // Termina un descanso: su signo va antes del stream que empieza (si hubo uno antes).
-            let sign = match rest {
-                ..=4 => "-",
-                5..=31 => "/",
-                _ => "|",
-            };
-            if !out.is_empty() {
-                out.push(item(sign.to_string(), start, r.m0));
-            }
-            (run, rest, start, end) = (n, 0, r.m0, r.m1);
-        } else {
-            out.push(item(run.to_string(), start, end));
-            (run, rest, start) = (0, n, r.m0);
-        }
-    }
-    if run > 0 {
-        out.push(item(run.to_string(), start, end));
-    }
-    out
-}
-
-/// Breakdown comprimido largo: los streams separados por `-` se suman en uno con `*`.
-fn asteriskize(items: &[BreakdownItem]) -> Vec<BreakdownItem> {
-    let mut out = Vec::new();
-    let (mut total, mut star, mut r0) = (0i32, false, 0i32);
-    let push_run = |out: &mut Vec<BreakdownItem>, total: i32, star: bool, r0: i32, r1: i32| {
-        out.push(BreakdownItem { text: format!("{}{}", total, if star { "*" } else { "" }), r0, r1 });
-    };
-    for it in items {
-        match it.text.as_str() {
-            "/" | "|" => {
-                push_run(&mut out, total, star, r0, it.r0);
-                out.push(it.clone());
-                (total, star) = (0, false);
-            }
-            "-" => star = true,
-            n => {
-                if total == 0 {
-                    r0 = it.r0;
-                } else {
-                    star = true;
-                }
-                total += n.parse::<i32>().unwrap_or(0);
-            }
-        }
-    }
-    if let Some(last) = items.last() {
-        push_run(&mut out, total, star, r0, last.r1);
+        out.push(BreakdownItem { text, r0: run.m0 * ROWS_PER_MEASURE, r1: run.m1 * ROWS_PER_MEASURE });
     }
     out
 }
@@ -388,83 +289,47 @@ mod tests {
         chart_with(notes)
     }
 
-    fn breakdown(measures: &[usize], compressed: bool) -> StreamBreakdown {
-        stream_breakdown(&chart_of(measures, false), &TimingData::default(), compressed)
+    fn breakdown(measures: &[usize], breaks: bool) -> StreamBreakdown {
+        stream_breakdown(&chart_of(measures, false), &TimingData::default(), breaks)
     }
 
     #[test]
-    fn breakdown_normal_sin_descansos() {
+    fn breakdown_con_y_sin_descansos() {
         // Descanso, 4 de 1/16, descanso de 2, 2 de 1/16, 2 de 1/24, 1 de 1/32, descanso.
         let measures = [4, 16, 16, 16, 16, 4, 4, 16, 16, 24, 24, 32, 0, 4];
         let b = breakdown(&measures, false);
-        assert_eq!(b.text(false), "4 2 /2/ *1*");
+        assert_eq!(b.text(), "4 2 /2/ *1*");
         assert_eq!((b.items[0].r0, b.items[0].r1), (ROWS_PER_MEASURE, 5 * ROWS_PER_MEASURE));
         assert_eq!(b.measures, 9);
         // 6 de 1/16 + 2 de 1/24 (3) + 1 de 1/32 (2).
         assert_eq!(b.measures16, 11);
         // 9 compases de stream de los 11 que van del primer stream al final del último.
         assert!((b.percent - 900.0 / 11.0).abs() < 1e-9, "{}", b.percent);
+        // Con los descansos, como ArrowVortex (sin los del principio ni los del final); los
+        // totales no cambian.
+        let b = breakdown(&measures, true);
+        assert_eq!(b.text(), "4 (2) 2 /2/ *1*");
+        assert_eq!((b.items[1].r0, b.items[1].r1), (5 * ROWS_PER_MEASURE, 7 * ROWS_PER_MEASURE));
+        assert_eq!((b.measures, b.measures16), (9, 11));
     }
 
     #[test]
     fn breakdown_sin_tramos_de_un_compas_entre_otros_mas_rapidos() {
-        assert_eq!(breakdown(&[16, 16, 4, 16, 16], false).text(false), "2 2");
-        assert_eq!(breakdown(&[24, 16, 24], false).text(false), "/1/ /1/");
-        // Los descansos no se escriben, sean del largo que sean; un stream suelto de un compás sí.
-        assert_eq!(breakdown(&[16, 4, 4, 16, 4, 16], false).text(false), "1 1 1");
+        assert_eq!(breakdown(&[16, 16, 4, 16, 16], true).text(), "2 2");
+        assert_eq!(breakdown(&[24, 16, 24], true).text(), "/1/ /1/");
+        // Un descanso de dos compases sí se escribe, y un stream suelto de un compás también.
+        assert_eq!(breakdown(&[16, 4, 4, 16, 4, 16], true).text(), "1 (2) 1 1");
+        assert_eq!(breakdown(&[16, 4, 4, 16, 4, 16], false).text(), "1 1 1");
     }
 
     #[test]
     fn breakdown_cuenta_filas_no_notas() {
         // 16 filas de saltos = stream; 8 filas de saltos (16 notas) = descanso.
         let td = TimingData::default();
-        assert_eq!(stream_breakdown(&chart_of(&[16, 16], true), &td, false).text(false), "2");
-        assert!(stream_breakdown(&chart_of(&[8, 8], true), &td, false).items.is_empty());
-        let empty = breakdown(&[], false);
+        assert_eq!(stream_breakdown(&chart_of(&[16, 16], true), &td, false).text(), "2");
+        assert!(stream_breakdown(&chart_of(&[8, 8], true), &td, true).items.is_empty());
+        let empty = breakdown(&[], true);
         assert_eq!((empty.items.len(), empty.measures, empty.percent), (0, 0, 0.0));
         assert!(breakdown(&[4, 8, 12], true).items.is_empty());
-    }
-
-    #[test]
-    fn breakdown_comprimido() {
-        let s = |n: usize| std::iter::repeat_n(16usize, n);
-        let rest = |n: usize| std::iter::repeat_n(4usize, n);
-        let measures: Vec<usize> = s(4).chain(rest(1)).chain(s(8)).chain(rest(3)).chain(s(2)).chain(rest(6)).chain(s(1)).collect();
-        assert_eq!(breakdown(&measures, false).text(false), "4 8 2 1");
-        let b = breakdown(&measures, true);
-        assert_eq!(b.text(true), "4-8-2/1");
-        // El signo abarca el descanso: del final del stream anterior al inicio del siguiente.
-        assert_eq!((b.items[1].r0, b.items[1].r1), (4 * ROWS_PER_MEASURE, 5 * ROWS_PER_MEASURE));
-        // Un descanso de 32 compases o más es `|`.
-        let long: Vec<usize> = s(2).chain(rest(32)).chain(s(2)).collect();
-        assert_eq!(breakdown(&long, true).text(true), "2|2");
-    }
-
-    #[test]
-    fn breakdown_comprimido_en_el_tipo_principal() {
-        // Con 1/24 como tipo principal, cada compás vale 1.5 y un compás de 1/16 es un descanso.
-        let b = breakdown(&[24, 24, 24, 24, 16, 24, 24], true);
-        assert_eq!(b.text(true), "6-3");
-        assert_eq!(b.measures16, 10);
-        // Más compases de 1/16 que de 1/32: el principal es 1/16 y el de 1/32 se suma.
-        assert_eq!(breakdown(&[32, 16, 16, 16, 16], true).text(true), "5");
-    }
-
-    #[test]
-    fn breakdown_comprimido_largo_con_asteriscos() {
-        // 14 streams de 2 compases con descansos de 1 (y uno de 10 en el medio): 27 elementos.
-        let mut measures = Vec::new();
-        for i in 0..14 {
-            measures.extend([16, 16]);
-            if i == 6 {
-                measures.extend([4; 10]);
-            } else if i < 13 {
-                measures.push(4);
-            }
-        }
-        let b = breakdown(&measures, true);
-        assert_eq!(b.text(true), "14*/14*");
-        let last = measures.len() as i32 * ROWS_PER_MEASURE;
-        assert_eq!((b.items[2].r0, b.items[2].r1), (30 * ROWS_PER_MEASURE, last));
     }
 }

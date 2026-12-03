@@ -420,8 +420,8 @@ pub struct App {
     /// Ancla de la edición de tempo y del visual sync (*Tempo → Ancla…*, ver `visual_sync`).
     tempo_anchor: visual_sync::Anchor,
     sync_anchor: visual_sync::Anchor,
-    /// Stream breakdown comprimido en *Propiedades del chart* (se guarda).
-    breakdown_compressed: bool,
+    /// Stream breakdown con los descansos en *Propiedades del chart* (se guarda).
+    breakdown_breaks: bool,
     /// Visual sync en curso (mientras se mantiene B).
     visual_sync: Option<visual_sync::VisualSync>,
     /// El editor de tempo quedó en esta fila (la del mouse, con Ctrl+Alt+Q…P); `None` = sigue
@@ -574,7 +574,7 @@ impl App {
         let tempo_anchor = cc.storage.and_then(|st| eframe::get_value::<visual_sync::Anchor>(st, "tempo_anchor")).unwrap_or(visual_sync::Anchor::Receptors);
         // Como en ArrowVortex, el visual sync toma la línea del mouse.
         let sync_anchor = cc.storage.and_then(|st| eframe::get_value::<visual_sync::Anchor>(st, "sync_anchor")).unwrap_or(visual_sync::Anchor::Mouse);
-        let breakdown_compressed = cc.storage.and_then(|st| eframe::get_value::<bool>(st, "breakdown_compressed")).unwrap_or(false);
+        let breakdown_breaks = cc.storage.and_then(|st| eframe::get_value::<bool>(st, "breakdown_breaks")).unwrap_or(false);
         let pinned: HashSet<String> = cc.storage.and_then(|st| eframe::get_value::<Vec<String>>(st, "pinned_windows")).unwrap_or_default().into_iter().collect();
         let exe_path = std::env::current_exe().ok();
         if let Some(exe) = &exe_path {
@@ -688,7 +688,7 @@ impl App {
             tempo_box_auto,
             tempo_anchor,
             sync_anchor,
-            breakdown_compressed,
+            breakdown_breaks,
             visual_sync: None,
             tempo_row_pin: None,
             tempo_focus: None,
@@ -1651,7 +1651,7 @@ impl eframe::App for App {
         eframe::set_value(storage, "tempo_box_editor", &self.tempo_box_auto);
         eframe::set_value(storage, "tempo_anchor", &self.tempo_anchor);
         eframe::set_value(storage, "sync_anchor", &self.sync_anchor);
-        eframe::set_value(storage, "breakdown_compressed", &self.breakdown_compressed);
+        eframe::set_value(storage, "breakdown_breaks", &self.breakdown_breaks);
         let mut pinned: Vec<&String> = self.pinned.iter().collect();
         pinned.sort();
         eframe::set_value(storage, "pinned_windows", &pinned);

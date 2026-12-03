@@ -19,13 +19,11 @@ const GRAPH_BAR_W: f32 = 2.0;
 /// BPM enormes de un instante (warps hechos con BPM) no aplastan el resto.
 const BPM_MIN_SECS: f64 = 0.1;
 
-/// Cómo se lee el stream breakdown (normal y comprimido).
+/// Cómo se lee el stream breakdown.
 const BREAKDOWN_TIP: &str = "Compases seguidos con 16 filas con notas o más (un salto cuenta una vez), como en ArrowVortex:
-16 = compases de 1/16 · /8/ = de 1/24 (24 o más) · *4* = de 1/32 (32 o más).
-Los descansos entre streams no se escriben (ArrowVortex los pone entre paréntesis).";
-const COMPRESSED_TIP: &str = "Más fácil de leer, con menos detalle: sólo los streams del tipo principal, contados en ese tipo.
-Descansos: - hasta 4 compases · / menos de 32 · | 32 o más.
-Con más de 25 elementos, los streams separados por - se suman y llevan *.";
+16 = compases de 1/16 · /8/ = de 1/24 (24 o más) · *4* = de 1/32 (32 o más).";
+const BREAKS_TIP: &str = "Escribir también los descansos entre streams, entre paréntesis, como ArrowVortex: 16 (4) /8/.
+Un descanso de un compás entre dos streams no se escribe.";
 
 /// Un tipo de nota en el conteo.
 struct CountItem {
@@ -56,12 +54,12 @@ pub(super) struct ChartStats {
     /// Tramos de BPM: (inicio en s, BPM), en orden.
     bpms: Vec<(f64, f64)>,
     breakdown: StreamBreakdown,
-    /// El breakdown es el comprimido.
-    compressed: bool,
+    /// El breakdown lleva los descansos.
+    breaks: bool,
 }
 
 impl ChartStats {
-    pub(super) fn new(chart: &Chart, td: &TimingData, table: &TimingTable, compressed: bool) -> Self {
+    pub(super) fn new(chart: &Chart, td: &TimingData, table: &TimingTable, breaks: bool) -> Self {
         let c = chart.counts();
         let warped = chart.notes.iter().filter(|n| td.is_unjudgable(n.row)).count() as u32;
         let item = |code, one, many, count, tip, always| CountItem { code, one, many, count, tip, always };
@@ -83,8 +81,8 @@ impl ChartStats {
             peak: analysis::peak_nps(&times),
             bpms: td.bpms.iter().map(|b| (table.time_at_row(b.row), b.bpm)).collect(),
             times,
-            breakdown: analysis::stream_breakdown(chart, td, compressed),
-            compressed,
+            breakdown: analysis::stream_breakdown(chart, td, breaks),
+            breaks,
         }
     }
 
@@ -116,8 +114,8 @@ pub(super) struct StatsAction {
     pub copy: Option<String>,
     /// Seleccionar las filas de un tramo del breakdown (de `r0` a `r1`, sin incluirla) y qué es.
     pub select_rows: Option<(i32, i32, String)>,
-    /// Breakdown comprimido (sí o no), si se cambió.
-    pub compressed: Option<bool>,
+    /// Breakdown con descansos (sí o no), si se cambió.
+    pub breaks: Option<bool>,
 }
 
 /// Lo que el gráfico necesita además de las estadísticas.
@@ -238,11 +236,11 @@ fn breakdown_ui(ui: &mut Ui, stats: &ChartStats, act: &mut StatsAction) {
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             let copy = ui.add_enabled(!b.items.is_empty(), egui::Button::new("Copiar").small()).on_hover_text("Copiar el stream breakdown");
             if copy.clicked() {
-                act.copy = Some(b.text(stats.compressed));
+                act.copy = Some(b.text());
             }
-            let mut compressed = stats.compressed;
-            if ui.checkbox(&mut compressed, "Comprimido").on_hover_text(COMPRESSED_TIP).changed() {
-                act.compressed = Some(compressed);
+            let mut breaks = stats.breaks;
+            if ui.checkbox(&mut breaks, "Mostrar descansos").on_hover_text(BREAKS_TIP).changed() {
+                act.breaks = Some(breaks);
             }
         });
     });
@@ -251,7 +249,7 @@ fn breakdown_ui(ui: &mut Ui, stats: &ChartStats, act: &mut StatsAction) {
         return;
     }
     ui.horizontal_wrapped(|ui| {
-        ui.spacing_mut().item_spacing.x = if stats.compressed { 2.0 } else { 4.0 };
+        ui.spacing_mut().item_spacing.x = 4.0;
         for item in &b.items {
             let where_ = measures_text(item.r0, item.r1);
             if ui.add(egui::Button::new(&item.text).small()).on_hover_text(format!("{} · clic: seleccionar", where_)).clicked() {
