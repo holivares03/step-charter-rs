@@ -6,6 +6,13 @@ Todos los cambios importantes de Step Charter. El formato sigue
 
 ## [Sin publicar]
 
+### Cambiado
+- Cuando hay una versión nueva, la ventana *Actualizaciones* se abre sola al abrir Step Charter
+  (antes sólo se avisaba en la barra de estado). Se abre una vez por versión: si la cierras, no
+  vuelve a aparecer hasta la siguiente, y queda el aviso de la barra de estado. Si al abrir está
+  el aviso de recuperar copias, espera a que lo cierres. Como la ventana la abre la versión
+  instalada, se nota desde la versión que trae este cambio.
+
 ### Arreglado
 - Las novedades de la ventana *Actualizaciones* se veían con las marcas de Markdown a la vista
   (`###`, `*texto*`, `` `código` ``). Ahora los títulos se ven más grandes, los nombres de menú

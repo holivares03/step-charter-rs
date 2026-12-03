@@ -94,9 +94,10 @@ escrito en Rust y **basado profundamente en [ArrowVortex](https://github.com/uvc
   aparte (*Archivo → Autoguardado* cambia el intervalo). Si Step Charter se cierra mal, al
   abrirlo ofrece recuperar esos cambios. Si falla por un error inesperado, guarda la copia al
   momento, avisa y anota el error en `%APPDATA%\Step Charter\data\errores.log`.
-- **Actualizaciones**: al abrir, consulta a GitHub si hay una versión nueva y lo avisa en la
-  barra de estado; *Ayuda → Buscar actualizaciones* la descarga, comprueba su SHA-256 y
-  reemplaza el `.exe`. También `step-charter --actualizar` desde la consola. La búsqueda al
+- **Actualizaciones**: al abrir, consulta a GitHub si hay una versión nueva; si la hay, abre la
+  ventana *Actualizaciones* (una vez por versión; después queda el aviso en la barra de estado
+  y *Ayuda → Buscar actualizaciones*), que la descarga, comprueba su SHA-256 y reemplaza el
+  `.exe`. También `step-charter --actualizar` desde la consola. La búsqueda al
   abrir se desactiva en *Ayuda*.
 
 ### Extras que no tiene ArrowVortex

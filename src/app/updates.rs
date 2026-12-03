@@ -1,5 +1,6 @@
 //! Interfaz del actualizador (ver `crate::update`): buscar al abrir o desde *Ayuda*, avisar
-//! en la barra de estado, descargar e instalar en segundo plano y reiniciar.
+//! (la ventana se abre sola una vez por versión y queda el aviso en la barra de estado),
+//! descargar e instalar en segundo plano y reiniciar.
 
 use std::sync::atomic::Ordering;
 use std::time::Duration;
@@ -7,7 +8,13 @@ use std::time::Duration;
 use egui::RichText;
 
 use super::{App, Loaded, Pending};
-use crate::update::{self, Release};
+use crate::update::{self, Release, Version};
+
+/// Si al encontrar la versión `new` hay que abrir sola la ventana: sólo al buscar al abrir la
+/// app (desde el menú ya está abierta) y si esa versión no se mostró antes (`seen`).
+fn auto_open(seen: Option<Version>, new: Version, manual: bool) -> bool {
+    !manual && seen != Some(new)
+}
 
 /// Estado del actualizador.
 #[derive(Default)]
@@ -52,6 +59,9 @@ impl App {
         self.update_state = match r {
             Ok(rel) if rel.version > current => {
                 self.msg(format!("Hay una versión nueva de Step Charter: {} (Ayuda → Buscar actualizaciones).", update::fmt_version(rel.version)));
+                // Se abre una vez por versión: si la cierras, queda el aviso de la barra de estado.
+                self.update_auto_open |= auto_open(self.update_seen, rel.version, self.update_manual);
+                self.update_seen = Some(rel.version);
                 UpdateState::Available(rel)
             }
             Ok(_) => {
@@ -139,6 +149,11 @@ impl App {
 
     /// Ventana *Actualizaciones*.
     pub(super) fn update_window(&mut self, ctx: &egui::Context) {
+        // La que se abre sola espera a que se cierre el aviso de recuperar copias, para no taparlo.
+        if self.update_auto_open && !self.show_recovery {
+            self.update_auto_open = false;
+            self.show_update = true;
+        }
         if !self.show_update {
             return;
         }
@@ -222,7 +237,7 @@ impl App {
             }
             ui.separator();
             ui.checkbox(&mut self.update_check, "Buscar actualizaciones al abrir Step Charter")
-                .on_hover_text("Consulta a GitHub la última versión publicada cada vez que se abre la app; si hay una nueva, lo avisa en la barra de estado");
+                .on_hover_text("Consulta a GitHub la última versión publicada cada vez que se abre la app; si hay una nueva, abre esta ventana (una vez por versión) y lo avisa en la barra de estado");
         });
         let pin = super::window_pin(ctx, win.as_ref().map(|r| &r.response), "Actualizaciones", pin);
         self.set_pinned("Actualizaciones", pin);
@@ -236,5 +251,21 @@ impl App {
             ctx.request_repaint_after(Duration::from_millis(100));
         }
         self.show_update = open;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::auto_open;
+
+    #[test]
+    fn se_abre_sola_una_vez_por_version() {
+        // Al abrir la app, con una versión que no se mostró: se abre.
+        assert!(auto_open(None, (0, 8, 0), false));
+        assert!(auto_open(Some((0, 7, 0)), (0, 8, 0), false));
+        // La misma versión otra vez: queda sólo el aviso de la barra de estado.
+        assert!(!auto_open(Some((0, 8, 0)), (0, 8, 0), false));
+        // Desde el menú la ventana ya está abierta.
+        assert!(!auto_open(None, (0, 8, 0), true));
     }
 }
