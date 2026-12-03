@@ -13,7 +13,7 @@ use crate::simfile::timing::{TimingData, TimingTable, ROWS_PER_BEAT, ROWS_PER_ME
 use crate::simfile::Chart;
 
 /// La nota se evalúa: no es mina, fake ni nota especial, y no está dentro de un warp o un fake.
-fn judged(n: &Note, timing: &TimingData) -> bool {
+pub fn judged(n: &Note, timing: &TimingData) -> bool {
     !n.fake && !matches!(n.kind, NoteKind::Mine | NoteKind::Special(_) | NoteKind::AutoKeysound) && !timing.is_unjudgable(n.row)
 }
 
@@ -24,7 +24,7 @@ const HOLD_CHAIN_MAX_GAP_ROWS: i32 = ROWS_PER_BEAT;
 
 /// Las notas que hay que pisar, en orden: las que se evalúan, sin los holds que siguen a otro
 /// hold en el mismo panel (en pump).
-fn pressed_notes<'a>(chart: &'a Chart, timing: &TimingData) -> Vec<&'a Note> {
+pub fn pressed_notes<'a>(chart: &'a Chart, timing: &TimingData) -> Vec<&'a Note> {
     let mut notes: Vec<&Note> = chart.notes.iter().filter(|n| judged(n, timing)).collect();
     notes.sort_by_key(|n| (n.row, n.player, n.col));
     if chart.style.game != Game::Pump {
