@@ -30,9 +30,10 @@ Todos los cambios importantes de Step Charter. El formato sigue
   oficiales de pump (de 1st a Phoenix 2; los demás packs usan niveles de ITG) y además mira los
   saltos, los taps con un hold apretado, cuánto se mueven los pies, los cruces, los giros (un pie
   delante del otro), los jacks y, en double, los cambios de pad. Los cruces y los giros salen de
-  la forma de pisar más cómoda, no de alternar los pies siempre. Es una guía: con los charts
-  oficiales acierta con ±1 en 2 de cada 3 singles y 6 de cada 10 doubles, y con ±2 en casi 9 de
-  cada 10. Los gimmicks pueden hacerlo fallar por mucho.
+  la forma de pisar más cómoda, no de alternar los pies siempre. Estima en la escala de Phoenix,
+  que a igual chart pone más nivel que las versiones viejas. Es una guía: con los charts de
+  Phoenix y Phoenix 2 acierta con ±1 en 7 de cada 10 y con ±2 en 9 de cada 10. Los gimmicks
+  pueden hacerlo fallar por mucho.
 
 ### Cambiado
 - Cuando hay una versión nueva, la ventana *Actualizaciones* se abre sola al abrir Step Charter

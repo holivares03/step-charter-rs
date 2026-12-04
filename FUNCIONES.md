@@ -42,7 +42,7 @@ nuevas, y en la [sección 13](#13-hoja-de-ruta), la hoja de ruta de las próxima
 | Borrar chart | ✅ | Ctrl+Supr, con confirmación y deshacer |
 | Propiedades del chart (tipo, descripción, dificultad, nivel, autor) | ✅ | Shift+C; el tipo sólo cambia entre estilos con el mismo número de columnas |
 | Estadísticas del chart: conteo de notas (cada tipo las selecciona; copiar), NPS promedio y máximo y gráfico de densidad | ✅ | En *Propiedades del chart*, como ArrowVortex. Un salto cuenta como una pisada, y en pump un hold que empieza en el mismo panel a un beat o menos de otro hold no cuenta (el panel queda apretado); el máximo es el mismo del minimapa; el gráfico abarca toda la canción, con el cursor y la línea del BPM (si cambia), y un clic lleva el cursor ahí, igual que el máximo. El NPS y el gráfico son de la versión actual de ArrowVortex |
-| Estimar la dificultad analizando las notas | ✅ | En *Propiedades del chart*, junto al nivel, con *Aplicar* (nunca lo cambia solo). Entrenado con los charts oficiales de pump (1st a Phoenix 2), single y double por separado; además de la densidad (lo único que usa ArrowVortex, entrenado con ITG) mira saltos, taps con un hold apretado, movimiento, cruces y giros (según la forma de pisar más cómoda), jacks y, en double, los cambios de pad. Acierta con ±1 en el 66 % de los singles y el 58 % de los doubles, y con ±2 en el 90 % y el 86 % |
+| Estimar la dificultad analizando las notas | ✅ | En *Propiedades del chart*, junto al nivel, con *Aplicar* (nunca lo cambia solo). Entrenado con los charts oficiales de pump (1st a Phoenix 2), single y double por separado; además de la densidad (lo único que usa ArrowVortex, entrenado con ITG) mira saltos, taps con un hold apretado, movimiento, cruces y giros (según la forma de pisar más cómoda), jacks y, en double, los cambios de pad. Estima en la escala de Phoenix (a igual chart pone más nivel que las versiones viejas): con los charts de Phoenix y Phoenix 2 acierta con ±1 en el 70 % de los singles y el 68 % de los doubles, y con ±2 en el 92 % |
 | Convertir ITG couples ↔ routine | ❌ | |
 
 ## 3. Propiedades de la canción
@@ -361,7 +361,7 @@ Después, la sincronía:
   El tempo breakdown de ArrowVortex ya estaba: es *Todos los segmentos* del editor de tempo.
 - [x] Estimar el nivel, como ArrowVortex pero entrenado con los charts oficiales de pump (de 1st
   a Phoenix 2; los demás packs usan niveles de ITG) y con medidas propias de pump además de la
-  densidad. Acierta con ±1 en 2 de cada 3 singles y 6 de cada 10 doubles.
+  densidad, en la escala de Phoenix. Acierta con ±1 en 7 de cada 10 charts de Phoenix.
 - [ ] Comparar dos charts (por definir: si compara charts o canciones).
 
 El validador de charts se descartó (2026-12-03): los errores se ven al probar la canción, y es

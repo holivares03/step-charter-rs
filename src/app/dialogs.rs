@@ -104,8 +104,8 @@ fn fmt_num(v: f64) -> String {
 
 /// Qué es el nivel estimado de *Propiedades del chart* y qué tan bien acierta.
 const LEVEL_ESTIMATE_TIP: &str = "Nivel estimado por la densidad y los patrones del chart (saltos, holds, movimiento, cruces, giros, jacks),
-entrenado con los charts oficiales de pump de 1st a Phoenix 2. Es una guía, no el nivel:
-acierta con ±1 en 2 de cada 3 singles y 6 de cada 10 doubles, y con ±2 en casi 9 de cada 10.
+entrenado con los charts oficiales de pump de 1st a Phoenix 2 y en la escala de Phoenix. Es una guía, no el nivel:
+con los charts de Phoenix acierta con ±1 en 7 de cada 10 y con ±2 en 9 de cada 10.
 Los gimmicks, la lectura y los patrones raros pueden hacerlo fallar por mucho.";
 
 impl App {

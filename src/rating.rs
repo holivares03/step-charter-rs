@@ -4,13 +4,15 @@
 //! segundos con más pisadas), pero está entrenado con los charts oficiales de pump (de 1st a
 //! Phoenix 2) en vez de con los de ITG. Además de la densidad usa medidas propias de pump: saltos,
 //! taps con un hold apretado, cuánto se mueven los pies, cruces, giros (un pie delante del otro),
-//! jacks, la duración y, en double, los cambios de pad y el ancho que se usa. Los cruces y los
-//! giros salen de la forma de pisar más cómoda que encuentra `feet`. Las pisadas son las de
+//! jacks y, en double, los cambios de pad y el ancho que se usa. Los cruces y los giros salen de
+//! la forma de pisar más cómoda que encuentra `feet`. Las pisadas son las de
 //! `analysis::pressed_notes`: los holds seguidos en un panel cuentan una vez.
 //!
 //! El modelo es una suma de tramos rectos por medida (un modelo aditivo con bisagras), con un
 //! juego de pesos para single y otro para double. Los calcula la prueba `entrenar_estimador`
-//! (ignorada: necesita la biblioteca de canciones), que también mide la precisión.
+//! (ignorada: necesita la biblioteca de canciones), que también mide la precisión. Como Phoenix
+//! pone más nivel que las versiones viejas a igual chart, el entrenamiento aprende un ajuste por
+//! época y los pesos estiman en la escala de Phoenix.
 
 use crate::analysis::{judged, pressed_notes};
 use crate::simfile::notes::NoteKind;
@@ -18,7 +20,7 @@ use crate::simfile::timing::{TimingData, TimingTable};
 use crate::simfile::Chart;
 
 /// Cuántas medidas usa el modelo (con el término constante).
-const N: usize = 63;
+const N: usize = 62;
 
 /// Los tipos de chart que se estiman.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -38,8 +40,8 @@ impl Kind {
     }
 }
 
-/// Nivel estimado, con decimales (de 1 a 28). `None` si el chart no es single ni double de pump
-/// o tiene menos de dos pisadas.
+/// Nivel estimado en la escala de Phoenix, con decimales (de 1 a 28). `None` si el chart no es
+/// single ni double de pump o tiene menos de dos pisadas.
 pub fn estimate(chart: &Chart, timing: &TimingData, table: &TimingTable) -> Option<f64> {
     let kind = Kind::of(chart)?;
     let f = features(chart, timing, table)?;
@@ -271,7 +273,6 @@ fn features(chart: &Chart, timing: &TimingData, table: &TimingTable) -> Option<V
     f.push(top(&hold_s, 7, 20.0));
     f.push(top(&jump_s, 7, 20.0));
     f.push(top(&jump_s, 22, 20.0));
-    f.push((rows[n - 1].t - rows[0].t).clamp(30.0, 600.0).ln());
     f.push(share(&cross));
     f.push(share(&jack));
     hinge(&mut f, top(&cross_s, 7, 10.0), &[1.0, 2.0, 3.0]);
@@ -292,25 +293,25 @@ fn features(chart: &Chart, timing: &TimingData, table: &TimingTable) -> Option<V
 // Pesos calculados por `entrenar_estimador` (en el orden de `features`).
 #[rustfmt::skip]
 const SINGLE: [f64; N] = [
-     1.155962,  0.022314,  0.024973, -0.188627, -0.576636, -0.482671,  0.847919,  0.130729,
-     0.246911,  0.876223,  0.263332,  0.016566, -0.839528,  0.108229, -0.125610, -0.125155,
-     0.165539,  0.411010, -0.453438, -0.017560, -0.390072,  0.220064,  1.384085, -0.863786,
-    -0.599076, -0.343322,  2.007080,  3.542780, -0.165763, -0.153903, -0.170441,  0.418329,
-     0.235404, -0.026047,  0.017752,  0.172478, -0.103576,  0.025209, -0.160396,  0.883948,
-     0.683207,  0.311129, -0.263441,  0.079767, -0.570133,  0.598162, -0.070045,  0.298359,
-     0.000000,  0.000000,  0.000000,  0.000000,  0.000000,  0.083608,  0.000000,  0.000000,
-     0.000000,  0.065447,  0.828769,  1.237316, -1.323379, -0.134932,  0.411438,
+     0.945522, -0.221369,  0.002247, -0.085191, -0.267982, -0.488791,  0.901370,  0.130833,
+     0.129383,  0.666897,  0.294181, -0.030941, -0.736216,  0.109836, -0.147999, -0.027905,
+     0.239930,  0.317606, -0.538724,  0.029780, -0.418207,  0.329708,  1.330597, -0.968942,
+    -0.533399, -0.325926,  2.619978,  3.321639, -0.164007, -0.104120, -0.175240,  0.357134,
+     0.365594, -0.052682, -0.059815,  0.091382, -0.162609,  0.029493,  1.099509,  0.777261,
+     0.357565, -0.354739,  0.154314, -0.663272,  0.624315, -0.084986,  0.323002,  0.000000,
+     0.000000,  0.000000,  0.000000,  0.000000, -0.020297,  0.000000,  0.000000,  0.000000,
+     0.241470,  0.964439,  1.123267, -1.068369, -0.165979,  0.383107,
 ];
 #[rustfmt::skip]
 const DOUBLE: [f64; N] = [
-     8.243055, -0.249577,  0.351057, -0.228355, -0.597841, -0.121202,  0.780471,  0.198361,
-    -0.357015,  0.392913,  0.896768, -0.369795, -0.806063,  0.387705, -0.254336,  0.034730,
-     0.135998,  0.288258, -0.385769, -0.062078, -0.189450,  0.338142,  0.962450, -0.673132,
-    -0.486452, -0.386385,  2.022486,  4.914668, -0.778411,  0.318545,  0.198893,  0.156525,
-    -0.557887,  1.061139, -0.214884,  0.164054,  0.041502, -0.015082, -0.394565,  0.332003,
-     0.488458,  0.204738, -0.097531,  0.238989, -0.371625,  0.451130, -0.137001,  0.371252,
-     0.128992,  0.291532,  0.522563, -1.047828,  0.079857, -0.432851,  0.049585,  0.523463,
-    -0.224513,  1.046420,  3.449793, -0.093110,  0.354314, -0.319073,  0.045709,
+     7.000301, -0.475894,  0.303078, -0.017183, -0.304340, -0.258669,  0.812224,  0.173545,
+    -0.436252,  0.237298,  0.890404, -0.347116, -0.694347,  0.379671, -0.222087,  0.079225,
+     0.026535,  0.423506, -0.494740, -0.040116, -0.194080,  0.486398,  0.780289, -0.663232,
+    -0.431970, -0.397537,  1.854292,  4.174032, -0.477054,  0.303408, -0.065463,  0.157804,
+    -0.440849,  0.875075, -0.128794,  0.047191,  0.015194, -0.076448,  0.513247,  0.448033,
+     0.238894, -0.241979,  0.317284, -0.332502,  0.585423, -0.106701,  0.334889,  0.036280,
+     0.194910,  0.468937, -0.821015, -0.006112, -0.376581, -0.054416,  0.647583, -0.159219,
+     0.975179,  2.873153,  0.040121,  0.008774, -0.164999,  0.029947,
 ];
 
 #[cfg(test)]
@@ -379,9 +380,28 @@ mod tests {
     // Entrenamiento
     // ------------------------------------------------------------------------------------------
 
-    /// Los packs oficiales de pump con que se entrena: los demás de la biblioteca usan niveles de
-    /// ITG o son de la comunidad.
-    const PACKS: [&str; 8] = ["04.1ST~PERFECT", "05.EXTRA~PREX 3", "06.EXCEED~ZERO", "07.NX~NXA", "08.FIESTA", "13.XX", "14.PHOENIX", "22-PHOENIX 2"];
+    /// Los packs oficiales de pump con que se entrena (los demás de la biblioteca usan niveles de
+    /// ITG o son de la comunidad), con su época: 0 hasta Fiesta, 1 XX y 2 Phoenix. A igual chart,
+    /// Phoenix pone más nivel que las versiones viejas (alrededor de uno en los niveles medios), así
+    /// que el modelo aprende un ajuste por época y estima en la escala de Phoenix.
+    const PACKS: [(&str, usize); 8] = [
+        ("04.1ST~PERFECT", 0),
+        ("05.EXTRA~PREX 3", 0),
+        ("06.EXCEED~ZERO", 0),
+        ("07.NX~NXA", 0),
+        ("08.FIESTA", 0),
+        ("13.XX", 1),
+        ("14.PHOENIX", 2),
+        ("22-PHOENIX 2", 2),
+    ];
+    const PHOENIX: usize = 2;
+
+    /// Las medidas con las marcas de época al final (XX y Phoenix).
+    fn with_era(f: &[f64], era: usize) -> Vec<f64> {
+        let mut v = f.to_vec();
+        v.extend([f64::from(u8::from(era == 1)), f64::from(u8::from(era == PHOENIX))]);
+        v
+    }
 
     fn simfiles(dir: &Path) -> Vec<PathBuf> {
         let (mut files, mut stack) = (Vec::new(), vec![dir.to_path_buf()]);
@@ -423,11 +443,12 @@ mod tests {
 
     /// Mínimos cuadrados con pesos por muestra y un poco de ridge (no en la constante).
     fn ridge(x: &[&Vec<f64>], y: &[f64], wts: &[f64]) -> Vec<f64> {
-        let (mut a, mut b) = (vec![vec![0.0; N]; N], vec![0.0; N]);
+        let d = x[0].len();
+        let (mut a, mut b) = (vec![vec![0.0; d]; d], vec![0.0; d]);
         for ((xi, &yi), &w) in x.iter().zip(y).zip(wts) {
-            for i in 0..N {
+            for i in 0..d {
                 b[i] += w * xi[i] * yi;
-                for j in 0..N {
+                for j in 0..d {
                     a[i][j] += w * xi[i] * xi[j];
                 }
             }
@@ -452,6 +473,14 @@ mod tests {
         w
     }
 
+    /// Un chart de entrenamiento: su canción, su época, sus medidas (con la época) y su nivel.
+    struct Sample {
+        song: String,
+        era: usize,
+        f: Vec<f64>,
+        meter: f64,
+    }
+
     /// Grupo de la validación cruzada: por canción, para no medir con canciones vistas.
     fn fold(song: &str) -> usize {
         let h = song.bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ b as u64).wrapping_mul(0x100000001b3));
@@ -462,9 +491,8 @@ mod tests {
     #[ignore]
     fn entrenar_estimador() {
         let root = std::env::var("STEPCHARTER_SONGS").unwrap_or_else(|_| "D:/XSanity/Songs".into());
-        // Por tipo: (canción, medidas, nivel).
-        let mut samples: [Vec<(String, Vec<f64>, f64)>; 2] = [Vec::new(), Vec::new()];
-        for pack in PACKS {
+        let mut samples: [Vec<Sample>; 2] = [Vec::new(), Vec::new()];
+        for (pack, era) in PACKS {
             for path in simfiles(&Path::new(&root).join(pack)) {
                 let Ok(song) = crate::simfile::load(&path) else { continue };
                 let key = format!("{}/{}", pack, path.parent().and_then(|p| p.file_name()).unwrap_or_default().to_string_lossy());
@@ -477,7 +505,7 @@ mod tests {
                     let Some(kind) = Kind::of(c) else { continue };
                     let td = song.chart_timing(i);
                     if let Some(f) = features(c, td, &TimingTable::new(td)) {
-                        samples[kind as usize].push((key.clone(), f, meter as f64));
+                        samples[kind as usize].push(Sample { song: key.clone(), era, f: with_era(&f, era), meter: meter as f64 });
                     }
                 }
             }
@@ -485,31 +513,38 @@ mod tests {
         for (s, name) in samples.iter().zip(["SINGLE", "DOUBLE"]) {
             let mut preds = vec![0.0; s.len()];
             for k in 0..5 {
-                let train: Vec<&(String, Vec<f64>, f64)> = s.iter().filter(|x| fold(&x.0) != k).collect();
-                let x: Vec<&Vec<f64>> = train.iter().map(|t| &t.1).collect();
-                let y: Vec<f64> = train.iter().map(|t| t.2).collect();
+                let train: Vec<&Sample> = s.iter().filter(|t| fold(&t.song) != k).collect();
+                let x: Vec<&Vec<f64>> = train.iter().map(|t| &t.f).collect();
+                let y: Vec<f64> = train.iter().map(|t| t.meter).collect();
                 let w = fit(&x, &y);
                 for (p, t) in preds.iter_mut().zip(s) {
-                    if fold(&t.0) == k {
-                        *p = predict(&w, &t.1);
+                    if fold(&t.song) == k {
+                        *p = predict(&w, &t.f);
                     }
                 }
             }
-            let err: Vec<f64> = preds.iter().zip(s).map(|(p, t)| p - t.2).collect();
-            let pct = |ok: &dyn Fn(f64) -> bool| err.iter().filter(|&&e| ok(e)).count() as f64 * 100.0 / err.len() as f64;
-            eprintln!(
-                "{}: {} charts · error medio {:.2} · redondeado exacto {:.0} % · ±1 {:.0} % · ±2 {:.0} %",
-                name,
-                s.len(),
-                err.iter().map(|e| e.abs()).sum::<f64>() / err.len() as f64,
-                pct(&|e| e.round() == 0.0),
-                pct(&|e| e.abs() <= 1.0),
-                pct(&|e| e.abs() <= 2.0)
-            );
-            let x: Vec<&Vec<f64>> = s.iter().map(|t| &t.1).collect();
-            let y: Vec<f64> = s.iter().map(|t| t.2).collect();
-            let w = fit(&x, &y);
-            let list: Vec<String> = w.iter().map(|v| format!("{:.6}", v)).collect();
+            // Cada chart se mide en la escala de su época; la que usa la app es la de Phoenix.
+            for (label, only_phoenix) in [("todos", false), ("Phoenix y Phoenix 2", true)] {
+                let err: Vec<f64> = preds.iter().zip(s).filter(|(_, t)| !only_phoenix || t.era == PHOENIX).map(|(p, t)| p - t.meter).collect();
+                let pct = |ok: &dyn Fn(f64) -> bool| err.iter().filter(|&&e| ok(e)).count() as f64 * 100.0 / err.len() as f64;
+                eprintln!(
+                    "{} ({}): {} charts · error medio {:.2} · sesgo {:+.2} · redondeado exacto {:.0} % · ±1 {:.0} % · ±2 {:.0} %",
+                    name,
+                    label,
+                    err.len(),
+                    err.iter().map(|e| e.abs()).sum::<f64>() / err.len() as f64,
+                    err.iter().sum::<f64>() / err.len() as f64,
+                    pct(&|e| e.round() == 0.0),
+                    pct(&|e| e.abs() <= 1.0),
+                    pct(&|e| e.abs() <= 2.0)
+                );
+            }
+            // Los pesos de la app: el ajuste de Phoenix va sumado a la constante.
+            let x: Vec<&Vec<f64>> = s.iter().map(|t| &t.f).collect();
+            let y: Vec<f64> = s.iter().map(|t| t.meter).collect();
+            let mut w = fit(&x, &y);
+            w[0] += w[N + 1];
+            let list: Vec<String> = w[..N].iter().map(|v| format!("{:.6}", v)).collect();
             eprintln!("const {}: [f64; N] = [{}];", name, list.join(", "));
         }
     }
