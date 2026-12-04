@@ -3,9 +3,10 @@
 //! Como el de ArrowVortex, mira qué tan intensos son los trozos más difíciles del chart (los
 //! segundos con más pisadas), pero está entrenado con los charts oficiales de pump (de 1st a
 //! Phoenix 2) en vez de con los de ITG. Además de la densidad usa medidas propias de pump: saltos,
-//! taps con un hold apretado, cuánto se mueven los pies, cruces, jacks, la duración y, en double,
-//! los cambios de pad y el ancho que se usa. Las pisadas son las de `analysis::pressed_notes`:
-//! los holds seguidos en un panel cuentan una vez.
+//! taps con un hold apretado, cuánto se mueven los pies, cruces, giros (un pie delante del otro),
+//! jacks, la duración y, en double, los cambios de pad y el ancho que se usa. Los cruces y los
+//! giros salen de la forma de pisar más cómoda que encuentra `feet`. Las pisadas son las de
+//! `analysis::pressed_notes`: los holds seguidos en un panel cuentan una vez.
 //!
 //! El modelo es una suma de tramos rectos por medida (un modelo aditivo con bisagras), con un
 //! juego de pesos para single y otro para double. Los calcula la prueba `entrenar_estimador`
@@ -17,7 +18,7 @@ use crate::simfile::timing::{TimingData, TimingTable};
 use crate::simfile::Chart;
 
 /// Cuántas medidas usa el modelo (con el término constante).
-const N: usize = 58;
+const N: usize = 63;
 
 /// Los tipos de chart que se estiman.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -41,7 +42,7 @@ impl Kind {
 /// o tiene menos de dos pisadas.
 pub fn estimate(chart: &Chart, timing: &TimingData, table: &TimingTable) -> Option<f64> {
     let kind = Kind::of(chart)?;
-    let f = features(chart, timing, table, kind)?;
+    let f = features(chart, timing, table)?;
     Some(predict(weights(kind), &f))
 }
 
@@ -131,58 +132,92 @@ fn holding(chart: &Chart, timing: &TimingData, rows: &[Row]) -> Vec<f64> {
         .collect()
 }
 
-/// Cruces y jacks (1 en esas filas). En los tramos rápidos (filas sueltas a 0.3 s o menos de la
-/// anterior) se supone que los pies se alternan: un cruce es cuando el pie izquierdo pisa a la
-/// derecha del derecho (o al revés), y un jack, el mismo panel dos veces seguidas. Tras una
-/// pausa o un salto, el pie que sigue se elige por el lado (`mid` es el centro de la pad).
-fn feet(rows: &[Row], mid: f64) -> (Vec<f64>, Vec<f64>) {
-    let (mut cross, mut jack) = (vec![0.0; rows.len()], vec![0.0; rows.len()]);
-    let (mut left, mut right): (Option<f64>, Option<f64>) = (None, None);
-    let mut next_left = true;
+/// Cruces, giros y jacks (1 en esas filas de los tramos rápidos, a 0.3 s o menos de la anterior).
+/// Busca la forma de pisar que menos cuesta. Cada pisada cuesta según hacia dónde mira el cuerpo
+/// (la dirección del pie izquierdo al derecho): nada mirando al frente o en diagonal (hasta 45°),
+/// 0.5 con un pie delante del otro (giro, 90°) y 1 o más con los pies cruzados. Pisar dos paneles
+/// seguidos con el mismo pie en un tramo rápido, sin un hold apretado, cuesta `DOUBLE`: así un
+/// cambio de pie no hace que todo lo que sigue cuente como cruzado. Los saltos se pisan con el
+/// izquierdo en el panel de más a la izquierda y el derecho en el de más a la derecha. Un jack es
+/// el mismo panel dos veces seguidas.
+fn feet(rows: &[Row], hold: &[f64]) -> (Vec<f64>, Vec<f64>, Vec<f64>) {
+    const FAST: f64 = 0.3;
+    const DOUBLE: f64 = 2.5;
+    let n = rows.len();
+    // Estado: panel de cada pie (`none` si todavía no pisó) y el último pie que pisó (0 izquierdo,
+    // 1 derecho, 2 los dos).
+    let none = rows.iter().flat_map(|r| r.cols.iter()).map(|&c| c as usize + 1).max().unwrap_or(0);
+    let p = none + 1;
+    let states = p * p * 3;
+    let id = |l: usize, r: usize, last: usize| (l * p + r) * 3 + last;
+    // Ángulo (0 a 180°) entre el frente y la dirección del pie izquierdo al derecho.
+    let angle = |l: usize, r: usize| -> f64 {
+        if l == none || r == none || l == r {
+            return 0.0;
+        }
+        let (a, b) = (panel_pos(l as u8), panel_pos(r as u8));
+        (b.1 - a.1).atan2(b.0 - a.0).abs().to_degrees()
+    };
+    let pose: Vec<f64> = (0..p * p).map(|i| ((angle(i / p, i % p) - 45.0) / 90.0).max(0.0)).collect();
+    let fast = |k: usize| k > 0 && rows[k].t - rows[k - 1].t <= FAST;
+
+    let mut cost = vec![f64::INFINITY; states];
+    cost[id(none, none, 2)] = 0.0;
+    let mut from = vec![0u16; n * states];
     for (k, r) in rows.iter().enumerate() {
-        let gap = if k == 0 { f64::INFINITY } else { r.t - rows[k - 1].t };
-        if r.cols.len() >= 2 || gap > 0.3 {
-            let x = center(r).0;
-            if r.cols.len() >= 2 {
-                (left, right, next_left) = (Some(x), Some(x), true);
-            } else if x < mid {
-                (left, next_left) = (Some(x), false);
-            } else if x > mid {
-                (right, next_left) = (Some(x), true);
-            } else {
-                if next_left {
-                    left = Some(x);
-                } else {
-                    right = Some(x);
-                }
-                next_left = !next_left;
+        let mut next = vec![f64::INFINITY; states];
+        let mut relax = |to: usize, s: usize, v: f64| {
+            if v < next[to] {
+                next[to] = v;
+                from[k * states + to] = s as u16;
             }
-            continue;
-        }
-        let x = panel_pos(r.cols[0]).0;
-        if rows[k - 1].cols.len() == 1 && rows[k - 1].cols[0] == r.cols[0] {
-            jack[k] = 1.0;
-            continue;
-        }
-        if next_left {
-            if right.is_some_and(|rx| x > rx + 0.01) {
-                cross[k] = 1.0;
+        };
+        if r.cols.len() >= 2 {
+            let by_x = |a: &&u8, b: &&u8| panel_pos(**a).0.total_cmp(&panel_pos(**b).0).then(a.cmp(b));
+            let l = *r.cols.iter().min_by(by_x).unwrap_or(&0) as usize;
+            let rt = *r.cols.iter().max_by(by_x).unwrap_or(&0) as usize;
+            let to = id(l, rt, 2);
+            for (s, &c) in cost.iter().enumerate().filter(|(_, c)| c.is_finite()) {
+                relax(to, s, c + pose[l * p + rt]);
             }
-            left = Some(x);
         } else {
-            if left.is_some_and(|lx| x < lx - 0.01) {
-                cross[k] = 1.0;
+            let col = r.cols[0] as usize;
+            for (s, &c) in cost.iter().enumerate().filter(|(_, c)| c.is_finite()) {
+                let (l, rt, last) = (s / 3 / p, s / 3 % p, s % 3);
+                for foot in 0..2 {
+                    let (nl, nr, prev) = if foot == 0 { (col, rt, l) } else { (l, col, rt) };
+                    let mut v = c + pose[nl * p + nr];
+                    if fast(k) && last == foot && prev != col && hold[k] == 0.0 {
+                        v += DOUBLE;
+                    }
+                    relax(id(nl, nr, foot), s, v);
+                }
             }
-            right = Some(x);
         }
-        next_left = !next_left;
+        cost = next;
     }
-    (cross, jack)
+
+    let (mut cross, mut twist, mut jack) = (vec![0.0; n], vec![0.0; n], vec![0.0; n]);
+    let mut s = (0..states).min_by(|&a, &b| cost[a].total_cmp(&cost[b])).unwrap_or(0);
+    for k in (0..n).rev() {
+        if fast(k) && rows[k].cols.len() == 1 {
+            let a = angle(s / 3 / p, s / 3 % p);
+            if rows[k - 1].cols.len() == 1 && rows[k - 1].cols[0] == rows[k].cols[0] {
+                jack[k] = 1.0;
+            } else if a > 100.0 {
+                cross[k] = 1.0;
+            } else if a > 60.0 {
+                twist[k] = 1.0;
+            }
+        }
+        s = from[k * states + s] as usize;
+    }
+    (cross, twist, jack)
 }
 
 /// Las medidas del chart que usa el modelo (con topes, para que los gimmicks de cientos de notas
 /// en un instante no se disparen). `None` con menos de dos pisadas.
-fn features(chart: &Chart, timing: &TimingData, table: &TimingTable, kind: Kind) -> Option<Vec<f64>> {
+fn features(chart: &Chart, timing: &TimingData, table: &TimingTable) -> Option<Vec<f64>> {
     let mut rows: Vec<Row> = Vec::new();
     for n in pressed_notes(chart, timing) {
         match rows.last_mut() {
@@ -204,14 +239,14 @@ fn features(chart: &Chart, timing: &TimingData, table: &TimingTable, kind: Kind)
         moves[k] = ((a.0 - b.0).powi(2) + (a.1 - b.1).powi(2)).sqrt();
         switch[k] = f64::from(u8::from((a.0 - 2.5) * (b.0 - 2.5) < 0.0));
     }
-    let (cross, jack) = feet(&rows, if kind == Kind::Single { 1.0 } else { 2.5 });
+    let (cross, twist, jack) = feet(&rows, &hold);
 
     // Lo mismo por segundo en cada trozo, y el ancho de pad que se usa en cada trozo.
     let ch = chunks(&rows);
     let rate = |w: &[f64]| -> Vec<f64> { ch.iter().map(|&(a, b)| w[a..b].iter().sum::<f64>() / (rows[b].t - rows[a].t)).collect() };
     let steps = rate(&vec![1.0; n]);
     let (notes_s, jump_s, hold_s, moves_s) = (rate(&notes), rate(&jump), rate(&hold), rate(&moves));
-    let (switch_s, cross_s, jack_s) = (rate(&switch), rate(&cross), rate(&jack));
+    let (switch_s, cross_s, jack_s, twist_s) = (rate(&switch), rate(&cross), rate(&jack), rate(&twist));
     let span: Vec<f64> = ch
         .iter()
         .map(|&(a, b)| {
@@ -247,6 +282,9 @@ fn features(chart: &Chart, timing: &TimingData, table: &TimingTable, kind: Kind)
     f.push(top(&switch_s, 22, 10.0));
     hinge(&mut f, top(&span, 7, 5.0), &[2.0, 3.0, 4.0]);
     f.push(top(&span, 22, 5.0));
+    f.push(share(&twist));
+    hinge(&mut f, top(&twist_s, 7, 10.0), &[1.0, 2.0]);
+    f.push(top(&twist_s, 22, 10.0));
     debug_assert_eq!(f.len(), N);
     Some(f)
 }
@@ -254,25 +292,25 @@ fn features(chart: &Chart, timing: &TimingData, table: &TimingTable, kind: Kind)
 // Pesos calculados por `entrenar_estimador` (en el orden de `features`).
 #[rustfmt::skip]
 const SINGLE: [f64; N] = [
-    -0.351565, -0.043589, -0.062085, -0.621934, -0.330829, -0.174958,  0.768445,  0.070296,
-     0.447864,  0.907851,  0.143659,  0.761612, -1.072822, -0.045018, -0.295236, -0.304593,
-     0.262906,  0.485728, -0.607656,  0.074328, -0.535451,  0.184373,  1.322437, -0.727183,
-    -0.579444, -0.433479,  1.330084,  3.365872, -0.191576, -0.210435, -0.137246,  0.392170,
-     0.303851,  0.072238, -0.085032,  0.169339, -0.081457,  0.041340,  0.147252,  2.782625,
-     0.528133,  0.555716, -0.036208, -0.209308, -0.630436,  0.217548,  0.001541,  0.202024,
-     0.000000,  0.000000,  0.000000,  0.000000,  0.000000,  0.083175,  0.000000,  0.000000,
-     0.000000,  0.074344,
+     1.155962,  0.022314,  0.024973, -0.188627, -0.576636, -0.482671,  0.847919,  0.130729,
+     0.246911,  0.876223,  0.263332,  0.016566, -0.839528,  0.108229, -0.125610, -0.125155,
+     0.165539,  0.411010, -0.453438, -0.017560, -0.390072,  0.220064,  1.384085, -0.863786,
+    -0.599076, -0.343322,  2.007080,  3.542780, -0.165763, -0.153903, -0.170441,  0.418329,
+     0.235404, -0.026047,  0.017752,  0.172478, -0.103576,  0.025209, -0.160396,  0.883948,
+     0.683207,  0.311129, -0.263441,  0.079767, -0.570133,  0.598162, -0.070045,  0.298359,
+     0.000000,  0.000000,  0.000000,  0.000000,  0.000000,  0.083608,  0.000000,  0.000000,
+     0.000000,  0.065447,  0.828769,  1.237316, -1.323379, -0.134932,  0.411438,
 ];
 #[rustfmt::skip]
 const DOUBLE: [f64; N] = [
-     8.008981, -0.338826,  0.192530, -0.380959, -0.325534, -0.273877,  0.851033,  0.283135,
-    -0.089558,  0.532990,  1.017392, -0.397642, -0.800300,  0.360208, -0.458205, -0.164547,
-     0.139442,  0.326320, -0.356087,  0.013221, -0.302960,  0.400748,  0.877830, -0.661964,
-    -0.546013, -0.325496,  1.422165,  4.793640, -0.747364,  0.245717,  0.255809,  0.084499,
-    -0.536566,  1.296924, -0.346888,  0.165998,  0.090708, -0.086751, -0.283595,  0.251057,
-     0.331167,  0.150779, -0.212642,  0.274217, -0.378018,  0.115588, -0.135338,  0.357035,
-     0.164017,  0.326129,  0.560564, -1.189223,  0.095719, -0.778887,  0.382561,  0.490309,
-    -0.077921,  0.999665,
+     8.243055, -0.249577,  0.351057, -0.228355, -0.597841, -0.121202,  0.780471,  0.198361,
+    -0.357015,  0.392913,  0.896768, -0.369795, -0.806063,  0.387705, -0.254336,  0.034730,
+     0.135998,  0.288258, -0.385769, -0.062078, -0.189450,  0.338142,  0.962450, -0.673132,
+    -0.486452, -0.386385,  2.022486,  4.914668, -0.778411,  0.318545,  0.198893,  0.156525,
+    -0.557887,  1.061139, -0.214884,  0.164054,  0.041502, -0.015082, -0.394565,  0.332003,
+     0.488458,  0.204738, -0.097531,  0.238989, -0.371625,  0.451130, -0.137001,  0.371252,
+     0.128992,  0.291532,  0.522563, -1.047828,  0.079857, -0.432851,  0.049585,  0.523463,
+    -0.224513,  1.046420,  3.449793, -0.093110,  0.354314, -0.319073,  0.045709,
 ];
 
 #[cfg(test)]
@@ -314,17 +352,27 @@ mod tests {
     }
 
     #[test]
-    fn cruces_y_jacks() {
+    fn cruces_giros_y_jacks() {
         let row = |t: f64, col: u8| Row { row: 0, t, cols: vec![col] };
         // Izquierda abajo, derecha arriba, izquierda arriba: sin cruces. Luego el derecho va al
         // centro y el izquierdo abajo a la derecha (cruce), y otra vez abajo a la derecha (jack).
         let rows = [row(0.0, 0), row(0.2, 3), row(0.4, 1), row(0.6, 2), row(0.8, 4), row(1.0, 4)];
-        let (cross, jack) = feet(&rows, 1.0);
+        let (cross, _, jack) = feet(&rows, &[0.0; 6]);
         assert_eq!(cross, vec![0.0, 0.0, 0.0, 0.0, 1.0, 0.0]);
         assert_eq!(jack, vec![0.0, 0.0, 0.0, 0.0, 0.0, 1.0]);
-        // Tras una pausa, el pie se elige por el lado: no hay cruce.
+        // Tras una pausa se puede cambiar de pie sin costo: no hay cruce.
         let rows = [row(0.0, 0), row(0.2, 2), row(1.0, 4), row(1.2, 0)];
-        assert_eq!(feet(&rows, 1.0).0, vec![0.0; 4]);
+        assert_eq!(feet(&rows, &[0.0; 4]).0, vec![0.0; 4]);
+        // Un trino abajo, arriba a la izquierda y otro trino abajo: alternando, el segundo trino
+        // iría cruzado; conviene un cambio de pie (arriba y abajo a la izquierda con el mismo pie).
+        let cols = [0, 4, 0, 4, 1, 0, 4, 0, 4, 0, 4];
+        let rows: Vec<Row> = cols.iter().enumerate().map(|(i, &c)| row(i as f64 * 0.15, c)).collect();
+        assert_eq!(feet(&rows, &[0.0; 11]).0, vec![0.0; 11]);
+        // Abajo izquierda, abajo derecha y arriba a la derecha: el izquierdo va arriba a la
+        // derecha, delante del derecho (giro), mejor que pisar dos seguidas con el derecho.
+        let rows = [row(0.0, 0), row(0.15, 4), row(0.3, 3)];
+        let (cross, twist, _) = feet(&rows, &[0.0; 3]);
+        assert_eq!((cross, twist), (vec![0.0; 3], vec![0.0, 0.0, 1.0]));
     }
 
     // ------------------------------------------------------------------------------------------
@@ -428,7 +476,7 @@ mod tests {
                     }
                     let Some(kind) = Kind::of(c) else { continue };
                     let td = song.chart_timing(i);
-                    if let Some(f) = features(c, td, &TimingTable::new(td), kind) {
+                    if let Some(f) = features(c, td, &TimingTable::new(td)) {
                         samples[kind as usize].push((key.clone(), f, meter as f64));
                     }
                 }

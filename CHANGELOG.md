@@ -28,10 +28,11 @@ Todos los cambios importantes de Step Charter. El formato sigue
   ejemplo, «estimado ≈ 17.7», con *Aplicar* para ponerlo (nunca lo cambia solo). Como el de
   ArrowVortex mira los segundos más densos del chart, pero está entrenado con los charts
   oficiales de pump (de 1st a Phoenix 2; los demás packs usan niveles de ITG) y además mira los
-  saltos, los taps con un hold apretado, cuánto se mueven los pies, los cruces, los jacks y, en
-  double, los cambios de pad. Es una guía: con los charts oficiales acierta con ±1 en 6 de cada
-  10 singles y 5 de cada 10 doubles, y con ±2 en casi 9 de cada 10. Los gimmicks pueden hacerlo
-  fallar por mucho.
+  saltos, los taps con un hold apretado, cuánto se mueven los pies, los cruces, los giros (un pie
+  delante del otro), los jacks y, en double, los cambios de pad. Los cruces y los giros salen de
+  la forma de pisar más cómoda, no de alternar los pies siempre. Es una guía: con los charts
+  oficiales acierta con ±1 en 2 de cada 3 singles y 6 de cada 10 doubles, y con ±2 en casi 9 de
+  cada 10. Los gimmicks pueden hacerlo fallar por mucho.
 
 ### Cambiado
 - Cuando hay una versión nueva, la ventana *Actualizaciones* se abre sola al abrir Step Charter

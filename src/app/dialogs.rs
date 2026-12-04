@@ -103,9 +103,9 @@ fn fmt_num(v: f64) -> String {
 }
 
 /// Qué es el nivel estimado de *Propiedades del chart* y qué tan bien acierta.
-const LEVEL_ESTIMATE_TIP: &str = "Nivel estimado por la densidad y los patrones del chart (saltos, holds, movimiento, cruces, jacks),
+const LEVEL_ESTIMATE_TIP: &str = "Nivel estimado por la densidad y los patrones del chart (saltos, holds, movimiento, cruces, giros, jacks),
 entrenado con los charts oficiales de pump de 1st a Phoenix 2. Es una guía, no el nivel:
-acierta con ±1 en 6 de cada 10 singles y 5 de cada 10 doubles, y con ±2 en casi 9 de cada 10.
+acierta con ±1 en 2 de cada 3 singles y 6 de cada 10 doubles, y con ±2 en casi 9 de cada 10.
 Los gimmicks, la lectura y los patrones raros pueden hacerlo fallar por mucho.";
 
 impl App {
