@@ -102,6 +102,12 @@ fn fmt_num(v: f64) -> String {
     s.trim_end_matches('0').trim_end_matches('.').to_string()
 }
 
+/// Qué es el nivel estimado de *Propiedades del chart* y qué tan bien acierta.
+const LEVEL_ESTIMATE_TIP: &str = "Nivel estimado por la densidad y los patrones del chart (saltos, holds, movimiento, cruces, giros, jacks),
+entrenado con los charts oficiales de pump de 1st a Phoenix 2 y en la escala de Phoenix. Es una guía, no el nivel:
+con los charts de Phoenix acierta con ±1 en 7 de cada 10 y con ±2 en 9 de cada 10.
+Los gimmicks, la lectura y los patrones raros pueden hacerlo fallar por mucho.";
+
 impl App {
     /// Foto de la canción completa para deshacer (cambios de propiedades, charts nuevos o borrados).
     pub(super) fn song_snapshot(&self) -> Option<UndoEntry> {
@@ -437,6 +443,7 @@ impl App {
             };
             ui.label(RichText::new(chart.display_name()).color(style_color(chart, theme::palette(ui.visuals()))).strong());
             ui.separator();
+            let estimate = self.timing().and_then(|td| crate::rating::estimate(chart, td, &self.table));
             egui::Grid::new("chart_props").num_columns(2).spacing([10.0, 6.0]).show(ui, |ui| {
                 ui.label("Tipo");
                 egui::ComboBox::from_id_salt("cp_style").selected_text(format!("{} ({} col.)", chart.style_name(), chart.num_cols)).show_ui(ui, |ui| {
@@ -468,10 +475,19 @@ impl App {
                 ui.end_row();
 
                 ui.label("Nivel");
-                let mut meter = chart.meter();
-                if ui.add(egui::DragValue::new(&mut meter).range(0..=999)).changed() {
-                    sets.push(("METER", meter.to_string()));
-                }
+                ui.horizontal(|ui| {
+                    let mut meter = chart.meter();
+                    if ui.add(egui::DragValue::new(&mut meter).range(0..=999)).changed() {
+                        sets.push(("METER", meter.to_string()));
+                    }
+                    if let Some(level) = estimate {
+                        let rounded = level.round() as i32;
+                        ui.weak(format!("estimado ≈ {:.1}", level)).on_hover_text(LEVEL_ESTIMATE_TIP);
+                        if rounded != meter && ui.small_button("Aplicar").on_hover_text(format!("Poner el nivel en {}", rounded)).clicked() {
+                            sets.push(("METER", rounded.to_string()));
+                        }
+                    }
+                });
                 ui.end_row();
 
                 for (key, label) in [("DESCRIPTION", "Descripción"), ("CHARTNAME", "Nombre del chart"), ("CREDIT", "Autor (step artist)")] {

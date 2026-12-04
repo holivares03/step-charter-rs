@@ -11,6 +11,7 @@ mod edit;
 mod minimap;
 mod notefield;
 mod noteskin;
+mod rating;
 mod simfile;
 mod snap;
 mod tempo_detect;
