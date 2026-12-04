@@ -33,7 +33,7 @@ Todos los cambios importantes de Step Charter. El formato sigue
   la forma de pisar más cómoda, no de alternar los pies siempre. Estima en la escala de Phoenix,
   que a igual chart pone más nivel que las versiones viejas. Es una guía: con los charts de
   Phoenix y Phoenix 2 acierta con ±1 en 7 de cada 10 y con ±2 en 9 de cada 10. Los gimmicks
-  pueden hacerlo fallar por mucho.
+  pueden hacerlo fallar por mucho. Cómo se calcula, con un ejemplo: `docs/estimador-nivel.png`.
 
 ### Cambiado
 - Cuando hay una versión nueva, la ventana *Actualizaciones* se abre sola al abrir Step Charter

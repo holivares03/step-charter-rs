@@ -63,7 +63,8 @@ escrito en Rust y **basado profundamente en [ArrowVortex](https://github.com/uvc
   de BPM del chart actual y, si se marca, sus gimmicks, y puede copiar las
   notas del chart actual convirtiéndolas entre single, half-double y double), borrar chart
   (Ctrl+Supr), propiedades del chart (Shift+C, con el nivel estimado, el conteo de notas, las
-  notas por segundo, el gráfico de densidad y el stream breakdown) y de la canción (Shift+P): textos, archivos,
+  notas por segundo, el gráfico de densidad y el stream breakdown; cómo se calcula el nivel
+  estimado está en [docs/estimador-nivel.png](docs/estimador-nivel.png)) y de la canción (Shift+P): textos, archivos,
   Display BPM, preview (marcada en el notefield y el minimapa mientras la ventana está abierta)
   y los demás tags.
 - **Timing de la canción y de cada chart**: el offset y el BPM de la canción se editan en el

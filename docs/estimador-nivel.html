@@ -1,0 +1,248 @@
+<!doctype html>
+<!--
+  Fuente de docs/estimador-nivel.png: cómo se calcula el nivel estimado (src/rating.rs).
+
+  Para regenerar la imagen (en Windows, con Edge), desde la carpeta docs:
+    msedge --headless=new --hide-scrollbars --force-device-scale-factor=2 --window-size=1200,2103
+           --screenshot=%CD%\estimador-nivel.png estimador-nivel.html
+
+  Si cambian las medidas o se reentrena el estimador, hay que actualizar los números: la
+  precisión (la imprime la prueba `entrenar_estimador`) y los aportes del ejemplo (peso × medida
+  de Infinite Potentiality S22, sumados por grupo). Cuando la app tenga inglés, hace falta una
+  versión traducida (estimador-nivel.en.html → estimador-nivel.en.png).
+-->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<style>
+  :root {
+    --surface: #161616;
+    --card: #202020;
+    --line: #333333;
+    --text: #efefef;
+    --text-2: #a8a8a8;
+    --text-3: #7d7d7d;
+    --mark: #338ced;
+    --foot-l: #338ced;
+    --foot-r: #e76624;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: var(--surface); }
+  body {
+    width: 1200px;
+    padding: 48px 56px 56px;
+    font-family: "Segoe UI", system-ui, sans-serif;
+    color: var(--text);
+    font-size: 17px;
+    line-height: 1.45;
+  }
+  h1 { font-size: 34px; font-weight: 650; letter-spacing: -0.01em; }
+  .sub { color: var(--text-2); margin-top: 6px; font-size: 18px; }
+  .formula {
+    margin-top: 28px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 26px 32px;
+    display: flex;
+    align-items: center;
+    gap: 36px;
+  }
+  .formula .eq {
+    font-family: "Cambria Math", Cambria, serif;
+    font-size: 36px;
+    white-space: nowrap;
+  }
+  .formula .eq sub { font-size: 60%; }
+  .formula .note { color: var(--text-2); font-size: 16px; }
+  .formula .note b { color: var(--text); font-weight: 600; }
+  .steps { margin-top: 28px; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 22px 26px 24px;
+  }
+  .card h2 { font-size: 20px; font-weight: 620; display: flex; align-items: baseline; gap: 12px; }
+  .num {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 30px; height: 30px; border-radius: 50%;
+    border: 1.5px solid var(--text-2); color: var(--text);
+    font-size: 15px; font-weight: 650; flex: none;
+    position: relative; top: -2px;
+  }
+  .card ul { margin-top: 12px; padding-left: 20px; color: var(--text-2); }
+  .card li { margin-top: 6px; }
+  .card li b { color: var(--text); font-weight: 600; }
+  .wide { grid-column: 1 / -1; }
+  .pads { display: flex; gap: 22px; margin-top: 16px; }
+  .pad { flex: 1; text-align: center; }
+  .pad svg { display: block; margin: 0 auto; }
+  .pad .cap { margin-top: 8px; font-size: 15px; color: var(--text-2); }
+  .pad .cap b { color: var(--text); font-weight: 600; }
+  .legend { display: flex; gap: 18px; margin-top: 10px; font-size: 14px; color: var(--text-2); justify-content: center; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .dot { width: 14px; height: 14px; border-radius: 50%; display: inline-block; }
+  .mono { font-family: Consolas, "Cascadia Mono", monospace; color: var(--text); font-size: 15.5px; }
+  table.acc { margin-top: 14px; border-collapse: collapse; font-size: 16px; }
+  table.acc th, table.acc td { padding: 5px 18px 5px 0; text-align: left; }
+  table.acc th { color: var(--text-3); font-weight: 500; font-size: 14px; }
+  table.acc td { color: var(--text); font-variant-numeric: tabular-nums; }
+  .example { margin-top: 20px; }
+  .example h2 .total { margin-left: auto; font-size: 20px; }
+  .bars { margin-top: 16px; display: grid; grid-template-columns: 230px 1fr 70px; row-gap: 9px; align-items: center; }
+  .bars .lab { color: var(--text-2); font-size: 16px; }
+  .bars .val { text-align: right; font-variant-numeric: tabular-nums; font-size: 16px; }
+  .track { position: relative; height: 20px; }
+  .zero { position: absolute; left: 40px; top: -4px; bottom: -4px; width: 1px; background: var(--text-3); }
+  .bar { position: absolute; top: 0; height: 20px; background: var(--mark); }
+  .bar.pos { border-radius: 0 4px 4px 0; }
+  .bar.neg { border-radius: 4px 0 0 4px; }
+  .sum { grid-column: 1 / -1; border-top: 1px solid var(--line); margin-top: 6px; padding-top: 10px; display: flex; justify-content: space-between; font-size: 16px; color: var(--text-2); }
+  .sum b { color: var(--text); font-weight: 600; }
+  .foot { margin-top: 14px; color: var(--text-2); font-size: 15.5px; }
+</style>
+</head>
+<body>
+  <h1>Cómo se calcula el nivel estimado</h1>
+  <div class="sub">Step Charter · Propiedades del chart (Shift+C) · single y double de pump · en la escala de Phoenix</div>
+
+  <div class="formula">
+    <div class="eq">Nivel ≈ w<sub>0</sub> + Σ w<sub>i</sub> · f<sub>i</sub></div>
+    <div class="note">
+      <b>f<sub>i</sub></b>: 61 medidas del chart (pasos 1 a 4).<br>
+      <b>w<sub>i</sub></b>: pesos aprendidos de los charts oficiales (paso 5), un juego para single y otro para double.<br>
+      El resultado se limita entre 1 y 28.
+    </div>
+  </div>
+
+  <div class="steps">
+    <div class="card">
+      <h2><span class="num">1</span>Las pisadas</h2>
+      <ul>
+        <li>Cuentan las notas que se evalúan: no las minas, los fakes ni las notas dentro de un warp.</li>
+        <li>Las notas de una misma fila son <b>una pisada</b>; con 2 o más es un <b>salto</b>.</li>
+        <li>En pump, un hold que empieza en un panel que ya estaba apretado (hasta 1 beat después) <b>no cuenta</b>: no hay que volver a pisar.</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h2><span class="num">2</span>Trozos de un segundo</h2>
+      <ul>
+        <li>Como ArrowVortex, corta el chart en trozos de <b>poco más de 1 segundo</b>.</li>
+        <li>En cada trozo mide, por segundo: <b>pisadas, notas, saltos, taps con un hold apretado, movimiento de los pies, cruces, giros y jacks</b>.</li>
+        <li>También el <b>ancho de pad</b> que se usa y, en double, los <b>cambios de pad</b>.</li>
+      </ul>
+    </div>
+
+    <div class="card wide">
+      <h2><span class="num">3</span>Cómo lo pisarías</h2>
+      <ul>
+        <li>Busca la forma de pisar <b>más cómoda</b>: la que suma menos costo. Cada pisada cuesta según hacia dónde queda mirando el cuerpo (del pie izquierdo al derecho).</li>
+        <li>Pisar dos paneles seguidos con el <b>mismo pie</b> en un tramo rápido (0,3 s o menos, sin un hold apretado) cuesta <b>2,5</b>. Por eso, si un patrón obliga a cambiar de pie, conviene hacerlo una vez en vez de cruzar todo el tramo.</li>
+        <li>Con esa forma de pisar cuenta los <b>cruces</b>, los <b>giros</b> y los <b>jacks</b> (el mismo panel dos veces seguidas).</li>
+      </ul>
+      <div class="pads">
+        <div class="pad">
+          <svg width="150" height="150" viewBox="0 0 150 150" id="p1"></svg>
+          <div class="cap"><b>Al frente o en diagonal</b> (hasta 45°)<br>costo 0</div>
+        </div>
+        <div class="pad">
+          <svg width="150" height="150" viewBox="0 0 150 150" id="p2"></svg>
+          <div class="cap"><b>Giro</b>: un pie delante del otro (90°)<br>costo 0,5</div>
+        </div>
+        <div class="pad">
+          <svg width="150" height="150" viewBox="0 0 150 150" id="p3"></svg>
+          <div class="cap"><b>Cruce</b> (135°)<br>costo 1 · de espaldas (180°): 1,5</div>
+        </div>
+      </div>
+      <div class="legend"><span><i class="dot" style="background:var(--foot-l)"></i>I = pie izquierdo</span><span><i class="dot" style="background:var(--foot-r)"></i>D = pie derecho</span></div>
+    </div>
+
+    <div class="card">
+      <h2><span class="num">4</span><span>Las medidas f<sub style="font-size:60%">i</sub></span></h2>
+      <ul>
+        <li>De cada medida, el promedio de los <b>2, 7 y 22 trozos más intensos</b>: lo más difícil del chart.</li>
+        <li>La <b>proporción</b> de pisadas que son saltos, taps con hold, cruces, giros y jacks.</li>
+        <li>Con topes para que los gimmicks no lo disparen (por ejemplo, 20 pisadas por segundo).</li>
+        <li>Cada medida entra en <b>tramos rectos</b>: <span class="mono">x, máx(0, x−2), máx(0, x−4)…</span> Así pesa distinto según su valor (de 6 a 8 pisadas/s no sube lo mismo que de 12 a 14).</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h2><span class="num">5</span><span>Los pesos w<sub style="font-size:60%">i</sub></span></h2>
+      <ul>
+        <li>Aprendidos de <b>4628 charts oficiales</b> de 1st a Phoenix 2 (sin co-op, Performance ni UCS).</li>
+        <li>Mínimos cuadrados robustos: los charts que no se pueden explicar (gimmicks) pesan menos.</li>
+        <li>A igual chart, Phoenix pone más nivel que las versiones viejas: aprende un ajuste por época y estima en la <b>escala de Phoenix</b>.</li>
+      </ul>
+      <table class="acc">
+        <tr><th>Charts de Phoenix y Phoenix 2, canciones no vistas</th><th>±1</th><th>±2</th></tr>
+        <tr><td>Single (850 charts)</td><td>70 %</td><td>92 %</td></tr>
+        <tr><td>Double (581 charts)</td><td>68 %</td><td>92 %</td></tr>
+      </table>
+    </div>
+
+    <div class="card wide example">
+      <h2>Ejemplo: Infinite Potentiality S22 <span class="total">estimado 19,5</span></h2>
+      <div class="bars" id="bars"></div>
+      <div class="foot">El S18 de la misma canción tiene el mismo ritmo y casi todo igual, pero sus cruces suman +0,16 y sus giros +1,36 (en vez de +1,65 y +1,99): estimado 17,4. La densidad y las notas por segundo van casi juntas (en un chart sin saltos son lo mismo) y suman 13,0.</div>
+    </div>
+  </div>
+
+<script>
+  // Pads de single: posición (x, y) de cada panel, y = 0 abajo.
+  const PANEL = { DL: [0, 0], UL: [0, 2], C: [1, 1], UR: [2, 2], DR: [2, 0] };
+  function pad(id, left, right) {
+    const svg = document.getElementById(id);
+    const cell = 46, gap = 6, size = 3 * cell + 2 * gap;
+    const off = (150 - size) / 2;
+    const at = ([x, y]) => [off + x * (cell + gap), off + (2 - y) * (cell + gap)];
+    let s = "";
+    for (const [name, p] of Object.entries(PANEL)) {
+      const [px, py] = at(p);
+      s += `<rect x="${px}" y="${py}" width="${cell}" height="${cell}" rx="7" fill="#2b2b2b" stroke="#4a4a4a" stroke-width="1.5"/>`;
+      s += `<text x="${px + cell / 2}" y="${py + cell - 6}" text-anchor="middle" font-size="10" fill="#7d7d7d" font-family="Segoe UI">${name}</text>`;
+    }
+    const foot = (panel, color, letter) => {
+      const [px, py] = at(PANEL[panel]);
+      const cx = px + cell / 2, cy = py + cell / 2 - 4;
+      return `<circle cx="${cx}" cy="${cy}" r="13" fill="${color}" stroke="#202020" stroke-width="2"/>` +
+        `<text x="${cx}" y="${cy + 5}" text-anchor="middle" font-size="14" font-weight="700" fill="#161616" font-family="Segoe UI">${letter}</text>`;
+    };
+    s += foot(left, "var(--foot-l)", "I") + foot(right, "var(--foot-r)", "D");
+    svg.innerHTML = s;
+  }
+  pad("p1", "DL", "DR");
+  pad("p2", "UR", "DR");
+  pad("p3", "DR", "C");
+
+  // Aporte de cada grupo de medidas al estimado del S22 (pesos actuales).
+  const parts = [
+    ["Notas por segundo", 8.29],
+    ["Densidad (pisadas/s)", 4.73],
+    ["Giros", 1.99],
+    ["Cruces", 1.65],
+    ["Movimiento de los pies", 1.52],
+    ["Ancho de pad", 0.44],
+    ["Taps con hold", 0.31],
+    ["Jacks", 0.00],
+    ["Saltos", -0.35],
+    ["Base (constante)", 0.95],
+  ];
+  const pxPer = 72, zero = 40;
+  const fmt = v => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(2).replace(".", ",");
+  let h = "";
+  for (const [name, v] of parts) {
+    const w = Math.abs(v) * pxPer;
+    const bar = v === 0 ? "" : v > 0
+      ? `<div class="bar pos" style="left:${zero}px;width:${w}px"></div>`
+      : `<div class="bar neg" style="left:${zero - w}px;width:${w}px"></div>`;
+    h += `<div class="lab">${name}</div><div class="track"><div class="zero"></div>${bar}</div><div class="val">${fmt(v)}</div>`;
+  }
+  const total = parts.reduce((a, p) => a + p[1], 0);
+  h += `<div class="sum"><span>Suma</span><b>${total.toFixed(2).replace(".", ",")} → 19,5</b></div>`;
+  document.getElementById("bars").innerHTML = h;
+</script>
+</body>
+</html>

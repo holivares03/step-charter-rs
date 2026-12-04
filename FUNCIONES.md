@@ -42,7 +42,7 @@ nuevas, y en la [sección 13](#13-hoja-de-ruta), la hoja de ruta de las próxima
 | Borrar chart | ✅ | Ctrl+Supr, con confirmación y deshacer |
 | Propiedades del chart (tipo, descripción, dificultad, nivel, autor) | ✅ | Shift+C; el tipo sólo cambia entre estilos con el mismo número de columnas |
 | Estadísticas del chart: conteo de notas (cada tipo las selecciona; copiar), NPS promedio y máximo y gráfico de densidad | ✅ | En *Propiedades del chart*, como ArrowVortex. Un salto cuenta como una pisada, y en pump un hold que empieza en el mismo panel a un beat o menos de otro hold no cuenta (el panel queda apretado); el máximo es el mismo del minimapa; el gráfico abarca toda la canción, con el cursor y la línea del BPM (si cambia), y un clic lleva el cursor ahí, igual que el máximo. El NPS y el gráfico son de la versión actual de ArrowVortex |
-| Estimar la dificultad analizando las notas | ✅ | En *Propiedades del chart*, junto al nivel, con *Aplicar* (nunca lo cambia solo). Entrenado con los charts oficiales de pump (1st a Phoenix 2), single y double por separado; además de la densidad (lo único que usa ArrowVortex, entrenado con ITG) mira saltos, taps con un hold apretado, movimiento, cruces y giros (según la forma de pisar más cómoda), jacks y, en double, los cambios de pad. Estima en la escala de Phoenix (a igual chart pone más nivel que las versiones viejas): con los charts de Phoenix y Phoenix 2 acierta con ±1 en el 70 % de los singles y el 68 % de los doubles, y con ±2 en el 92 % |
+| Estimar la dificultad analizando las notas | ✅ | En *Propiedades del chart*, junto al nivel, con *Aplicar* (nunca lo cambia solo). Entrenado con los charts oficiales de pump (1st a Phoenix 2), single y double por separado; además de la densidad (lo único que usa ArrowVortex, entrenado con ITG) mira saltos, taps con un hold apretado, movimiento, cruces y giros (según la forma de pisar más cómoda), jacks y, en double, los cambios de pad. Estima en la escala de Phoenix (a igual chart pone más nivel que las versiones viejas): con los charts de Phoenix y Phoenix 2 acierta con ±1 en el 70 % de los singles y el 68 % de los doubles, y con ±2 en el 92 %. Cómo se calcula: [docs/estimador-nivel.png](docs/estimador-nivel.png) |
 | Convertir ITG couples ↔ routine | ❌ | |
 
 ## 3. Propiedades de la canción
@@ -407,6 +407,8 @@ interfaz casi terminada se traduce una sola vez.
 - [ ] *Idioma* en el menú: por defecto el de Windows, y se recuerda. Cuidar las frases con
   números y plurales ("12 notas pegadas").
 - [ ] Desde ahí, cada función nueva trae sus textos en los dos idiomas.
+- [ ] Traducir las imágenes de `docs` (por ahora, `estimador-nivel.png`: su fuente es
+  `estimador-nivel.html`).
 - Un `README` en inglés se puede adelantar en cualquier momento (sólo es documentación).
 
 ### 1.0.0 — Exportar video del chart (experimental)

@@ -13,6 +13,9 @@
 //! (ignorada: necesita la biblioteca de canciones), que también mide la precisión. Como Phoenix
 //! pone más nivel que las versiones viejas a igual chart, el entrenamiento aprende un ajuste por
 //! época y los pesos estiman en la escala de Phoenix.
+//!
+//! `docs/estimador-nivel.png` lo explica con un ejemplo (fuente: `docs/estimador-nivel.html`): si
+//! cambian las medidas o los pesos, hay que actualizarla.
 
 use crate::analysis::{judged, pressed_notes};
 use crate::simfile::notes::NoteKind;
