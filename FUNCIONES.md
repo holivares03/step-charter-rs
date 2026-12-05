@@ -249,7 +249,8 @@ Propuestas iniciales (se pueden quitar o reordenar):
 - [x] Estadísticas: NPS y gráfico de densidad, en *Propiedades del chart* (0.8.0).
 - [x] Stream breakdown, con la notación de ArrowVortex (la de ITG) (0.8.0).
 - [x] Estimar el nivel, entrenado con los charts oficiales de pump (0.8.0).
-- [ ] Comparar dos charts (diff visual).
+- ~~Comparar dos charts (diff visual).~~ Descartada (2026-12-04): ArrowVortex no lo tiene y no
+  se le vio mucho uso.
 - [ ] Modo práctica: jugar el chart con el teclado, con juicios, o autoplay.
 - [x] Repetir una región en bucle para afinar la sincronía (0.7.0).
 - [x] Autoguardado y recuperación tras un cierre inesperado (0.5.0).
@@ -286,10 +287,13 @@ Propuestas iniciales (se pueden quitar o reordenar):
   se acaba el audio, con el tag o sin él; el tag sólo mueve hasta dónde llegan la barra de
   progreso y el tiempo restante. Para cortar una canción hay que cortar el audio.
 - [ ] Exportar la canción en un `.zip` listo para compartir, instalarla en otro simulador y
-  manejar los grupos y carpetas de la biblioteca (0.10.0).
+  manejar los grupos y carpetas de la biblioteca (0.11.0).
 - [ ] Discord Rich Presence: mostrar en Discord que se está charteando (opcional, en la 1.0).
 - [x] Tamaño de la interfaz configurable: menús, ventanas, paneles y barra de estado (0.7.0).
 - [x] Tema de la app: oscuro, claro, el de Windows, seis temas con nombre o personalizado por color (0.7.0).
+- [ ] Modificadores de StepMania (`#ATTACKS`, como en las canciones `[QUEST]` y `[TIMING]` de ITG
+  STAMINA): editarlos y ver su efecto (receptores que desaparecen, notas que giran, columnas que
+  se mueven…); los mods en Lua quedan fuera (0.10.0).
 
 _(Se irán agregando aquí a medida que las menciones.)_
 
@@ -299,8 +303,9 @@ _(Se irán agregando aquí a medida que las menciones.)_
 
 Orden acordado el 2026-11-29, después de publicar la 0.4.0; el 2026-12-01 se sumaron el
 tamaño del texto, el tema, `#LASTSECONDHINT` (sacado el 2026-12-02, ver las ideas), la 0.10.0
-(Biblioteca) y Discord. Cada versión se arma con PRs pequeños; al terminar una función se marca
-arriba y también aquí.
+(Biblioteca) y Discord; el 2026-12-04 se sumó la 0.10.0 (Modificadores) y la Biblioteca pasó a
+la 0.11.0. Cada versión se arma con PRs pequeños; al terminar una función se marca arriba y
+también aquí.
 
 ### 0.5.0 — No perder trabajo y actualizarse
 
@@ -362,10 +367,10 @@ Después, la sincronía:
 - [x] Estimar el nivel, como ArrowVortex pero entrenado con los charts oficiales de pump (de 1st
   a Phoenix 2; los demás packs usan niveles de ITG) y con medidas propias de pump además de la
   densidad, en la escala de Phoenix. Acierta con ±1 en 7 de cada 10 charts de Phoenix.
-- [ ] Comparar dos charts (por definir: si compara charts o canciones).
 
 El validador de charts se descartó (2026-12-03): los errores se ven al probar la canción, y es
-difícil generalizar qué es un error o un aviso.
+difícil generalizar qué es un error o un aviso. Comparar dos charts también se descartó
+(2026-12-04): ArrowVortex no lo tiene y no se le vio mucho uso.
 
 ### 0.9.0 — Formatos
 
@@ -379,7 +384,33 @@ difícil generalizar qué es un error o un aviso.
   tres caracteres (`{110}`, `{108}`, `{M08}`, `{h08}`, `{1m8}`, `{10a}`…), que no está
   documentada en ninguna parte. Mientras tanto, esos tokens se leen y se guardan sin cambios.
 
-### 0.10.0 — Biblioteca
+### 0.10.0 — Modificadores (attacks)
+
+Los modificadores de StepMania 5 (XSanity tiene los de la 5.0) que los charts ponen en
+`#ATTACKS`: desde un segundo de la canción y por un tiempo, cambian cómo se ven las notas y los
+receptores (que desaparezcan, giren o se muevan). En la biblioteca los usan 115 simfiles, casi
+todos de ITG STAMINA, además de R.I.P y Destr0yer (Phoenix) y POINT ZERO 2 (XX). Hoy se leen y
+se guardan sin cambios, pero no se ven; ArrowVortex tampoco los muestra.
+
+- [ ] Ver y editar los attacks: cajas en el notefield y el minimapa, lista de attacks y ventana
+  para crear o editar cada uno (inicio, duración y mods, con su fuerza y su rapidez), de la
+  canción o del chart.
+- [ ] Calcular qué mods están activos en cada momento y con qué fuerza (con la transición de
+  cada uno) y mostrarlos en el cursor.
+- [ ] Ver el efecto en la vista de juego (con la música pausada, como queda en el segundo del
+  cursor). Primero los mods planos, que son casi todo lo que se usa: `centered`, `stealth`,
+  `beat`, `flip`, `drunk`, `dizzy`, `mini`, `invert`, `reverse`, `tipsy`, `wave`, `dark`,
+  `confusion`, `blink`, `tornado`, `sudden`, `hidden`, `alternate` y las velocidades (`3x`).
+  Las fórmulas se portan de StepMania 5.0 (licencia MIT).
+- [ ] Después, los mods en 3D, con perspectiva: `distant`, `hallway`, `overhead`, `twirl`,
+  `roll` y `bumpy`.
+
+Los mods en Lua (`#FGCHANGES` con una carpeta y su `default.lua`, como en las canciones
+`[QUEST]`) quedan fuera: son programas que corren dentro del juego. Sólo se avisará que la
+canción los tiene. La meta es el mismo movimiento que en XSanity, no que se vea igual píxel por
+píxel.
+
+### 0.11.0 — Biblioteca
 
 - [ ] Navegador de la biblioteca con búsqueda: los grupos y canciones de la carpeta `Songs` del
   simulador.

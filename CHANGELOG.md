@@ -6,6 +6,14 @@ Todos los cambios importantes de Step Charter. El formato sigue
 
 ## [Sin publicar]
 
+## [0.8.0] - 2026-12-05
+
+Analizar el chart. *Propiedades del chart* (Shift+C) trae, como ArrowVortex, el conteo de
+notas, las notas por segundo con el gráfico de densidad y el stream breakdown con la notación
+de ITG, y además un nivel estimado entrenado con los charts oficiales de pump, en la escala de
+Phoenix. En pump, los holds seguidos en el mismo panel cuentan como una sola pisada. La ventana
+*Actualizaciones* se abre sola cuando hay una versión nueva y muestra las novedades con formato.
+
 ### Agregado
 - Estadísticas en *Propiedades del chart* (Shift+C), como en ArrowVortex: el conteo de pasos,
   saltos, minas, holds, rolls y fakes (y lifts, notas especiales y notas en warps, si hay), donde
@@ -538,7 +546,8 @@ Primera versión pública.
 - Reproducción sincronizada de mp3, ogg, wav y flac con volumen, velocidad y ticks.
 - Verificador de biblioteca (`--check`) y opciones de línea de comandos.
 
-[Sin publicar]: https://github.com/holivares03/step-charter-rs/compare/v0.7.0...HEAD
+[Sin publicar]: https://github.com/holivares03/step-charter-rs/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/holivares03/step-charter-rs/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/holivares03/step-charter-rs/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/holivares03/step-charter-rs/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/holivares03/step-charter-rs/compare/v0.4.0...v0.5.0
