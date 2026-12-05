@@ -6,6 +6,7 @@ pub mod sm;
 pub mod ssc;
 pub mod style;
 pub mod timing;
+pub mod ucs;
 
 use std::path::{Path, PathBuf};
 

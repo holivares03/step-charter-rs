@@ -28,8 +28,9 @@ impl App {
             Pending::Open(path) => self.open_path(&path),
             Pending::OpenDialog => {
                 let mut dlg = rfd::FileDialog::new()
-                    .add_filter("Simfiles", &["ssc", "sm"])
+                    .add_filter("Simfiles", &["ssc", "sm", "ucs"])
                     .add_filter("Audio (simfile nuevo)", &["ogg", "mp3", "wav", "flac"])
+                    .add_filter("UCS de Andamiro (simfile nuevo)", &["ucs"])
                     .add_filter("Todos", &["*"]);
                 if let Some(dir) = self.song.as_ref().and_then(|s| s.dir()).or_else(|| self.recent.first().and_then(|p| p.parent().map(|d| d.to_path_buf()))) {
                     dlg = dlg.set_directory(dir);
@@ -39,6 +40,8 @@ impl App {
                 }
             }
             Pending::NewFromAudio => self.new_song_from_audio_dialog(),
+            Pending::ImportUcs => self.import_ucs_dialog(false),
+            Pending::OpenUcs => self.import_ucs_dialog(true),
             Pending::Close => self.close_song(),
             Pending::Quit => {
                 self.allow_close = true;
@@ -80,6 +83,10 @@ impl App {
             .unwrap_or(false);
         if is_audio {
             self.new_song_from_audio(path);
+            return;
+        }
+        if super::ucs::is_ucs(path) {
+            self.new_song_from_ucs(path);
             return;
         }
         let song = match simfile::load(path) {

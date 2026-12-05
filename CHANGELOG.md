@@ -6,6 +6,28 @@ Todos los cambios importantes de Step Charter. El formato sigue
 
 ## [Sin publicar]
 
+### Agregado
+- *Archivo → UCS de Andamiro (para jugar en la máquina)…*: el UCS (*User Custom Step*) es el
+  formato del canal U.C.S de las máquinas de Pump It Up, para jugar tus charts con las canciones
+  originales (para XSanity sirve el `.ssc` de siempre). La ventana explica cómo hacer uno que
+  quede sincronizado en la máquina: descargar la muestra oficial de la canción en ucs.piugame.com
+  (con enlace a la página de muestras: `CS###.ucs` y `CS###.mp3`, con el BPM y el Delay de los
+  charts oficiales), abrirla aquí, chartear sin cambiar el offset ni el BPM, y subir el
+  `CS###.ucs` a la página para registrarlo en un Game SLOT. Tiene dos botones:
+  - *Abrir una muestra*: crea una canción nueva con el `.ucs` y el audio del mismo nombre (si no
+    lo hay, lo pide). También pasa al abrir un `.ucs` con Ctrl+O o al arrastrarlo sin canción
+    abierta.
+  - *Agregar un .ucs a esta canción*: chart nuevo de la canción abierta (también al arrastrar un
+    `.ucs` sobre ella), con su propio tempo: el primer Delay del UCS es el offset, cada bloque
+    con otro BPM es un cambio de BPM y los Delay de los demás bloques son delays. Si ese tempo es
+    igual al de la canción, usa el de la canción.
+  - Single y Double pasan a Pump Single y Pump Double; S-Performance y D-Performance, a Single
+    y Double Performance. El chart queda en Edit, con el nombre del archivo como descripción y
+    el nivel estimado como punto de partida (el UCS no trae nivel). Las notas que no caen en una
+    fila del editor (un Split de 32, por ejemplo) se corren a la más cercana y se avisa.
+    Comparado con la conversión del propio XSanity (que carga los `.ucs` de la carpeta de la
+    canción), las notas suenan en el mismo momento.
+
 ## [0.8.0] - 2026-12-05
 
 Analizar el chart. *Propiedades del chart* (Shift+C) trae, como ArrowVortex, el conteo de
