@@ -10,10 +10,19 @@ use crate::simfile::ucs::{self, Imported, Ucs};
 use crate::simfile::{self, style, Chart, Song};
 
 const AUDIO_EXT: &[&str] = &["ogg", "mp3", "wav", "flac"];
+/// Página de UCS de Andamiro y su lista de muestras oficiales (`CS###.ucs` + `CS###.mp3`).
+const SITE_URL: &str = "https://ucs.piugame.com/";
+const SAMPLES_URL: &str = "https://ucs.piugame.com/sample_download/list.php";
 
 pub(super) fn is_ucs(path: &Path) -> bool {
     path.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("ucs"))
 }
+
+/// Nombre de una muestra oficial de la página: `CS` y el número de la canción (`CS019`).
+fn is_sample_name(stem: &str) -> bool {
+    stem.len() > 2 && stem.get(..2).is_some_and(|p| p.eq_ignore_ascii_case("cs")) && stem.as_bytes()[2..].iter().all(u8::is_ascii_digit)
+}
+
 
 fn file_name(path: &Path) -> String {
     path.file_name().and_then(|n| n.to_str()).unwrap_or("").to_string()
@@ -67,16 +76,83 @@ fn build_chart(path: &Path, im: &Imported, timing: &TimingData, own_timing: bool
 }
 
 impl App {
-    pub(super) fn import_ucs_dialog(&mut self) {
-        let mut dlg = rfd::FileDialog::new().set_title("Importar UCS").add_filter("UCS de Andamiro", &["ucs"]).add_filter("Todos", &["*"]);
+    /// Elige un `.ucs`: como canción nueva (`new_song`, o si no hay canción abierta) o como chart
+    /// nuevo de la canción abierta.
+    pub(super) fn import_ucs_dialog(&mut self, new_song: bool) {
+        let title = if new_song { "Abrir una muestra UCS (CS###.ucs)" } else { "Agregar un UCS a la canción" };
+        let mut dlg = rfd::FileDialog::new().set_title(title).add_filter("UCS de Andamiro", &["ucs"]).add_filter("Todos", &["*"]);
         if let Some(dir) = self.song.as_ref().and_then(|s| s.dir()).or_else(|| self.recent.first().and_then(|p| p.parent().map(|d| d.to_path_buf()))) {
             dlg = dlg.set_directory(dir);
         }
         let Some(path) = dlg.pick_file() else { return };
-        if self.song.is_some() {
+        if self.song.is_some() && !new_song {
             self.import_ucs(&path);
         } else {
             self.new_song_from_ucs(&path);
+        }
+    }
+
+    /// *Archivo → UCS de Andamiro*: para qué sirve el UCS (jugar en la máquina con las canciones
+    /// originales, no XSanity), cómo hacer uno que quede sincronizado con la muestra oficial de
+    /// la página y los botones para abrir una muestra o agregar un `.ucs`.
+    pub(super) fn ucs_window(&mut self, ctx: &egui::Context) {
+        if !self.show_ucs {
+            return;
+        }
+        const TITLE: &str = "UCS de Andamiro";
+        let mut open = true;
+        let (mut open_sample, mut add) = (false, false);
+        let has_song = self.song.is_some();
+        let pin = self.is_pinned(TITLE);
+        let win = super::pinned_window(ctx, TITLE, pin).open(&mut open).collapsible(false).resizable(false).show(ctx, |ui| {
+            ui.set_max_width(520.0);
+            ui.label(egui::RichText::new("Para jugar tus charts en las máquinas de Pump It Up, con las canciones originales.").strong());
+            ui.label(
+                "El UCS (User Custom Step) es el formato del canal U.C.S de las máquinas. Para XSanity u \
+                 otros simuladores, guarda el .ssc de siempre: un UCS no lleva minas, rolls, fakes, warps, \
+                 speeds ni scrolls, y sólo sirve con las canciones oficiales.",
+            );
+            ui.add_space(6.0);
+            ui.label(egui::RichText::new("Cómo hacer uno que quede sincronizado en la máquina").strong());
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing.x = 0.0;
+                ui.label("1. Descarga la muestra de la canción en la página de UCS de Andamiro (Download → U.C.S Download sample): ");
+                ui.hyperlink_to("muestras oficiales", SAMPLES_URL);
+                ui.label(". Trae CS###.ucs y CS###.mp3: el audio de la máquina con el BPM y el Delay (el offset) de los charts oficiales.");
+            });
+            ui.label("2. Descomprímela y ábrela aquí con «Abrir una muestra»: se crea la canción con ese mp3 y el tempo oficial.");
+            ui.label("3. Chartea sin cambiar el offset ni el BPM de la muestra.");
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing.x = 0.0;
+                ui.label("4. Guarda el chart como CS###.ucs (el número de la muestra) y súbelo con tu cuenta en ");
+                ui.hyperlink_to("ucs.piugame.com", SITE_URL);
+                ui.label(". Regístralo en un Game SLOT (hasta 10 por cuenta, uno por canción) y juégalo con tu tarjeta AM.PASS en el canal U.C.S. (Exportar a UCS todavía no está listo.)");
+            });
+            ui.add_space(6.0);
+            ui.horizontal(|ui| {
+                if ui.button("Abrir una muestra (CS###.ucs)...").on_hover_text("Canción nueva con el .ucs y el .mp3 del mismo nombre").clicked() {
+                    open_sample = true;
+                }
+                if ui
+                    .add_enabled(has_song, egui::Button::new("Agregar un .ucs a esta canción..."))
+                    .on_hover_text("Chart nuevo de la canción abierta, con el tempo del UCS")
+                    .on_disabled_hover_text("Abre una canción primero")
+                    .clicked()
+                {
+                    add = true;
+                }
+            });
+        });
+        let pin = super::window_pin(ctx, win.as_ref().map(|r| &r.response), TITLE, pin);
+        self.set_pinned(TITLE, pin);
+        self.show_ucs = open;
+        if open_sample {
+            self.show_ucs = false;
+            self.request(super::Pending::OpenUcs);
+        } else if add {
+            self.show_ucs = false;
+            // Agregar un chart no pierde nada: sin confirmar aunque haya cambios.
+            self.pending = Some(super::Pending::ImportUcs);
         }
     }
 
@@ -170,7 +246,13 @@ impl App {
         self.set_cursor_beat(0.0);
         self.load_media(true, true);
         self.dirty = true;
-        let tempo = if audio.is_some() { "como canción nueva" } else { "como canción nueva, sin audio (agrégalo en Propiedades de la canción)" };
+        let tempo = if audio.is_none() {
+            "como canción nueva, sin audio (agrégalo en Propiedades de la canción)"
+        } else if is_sample_name(&name) {
+            "como canción nueva desde la muestra oficial (para la máquina, chartea sin cambiar el offset ni el BPM)"
+        } else {
+            "como canción nueva"
+        };
         self.report_ucs(path, &u, &im, tempo, estimated);
     }
 
@@ -185,5 +267,17 @@ impl App {
         let extra = if notes.is_empty() { String::new() } else { format!(" — {} (detalles en F2)", notes.join("; ")) };
         let level = if estimated { ", nivel estimado" } else { "" };
         self.msg(format!("UCS importado {}: {} ({} notas{}){}", how, name, im.notes.len(), level, extra));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn nombres_de_muestra() {
+        assert!(super::is_sample_name("CS019"));
+        assert!(super::is_sample_name("cs840"));
+        assert!(!super::is_sample_name("CS"));
+        assert!(!super::is_sample_name("CS019 mío"));
+        assert!(!super::is_sample_name("ñu123"));
     }
 }

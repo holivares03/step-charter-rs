@@ -217,10 +217,12 @@ nuevas, y en la [sección 13](#13-hoja-de-ruta), la hoja de ruta de las próxima
 - ✅ Si la app falla por un error inesperado, guarda al momento la copia de los cambios, avisa con el error y lo anota en `errores.log`.
 - ✅ Actualizador: avisa cuando hay una versión nueva en GitHub (abre la ventana *Actualizaciones* una vez por versión) y la instala desde la app (*Ayuda → Buscar actualizaciones*), comprobando su SHA-256; también `--actualizar` desde la consola. Las novedades se ven con su formato (títulos, listas, cursiva).
 - ✅ Verificador de biblioteca: `--check <carpeta>` carga, guarda y vuelve a leer cada simfile.
-- ✅ Importar UCS de Andamiro (*Archivo → Importar UCS…*, abrir o arrastrar un `.ucs`): Single,
+- ✅ Importar UCS de Andamiro (*Archivo → UCS de Andamiro…*, abrir o arrastrar un `.ucs`): Single,
   Double, S-Performance y D-Performance; el primer Delay es el offset y los demás, delays; las
   directivas que no son oficiales (`:Speed=`, `:Noteskin=`) se ignoran con aviso. Comparado con
-  la conversión del propio XSanity, las notas suenan en el mismo momento.
+  la conversión del propio XSanity, las notas suenan en el mismo momento. La ventana aclara que
+  el UCS es para jugar en la máquina con las canciones originales (no para XSanity) y enlaza a
+  las muestras oficiales de ucs.piugame.com.
 - ✅ Opciones de línea de comandos: `--chart`, `--beat`, `--view`, `--select`, `--mirror`, `--tempo`, `--select-tempo`, `--minimap`, `--noteskin`, `--dialog`, `--snap`, `--player`, `--interfaz`, `--tema`.
 - ✅ Fuentes del sistema para títulos en coreano, japonés y chino.
 - ✅ Tamaño de la interfaz (*Vista → Tamaño de la interfaz*, de 100 % a 150 %): agranda los menús, las

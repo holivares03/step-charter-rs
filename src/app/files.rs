@@ -40,7 +40,8 @@ impl App {
                 }
             }
             Pending::NewFromAudio => self.new_song_from_audio_dialog(),
-            Pending::ImportUcs => self.import_ucs_dialog(),
+            Pending::ImportUcs => self.import_ucs_dialog(false),
+            Pending::OpenUcs => self.import_ucs_dialog(true),
             Pending::Close => self.close_song(),
             Pending::Quit => {
                 self.allow_close = true;

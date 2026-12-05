@@ -25,17 +25,12 @@ impl App {
                         self.request(Pending::NewFromAudio);
                     }
                     if ui
-                        .button("Importar UCS...")
-                        .on_hover_text("Agrega un .ucs de Andamiro (Step Edit Lite, canal U.C.S) como chart nuevo de la canción abierta, con su propio tempo. Sin canción abierta, crea una con el audio del mismo nombre.")
+                        .button("UCS de Andamiro (para jugar en la máquina)...")
+                        .on_hover_text("Charts para el canal U.C.S de las máquinas de Pump It Up, con las canciones originales: cómo hacerlos, la página de las muestras oficiales y abrir o agregar un .ucs.")
                         .clicked()
                     {
                         ui.close_menu();
-                        // Agregar un chart no pierde nada: sin confirmar aunque haya cambios.
-                        if self.song.is_some() {
-                            self.pending = Some(Pending::ImportUcs);
-                        } else {
-                            self.request(Pending::ImportUcs);
-                        }
+                        self.show_ucs = true;
                     }
                     ui.menu_button("Recientes", |ui| {
                         if self.recent.is_empty() {

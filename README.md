@@ -15,10 +15,12 @@ escrito en Rust y **basado profundamente en [ArrowVortex](https://github.com/uvc
 
 - **Lectura de `.ssc` y `.sm`**, incluido el split timing (timing propio por chart), que usan
   5706 de los 7113 charts de la biblioteca de prueba.
-- **Importar UCS** de Andamiro (*Archivo → Importar UCS…*): agrega el `.ucs` como chart nuevo
-  de la canción abierta, con su propio tempo. Abrir un `.ucs` (o arrastrarlo sin canción abierta)
-  crea una canción con el audio del mismo nombre, como las muestras `CS###.ucs` + `CS###.mp3`
-  de ucs.piugame.com.
+- **UCS de Andamiro** (*Archivo → UCS de Andamiro (para jugar en la máquina)…*), para el canal
+  U.C.S de las máquinas, con las canciones originales (para XSanity sirve el `.ssc`): la ventana
+  explica cómo hacer uno sincronizado a partir de la muestra oficial de la canción (`CS###.ucs` +
+  `CS###.mp3`, con enlace a la página de muestras de ucs.piugame.com), abre una muestra como
+  canción nueva o agrega un `.ucs` como chart de la canción abierta, con su propio tempo. Abrir
+  o arrastrar un `.ucs` también funciona.
 - **Estilos**: `pump-single` (5), `pump-halfdouble` (6), `pump-double` (10), `pump-couple` y
   `pump-routine` (10, de StepMania 5: en Pump no se usan) y **Pump Co-op** (`pump-double-p` de StepF2, de 2 a 5 jugadores con
   `#PLAYERS`, que en la lista de charts se ven como CO-OP x2 … x5). Los Single y Double
