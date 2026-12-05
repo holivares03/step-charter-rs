@@ -46,6 +46,7 @@ mod selection;
 mod skins_import;
 mod tempo;
 mod theme;
+mod ucs;
 mod updates;
 mod visual_sync;
 mod waveform_ui;
@@ -89,6 +90,8 @@ enum Pending {
     Open(PathBuf),
     OpenDialog,
     NewFromAudio,
+    /// Elegir un `.ucs` y agregarlo como chart (o como canción nueva si no hay una abierta).
+    ImportUcs,
     Close,
     Quit,
     /// Recuperar la copia automática de esa carpeta (ver `autosave`).
@@ -1350,10 +1353,15 @@ impl App {
         if let Some(p) = dropped.into_iter().find(|p| {
             p.extension()
                 .and_then(|e| e.to_str())
-                .map(|e| matches!(e.to_ascii_lowercase().as_str(), "ssc" | "sm" | "ogg" | "mp3" | "wav" | "flac"))
+                .map(|e| matches!(e.to_ascii_lowercase().as_str(), "ssc" | "sm" | "ucs" | "ogg" | "mp3" | "wav" | "flac"))
                 .unwrap_or(false)
         }) {
-            self.request(Pending::Open(p));
+            // Un UCS arrastrado se agrega a la canción abierta (no hay nada que perder).
+            if ucs::is_ucs(&p) && self.song.is_some() {
+                self.import_ucs(&p);
+            } else {
+                self.request(Pending::Open(p));
+            }
         }
 
         // Cierre con cambios sin guardar.

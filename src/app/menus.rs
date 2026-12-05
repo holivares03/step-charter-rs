@@ -24,6 +24,19 @@ impl App {
                         ui.close_menu();
                         self.request(Pending::NewFromAudio);
                     }
+                    if ui
+                        .button("Importar UCS...")
+                        .on_hover_text("Agrega un .ucs de Andamiro (Step Edit Lite, canal U.C.S) como chart nuevo de la canción abierta, con su propio tempo. Sin canción abierta, crea una con el audio del mismo nombre.")
+                        .clicked()
+                    {
+                        ui.close_menu();
+                        // Agregar un chart no pierde nada: sin confirmar aunque haya cambios.
+                        if self.song.is_some() {
+                            self.pending = Some(Pending::ImportUcs);
+                        } else {
+                            self.request(Pending::ImportUcs);
+                        }
+                    }
                     ui.menu_button("Recientes", |ui| {
                         if self.recent.is_empty() {
                             ui.label("(vacío)");

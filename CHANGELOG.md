@@ -6,6 +6,21 @@ Todos los cambios importantes de Step Charter. El formato sigue
 
 ## [Sin publicar]
 
+### Agregado
+- *Archivo → Importar UCS…*: agrega un `.ucs` de Andamiro (el formato de Step Edit Lite y del
+  canal U.C.S de Pump It Up) como chart nuevo de la canción abierta. Single y Double son Pump
+  Single y Pump Double; S-Performance y D-Performance, Single y Double Performance. El chart
+  queda en Edit, con el nombre del archivo como descripción y el nivel estimado como punto de
+  partida (el UCS no trae nivel), y con su propio tempo: el primer Delay del UCS es el offset,
+  cada bloque con otro BPM es un cambio de BPM y los Delay de los demás bloques son delays. Si
+  ese tempo es igual al de la canción, usa el de la canción. Las notas que no caen en una fila
+  del editor (un Split de 32, por ejemplo) se corren a la más cercana y se avisa. Abrir un
+  `.ucs` (Ctrl+O o arrastrarlo sin canción abierta) crea una canción nueva con el audio del
+  mismo nombre, como las muestras `CS###.ucs` + `CS###.mp3` de ucs.piugame.com; si no lo hay,
+  lo pide. Arrastrar un `.ucs` con una canción abierta se la agrega como chart. Comparado con
+  la conversión del propio XSanity (que carga los `.ucs` de la carpeta de la canción), las
+  notas suenan en el mismo momento.
+
 ## [0.8.0] - 2026-12-05
 
 Analizar el chart. *Propiedades del chart* (Shift+C) trae, como ArrowVortex, el conteo de

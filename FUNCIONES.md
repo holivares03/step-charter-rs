@@ -217,6 +217,10 @@ nuevas, y en la [sección 13](#13-hoja-de-ruta), la hoja de ruta de las próxima
 - ✅ Si la app falla por un error inesperado, guarda al momento la copia de los cambios, avisa con el error y lo anota en `errores.log`.
 - ✅ Actualizador: avisa cuando hay una versión nueva en GitHub (abre la ventana *Actualizaciones* una vez por versión) y la instala desde la app (*Ayuda → Buscar actualizaciones*), comprobando su SHA-256; también `--actualizar` desde la consola. Las novedades se ven con su formato (títulos, listas, cursiva).
 - ✅ Verificador de biblioteca: `--check <carpeta>` carga, guarda y vuelve a leer cada simfile.
+- ✅ Importar UCS de Andamiro (*Archivo → Importar UCS…*, abrir o arrastrar un `.ucs`): Single,
+  Double, S-Performance y D-Performance; el primer Delay es el offset y los demás, delays; las
+  directivas que no son oficiales (`:Speed=`, `:Noteskin=`) se ignoran con aviso. Comparado con
+  la conversión del propio XSanity, las notas suenan en el mismo momento.
 - ✅ Opciones de línea de comandos: `--chart`, `--beat`, `--view`, `--select`, `--mirror`, `--tempo`, `--select-tempo`, `--minimap`, `--noteskin`, `--dialog`, `--snap`, `--player`, `--interfaz`, `--tema`.
 - ✅ Fuentes del sistema para títulos en coreano, japonés y chino.
 - ✅ Tamaño de la interfaz (*Vista → Tamaño de la interfaz*, de 100 % a 150 %): agranda los menús, las
@@ -241,7 +245,8 @@ Propuestas iniciales (se pueden quitar o reordenar):
   ya se ponen y recortan con las teclas y las notas se mueven cortando y pegando.
 - [x] Co-op: reasignar el jugador de una selección (`/` con notas seleccionadas).
 - [x] Co-op: mostrar sólo un jugador y avisar si dos jugadores chocan (0.6.0).
-- [ ] Importar / exportar formato UCS (Andamiro).
+- [x] Importar UCS (Andamiro) (0.9.0).
+- [ ] Exportar UCS (Andamiro).
 - [x] Convertir entre estilos pump: single ↔ double ↔ half-double (0.6.0).
 - ~~Validador de charts con lista navegable (holds sin cola, notas en warps, saltos imposibles…).~~
   Descartada (2026-12-03): los errores se ven al probar la canción, y es difícil generalizar qué
@@ -374,7 +379,12 @@ difícil generalizar qué es un error o un aviso. Comparar dos charts también s
 
 ### 0.9.0 — Formatos
 
-- [ ] Importar y exportar UCS (Andamiro).
+- [x] Importar UCS (Andamiro): como chart nuevo de la canción abierta, con su propio tempo, o
+  como canción nueva con el audio del mismo nombre (las muestras `CS###.ucs` + `CS###.mp3` de
+  ucs.piugame.com).
+- [ ] Exportar UCS (Andamiro), para subirlo a ucs.piugame.com y jugarlo en la máquina: el
+  archivo debe llamarse `CS###.ucs` (el número de la canción) y llevar el BPM y el Delay de la
+  muestra oficial de la canción.
 - [ ] Guardar `.sm` y *Guardar como* `.sm`.
 - [ ] Simfile anterior / siguiente de la carpeta (Shift+F5/F6).
 - [ ] Editar los atributos StepF2 de cada nota (fake, hidden, sudden, vanish, jugador) y ver
