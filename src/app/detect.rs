@@ -52,6 +52,9 @@ fn offset_near(t: &TempoResult, current: f64) -> f64 {
     (-(t.offset + k * spb) * 1000.0).round() / 1000.0
 }
 
+/// Por qué no se aplica el offset detectado en una muestra que viene corrida.
+const SHIFTED_SAMPLE: &str = "El audio de esta muestra viene corrido más de un cuarto de beat respecto del Delay oficial: no se puede saber en qué beat calza, y si queda en otro, en la máquina todas las notas quedan un beat corridas. Mueve el offset a mano (revisa el aviso del panel izquierdo) o usa el audio de la canción oficial.";
+
 /// ¿Es el mismo BPM? (el detector redondea a centésimas).
 fn same_bpm(a: f64, b: f64) -> bool {
     (a - b).abs() < 0.01
@@ -134,6 +137,10 @@ impl App {
                 return;
             }
             let offset = offset_near(&t, s.offset());
+            if super::ucs::offset_shift(&s, offset).1 {
+                self.msg(SHIFTED_SAMPLE);
+                return;
+            }
             self.set_song_offset(offset);
             self.msg(format!("Offset {:.3} s aplicado a la canción (el BPM de la muestra oficial {} está bloqueado)", offset, s.code));
             return;
@@ -184,8 +191,11 @@ impl App {
         let bpm_changes = self.song.as_ref().map(|s| s.timing.bpms.len()).unwrap_or(0);
         // Muestra oficial UCS: (BPM oficial, offset oficial). El offset propuesto es el más
         // cercano al oficial, así el beat 0 sigue siendo el de la máquina.
-        let sample = self.ucs_sample().map(|s| (s.bpms.first().map_or(0.0, |b| b.bpm), s.offset(), s.bpm_text()));
+        let full_sample = self.ucs_sample();
+        let sample = full_sample.as_ref().map(|s| (s.bpms.first().map_or(0.0, |b| b.bpm), s.offset(), s.bpm_text()));
         let offset_ref = sample.as_ref().map_or(current_offset, |s| s.1);
+        // Si el offset detectado queda a más de un cuarto de beat del oficial, no se aplica.
+        let too_far = |t: &TempoResult| full_sample.as_ref().is_some_and(|s| super::ucs::offset_shift(s, offset_near(t, s.offset())).1);
         let sync = self.in_sync_mode();
         let (mut start, mut cancel, mut apply, mut chosen) = (false, false, false, None);
         let running = self.detection.as_ref().is_some_and(|d| d.results.is_none());
@@ -252,6 +262,12 @@ impl App {
             for (i, t) in results.iter().enumerate() {
                 let text = match d.row {
                     None if !official(t) => format!("{} BPM · no es el BPM oficial · {:.0} %", fmt_bpm(t.bpm), t.fitness * 100.0),
+                    None if too_far(t) => format!(
+                        "{} BPM · offset {:.3} s: corrido más de ¼ de beat del oficial · {:.0} %",
+                        fmt_bpm(t.bpm),
+                        offset_near(t, offset_ref),
+                        t.fitness * 100.0
+                    ),
                     None => format!("{} BPM · offset {:.3} s · {:.0} %", fmt_bpm(t.bpm), offset_near(t, offset_ref), t.fitness * 100.0),
                     Some(_) => format!("{} BPM · {:.0} %", fmt_bpm(t.bpm), t.fitness * 100.0),
                 };
@@ -260,15 +276,20 @@ impl App {
                 }
             }
             ui.add_space(4.0);
-            let can_apply = sample.is_none() || (d.row.is_none() && results.get(d.chosen).is_some_and(official));
-            let why_not = if d.row.is_some() { "El BPM de la muestra oficial está bloqueado" } else { "Ese candidato no tiene el BPM oficial de la muestra" };
+            let chosen_t = results.get(d.chosen);
+            let can_apply = sample.is_none() || (d.row.is_none() && chosen_t.is_some_and(|t| official(t) && !too_far(t)));
+            let why_not = match chosen_t {
+                _ if d.row.is_some() => "El BPM de la muestra oficial está bloqueado",
+                Some(t) if official(t) => SHIFTED_SAMPLE,
+                _ => "Ese candidato no tiene el BPM oficial de la muestra",
+            };
             if ui.add_enabled(can_apply, egui::Button::new("Aplicar")).on_disabled_hover_text(why_not).clicked() {
                 apply = true;
             }
             if d.row.is_none() && sample.is_some() {
                 ui.weak(
-                    "El offset sólo acomoda el audio con que charteas: al exportar se usa el Delay oficial. Si queda a más de un \
-                     cuarto de beat del oficial, revisa el aviso del panel izquierdo: el audio puede haber calzado en otro beat.",
+                    "El offset sólo acomoda el audio con que charteas: al exportar se usa el Delay oficial. Si el detectado queda \
+                     a más de un cuarto de beat del oficial, no se aplica: no se puede saber en qué beat calza el audio.",
                 );
             } else if d.row.is_none() {
                 ui.weak("Si las notas quedan en el contratiempo, corre el primer beat con −½ o +½ en el panel izquierdo. Un BPM al doble o a la mitad también sirve: elige el que tenga sentido para el chart.");
@@ -304,6 +325,23 @@ mod tests {
         assert_eq!(offset_near(&t, -0.3), -0.445);
         // Offset positivo: la música empieza después del beat 0.
         assert_eq!(offset_near(&t, 0.3), 0.355);
+    }
+
+    #[test]
+    fn muestra_corrida_no_se_aplica() {
+        use crate::simfile::timing::BpmSeg;
+        use crate::simfile::ucs::Sample;
+        // CS833: 130 BPM, Delay 45; en su mp3 el detector encuentra los beats a 257 ms.
+        let s = Sample { code: "CS833".into(), delay_ms: 45.0, bpms: vec![BpmSeg { row: 0, bpm: 130.0 }] };
+        let t = TempoResult { bpm: 130.0, offset: 0.257, fitness: 1.0 };
+        let off = offset_near(&t, s.offset());
+        assert_eq!(off, -0.257);
+        assert!(crate::app::ucs::offset_shift(&s, off).1, "−212 ms: más de un cuarto de beat");
+        // CS019: 142 BPM, Delay 160, beats a 156 ms: se aplica.
+        let s = Sample { code: "CS019".into(), delay_ms: 160.0, bpms: vec![BpmSeg { row: 0, bpm: 142.0 }] };
+        let t = TempoResult { bpm: 142.0, offset: 0.156, fitness: 1.0 };
+        assert!(!crate::app::ucs::offset_shift(&s, offset_near(&t, s.offset())).1);
+        assert!(same_bpm(130.004, 130.0) && !same_bpm(130.5, 130.0));
     }
 
     #[test]

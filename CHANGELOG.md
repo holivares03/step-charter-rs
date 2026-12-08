@@ -36,8 +36,10 @@ Todos los cambios importantes de Step Charter. El formato sigue
     con un aviso si pasa de un cuarto de beat (el audio pudo haber calzado en otro beat). El
     editor de tempo, *BPM límite*, el stutter, pegar tempo y borrar cajas no tocan los BPM;
     insertar o borrar beats no corre un cambio de BPM; *Detectar BPM y offset* sólo cambia el
-    offset (con un candidato del BPM oficial) y el visual sync (B) mueve el offset en vez del
-    BPM. *Propiedades de la canción* muestra la muestra y permite desbloquearla.
+    offset, con un candidato del BPM oficial y si no se corre más de un cuarto de beat (con
+    CS833 no se aplica: no se puede saber en qué beat calza), y el visual sync (B) mueve el
+    offset en vez del BPM. *Propiedades de la canción* muestra la muestra y permite
+    desbloquearla.
 
 ## [0.8.0] - 2026-12-05
 
