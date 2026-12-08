@@ -5,8 +5,8 @@
 use std::path::{Path, PathBuf};
 
 use super::App;
-use crate::simfile::timing::TimingData;
-use crate::simfile::ucs::{self, Imported, Ucs};
+use crate::simfile::timing::{BpmSeg, TimingData};
+use crate::simfile::ucs::{self, Imported, Sample, Ucs};
 use crate::simfile::{self, style, Chart, Song};
 
 const AUDIO_EXT: &[&str] = &["ogg", "mp3", "wav", "flac"];
@@ -23,6 +23,19 @@ fn is_sample_name(stem: &str) -> bool {
     stem.len() > 2 && stem.get(..2).is_some_and(|p| p.eq_ignore_ascii_case("cs")) && stem.as_bytes()[2..].iter().all(u8::is_ascii_digit)
 }
 
+/// ¿Corre (o borra) algún cambio de BPM insertar o borrar filas en `at`? Se mueven los de esa
+/// fila en adelante, salvo el del beat 0 (ver `edit::insert_rows_timing`).
+pub(super) fn insert_moves_bpm(bpms: &[BpmSeg], at: i32) -> bool {
+    bpms.iter().any(|b| b.row > 0 && b.row >= at)
+}
+
+/// Cuánto se corrió el offset del editor respecto del Delay oficial, en ms, y si pasa de un
+/// cuarto de beat (entonces puede haber quedado en otro beat: ver `bpm_lock_offset_text`).
+pub(super) fn offset_shift(sample: &Sample, offset: f64) -> (f64, bool) {
+    let ms = (offset - sample.offset()) * 1000.0;
+    let beat_ms = sample.bpms.first().map_or(500.0, |b| 60_000.0 / b.bpm.max(0.001));
+    (ms, ms.abs() > beat_ms / 4.0 + 0.5)
+}
 
 fn file_name(path: &Path) -> String {
     path.file_name().and_then(|n| n.to_str()).unwrap_or("").to_string()
@@ -121,7 +134,12 @@ impl App {
                 ui.label(". Trae CS###.ucs y CS###.mp3: el audio de la máquina con el BPM y el Delay (el offset) de los charts oficiales.");
             });
             ui.label("2. Descomprímela y ábrela aquí con «Abrir una muestra»: se crea la canción con ese mp3 y el tempo oficial.");
-            ui.label("3. Chartea sin cambiar el offset ni el BPM de la muestra.");
+            ui.label(
+                "3. Chartea con el BPM de la muestra: queda bloqueado. Si el audio no calza con las líneas de beat (hay \
+                 muestras cuyo mp3 viene corrido), mueve el offset: sólo cambia cómo suena aquí, porque al exportar se usa \
+                 el Delay oficial, el de la máquina. Lo más seguro es usar el audio de la canción oficial, si lo tienes \
+                 (Propiedades de la canción → Música).",
+            );
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing.x = 0.0;
                 ui.label("4. Guarda el chart como CS###.ucs (el número de la muestra) y súbelo con tu cuenta en ");
@@ -168,6 +186,15 @@ impl App {
         };
         let im = ucs::import(&u);
         let Some(song) = self.song.as_ref() else { return };
+        if let Some(s) = Sample::from_song(song).filter(|s| !s.same_bpms(&im.timing.bpms)) {
+            self.msg(format!(
+                "No se agregó {}: esta canción es la muestra oficial {} y su BPM ({}) está bloqueado, pero ese UCS tiene otro BPM. Ábrelo como canción aparte.",
+                file_name(path),
+                s.code,
+                s.bpm_text()
+            ));
+            return;
+        }
         let own = !ucs::same_tempo(&song.timing, &im.timing);
         let mut timing = im.timing.clone();
         if own {
@@ -237,6 +264,10 @@ impl App {
         song.set("TITLE", &name);
         let im = ucs::import(&u);
         song.timing = im.timing.clone();
+        let sample = is_sample_name(&name);
+        if sample {
+            song.set_params(ucs::SAMPLE_TAG, Sample::new(&name, &u, &im.timing).params());
+        }
         let (chart, estimated) = build_chart(path, &im, &song.timing, false);
         song.charts.push(chart);
         self.close_song();
@@ -246,12 +277,11 @@ impl App {
         self.set_cursor_beat(0.0);
         self.load_media(true, true);
         self.dirty = true;
-        let tempo = if audio.is_none() {
-            "como canción nueva, sin audio (agrégalo en Propiedades de la canción)"
-        } else if is_sample_name(&name) {
-            "como canción nueva desde la muestra oficial (para la máquina, chartea sin cambiar el offset ni el BPM)"
-        } else {
-            "como canción nueva"
+        let tempo = match (audio.is_some(), sample) {
+            (false, true) => "como canción nueva desde la muestra oficial, sin audio (agrégalo en Propiedades de la canción); el BPM queda bloqueado",
+            (false, false) => "como canción nueva, sin audio (agrégalo en Propiedades de la canción)",
+            (true, true) => "como canción nueva desde la muestra oficial: el BPM queda bloqueado y, si el audio no calza con las líneas de beat, puedes mover el offset (al exportar se usa el Delay oficial)",
+            (true, false) => "como canción nueva",
         };
         self.report_ucs(path, &u, &im, tempo, estimated);
     }
@@ -268,10 +298,119 @@ impl App {
         let level = if estimated { ", nivel estimado" } else { "" };
         self.msg(format!("UCS importado {}: {} ({} notas{}){}", how, name, im.notes.len(), level, extra));
     }
+
+    /// La muestra oficial de la que salió la canción abierta (entonces su BPM está bloqueado).
+    pub(super) fn ucs_sample(&self) -> Option<Sample> {
+        self.song.as_ref().and_then(Sample::from_song)
+    }
+
+    /// Si el BPM está bloqueado (muestra oficial), lo avisa sin repetir el mismo mensaje
+    /// seguido y devuelve `true`.
+    pub(super) fn bpm_locked_notice(&mut self) -> bool {
+        let Some(s) = self.ucs_sample() else { return false };
+        let m = format!(
+            "El BPM de la muestra oficial {} está bloqueado ({} BPM) para que el chart funcione en la máquina. Para acomodar el audio, mueve el offset.",
+            s.code,
+            s.bpm_text()
+        );
+        if self.messages.last().is_none_or(|(_, t)| *t != m) {
+            self.msg(m);
+        }
+        true
+    }
+
+    /// Al final de cada cuadro: si algo cambió los BPM de una muestra oficial (en la canción o
+    /// en un chart con timing propio), vuelven a los oficiales. Las herramientas de tempo ya no
+    /// lo permiten; esto cubre cualquier camino que se escape y un `.ssc` cambiado a mano.
+    pub(super) fn enforce_ucs_bpm(&mut self) {
+        let Some(s) = self.ucs_sample() else { return };
+        let Some(song) = self.song.as_mut() else { return };
+        let mut fixed = false;
+        for td in std::iter::once(&mut song.timing).chain(song.charts.iter_mut().filter_map(|c| c.timing.as_mut())) {
+            if !s.same_bpms(&td.bpms) {
+                td.bpms = s.bpms.clone();
+                fixed = true;
+            }
+        }
+        if fixed {
+            self.dirty = true;
+            self.after_timing_change();
+            self.bpm_locked_notice();
+        }
+    }
+
+    /// Deja de tratar la canción como muestra oficial: el BPM se puede cambiar otra vez (un
+    /// paso de deshacer).
+    pub(super) fn unlock_ucs_sample(&mut self) {
+        let Some(s) = self.ucs_sample() else { return };
+        self.meta_begin();
+        if let Some(song) = self.song.as_mut() {
+            song.header.retain(|t| t.key() != ucs::SAMPLE_TAG);
+        }
+        self.dirty = true;
+        self.msg(format!("La canción ya no se trata como la muestra oficial {}: el BPM se puede cambiar (Ctrl+Z lo vuelve a bloquear).", s.code));
+    }
+}
+
+/// Lo que muestra el panel izquierdo bajo el BPM de una muestra oficial: el Delay oficial y
+/// cuánto se corrió el offset, con su explicación; `true` si conviene revisarlo (más de un
+/// cuarto de beat: el audio puede haber quedado calzado en otro beat).
+pub(super) fn bpm_lock_offset_text(sample: &Sample, offset: f64) -> (String, String, bool) {
+    let (ms, far) = offset_shift(sample, offset);
+    let text = if ms.abs() < 0.5 {
+        format!("Muestra {}: Delay oficial {} ms", sample.code, sample.delay_text())
+    } else {
+        format!("Muestra {}: Delay oficial {} ms · offset corrido {:+.0} ms", sample.code, sample.delay_text(), ms)
+    };
+    let mut tip = String::from(
+        "El BPM está bloqueado. Al exportar a UCS se usa el Delay oficial (el de la máquina, que toca el audio oficial): \
+         el offset del editor sólo acomoda el audio con que charteas, por si la muestra viene corrida.",
+    );
+    if far {
+        tip.push_str(
+            "\n\nMoviste el offset más de un cuarto de beat: revisa que el primer beat siga siendo el de la canción. Si el \
+             audio quedó calzado un beat antes o después, en la máquina todas las notas quedan un beat corridas. Lo más \
+             seguro es chartear con el audio de la canción oficial (Propiedades de la canción → Música).",
+        );
+    }
+    (text, tip, far)
 }
 
 #[cfg(test)]
 mod tests {
+    use crate::simfile::timing::{BpmSeg, ROWS_PER_BEAT};
+    use crate::simfile::ucs::Sample;
+
+    const B: i32 = ROWS_PER_BEAT;
+
+    fn sample(bpm: f64, delay_ms: f64) -> Sample {
+        Sample { code: "CS833".into(), delay_ms, bpms: vec![BpmSeg { row: 0, bpm }] }
+    }
+
+    #[test]
+    fn offset_corrido_respecto_del_delay_oficial() {
+        // 130 BPM: un beat = 461,5 ms, un cuarto = 115,4 ms. Delay 45 = offset −0,045.
+        let s = sample(130.0, 45.0);
+        let (ms, far) = super::offset_shift(&s, -0.045);
+        assert!(ms.abs() < 1e-6 && !far);
+        let (ms, far) = super::offset_shift(&s, 0.129);
+        assert!((ms - 174.0).abs() < 1e-6 && far, "Do the Dance con el audio de la muestra");
+        assert!(!super::offset_shift(&s, -0.145).1, "100 ms: menos de un cuarto de beat");
+        let (text, tip, far) = super::bpm_lock_offset_text(&s, 0.129);
+        assert_eq!(text, "Muestra CS833: Delay oficial 45 ms · offset corrido +174 ms");
+        assert!(far && tip.contains("un beat corridas"));
+        assert_eq!(super::bpm_lock_offset_text(&s, -0.045).0, "Muestra CS833: Delay oficial 45 ms");
+    }
+
+    #[test]
+    fn insertar_beats_y_cambios_de_bpm() {
+        let bpms = vec![BpmSeg { row: 0, bpm: 130.0 }, BpmSeg { row: 32 * B, bpm: 65.0 }];
+        assert!(!super::insert_moves_bpm(&bpms[..1], 4 * B), "el del beat 0 no se mueve");
+        assert!(!super::insert_moves_bpm(&bpms, 33 * B));
+        assert!(super::insert_moves_bpm(&bpms, 32 * B));
+        assert!(super::insert_moves_bpm(&bpms, 8 * B));
+    }
+
     #[test]
     fn nombres_de_muestra() {
         assert!(super::is_sample_name("CS019"));

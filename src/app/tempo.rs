@@ -7,6 +7,7 @@ use super::{App, fmt_beats, text_input_active, window_pin};
 use crate::edit::{self, SegKind, SegValue, TempoClip};
 use crate::notefield;
 use crate::simfile::timing::{beat_to_row, row_to_beat, TimingData, ROWS_PER_BEAT};
+use crate::simfile::ucs::Sample;
 
 /// Acciones del editor de tempo (se aplican después de dibujar la ventana).
 enum TempoAction {
@@ -93,17 +94,21 @@ fn seg_value_editor(ui: &mut egui::Ui, kind: SegKind, value: &SegValue, focus: b
     new
 }
 
+/// Por qué no se pueden tocar los BPM de una muestra oficial UCS.
+const BPM_LOCKED_TIP: &str = "BPM oficial de la muestra UCS: está bloqueado para que el chart funcione en la máquina. Para acomodar el audio, mueve el offset (panel izquierdo).";
+
 /// Una fila del editor de tempo: nombre, editor según el tipo de valor y quitar / heredado.
-fn tempo_seg_row(ui: &mut egui::Ui, td: &TimingData, kind: SegKind, row: i32, actions: &mut Vec<TempoAction>, focus: bool) {
+/// Con `locked` (el BPM de una muestra oficial) se ve pero no se puede cambiar.
+fn tempo_seg_row(ui: &mut egui::Ui, td: &TimingData, kind: SegKind, row: i32, actions: &mut Vec<TempoAction>, focus: bool, locked: bool) {
     let exact = edit::seg_at(td, kind, row);
     let value = edit::seg_effective(td, kind, row);
     let name = if exact.is_some() { RichText::new(kind.name()).strong() } else { RichText::new(kind.name()) };
-    ui.label(name).on_hover_text(kind.help());
-    let new = seg_value_editor(ui, kind, &value, focus);
+    ui.label(name).on_hover_text(if locked { BPM_LOCKED_TIP } else { kind.help() });
+    let new = ui.add_enabled_ui(!locked, |ui| seg_value_editor(ui, kind, &value, focus && !locked)).inner;
     if let Some(v) = new {
         actions.push(TempoAction::Set(kind, row, v));
     }
-    ui.horizontal(|ui| {
+    ui.add_enabled_ui(!locked, |ui| ui.horizontal(|ui| {
         if exact.is_some() {
             let can = edit::seg_can_remove(td, kind, row);
             if ui.add_enabled(can, egui::Button::new("✖").small()).on_hover_text("Quitar este segmento").clicked() {
@@ -121,7 +126,7 @@ fn tempo_seg_row(ui: &mut egui::Ui, td: &TimingData, kind: SegKind, row: i32, ac
                 actions.push(TempoAction::Set(kind, row, SegValue::Num(v / 2.0)));
             }
         }
-    });
+    }));
     ui.end_row();
 }
 
@@ -137,6 +142,9 @@ impl App {
     /// Una herramienta de tempo con el BPM límite (sin selección) en `cursor`.
     pub(super) fn tempo_tool_at(&mut self, tool: TempoTool, cursor: i32) {
         if self.audio.is_playing() {
+            return;
+        }
+        if matches!(tool, TempoTool::BoundingBpm | TempoTool::RegionStutter) && self.bpm_locked_notice() {
             return;
         }
         let sel = self.selection.clone();
@@ -160,10 +168,19 @@ impl App {
             (_, Some(s)) => Some((s.r0, s.r1)),
             _ => None,
         };
-        let clip = self.tempo_clipboard.clone();
+        let mut clip = self.tempo_clipboard.clone();
         if tool == TempoTool::PasteTempo && clip.is_none() {
             self.msg("No hay tempo copiado (Tempo → Copiar tempo de la selección).");
             return;
+        }
+        // En una muestra oficial se pega todo menos los BPM.
+        if let Some(c) = clip.as_mut().filter(|c| c.segs.iter().any(|s| s.0 == SegKind::Bpm)) {
+            if self.bpm_locked_notice() {
+                c.segs.retain(|s| s.0 != SegKind::Bpm);
+                if c.segs.is_empty() {
+                    return;
+                }
+            }
         }
         self.tempo_edit_active = false;
         self.push_undo_timing();
@@ -221,6 +238,19 @@ impl App {
             return;
         }
         let at = self.cursor_row();
+        // En una muestra oficial, los cambios de BPM no se corren (ni se borran).
+        if let (Some(_), Some(song)) = (self.ucs_sample(), self.song.as_ref()) {
+            let moves = if all_charts {
+                std::iter::once(&song.timing).chain(song.charts.iter().filter_map(|c| c.timing.as_ref())).any(|td| super::ucs::insert_moves_bpm(&td.bpms, at))
+            } else {
+                super::ucs::insert_moves_bpm(&song.chart_timing(self.chart_idx).bpms, at)
+            };
+            if moves {
+                self.bpm_locked_notice();
+                self.msg("No se insertaron ni borraron beats: correrían un cambio de BPM de la muestra oficial.");
+                return;
+            }
+        }
         let Some(snap) = self.song_snapshot() else { return };
         self.push_entry(snap);
         self.tempo_edit_active = false;
@@ -290,7 +320,7 @@ impl App {
     /// 17,75) no se tocan.
     pub(super) fn set_song_bpm(&mut self, new: f64) {
         let Some(old) = self.song.as_ref().and_then(|s| s.timing.bpms.first()).map(|b| b.bpm) else { return };
-        if new <= 0.0 || (new - old).abs() < 1e-9 {
+        if new <= 0.0 || (new - old).abs() < 1e-9 || self.bpm_locked_notice() {
             return;
         }
         self.meta_begin();
@@ -318,7 +348,12 @@ impl App {
         }
     }
 
-    fn apply_tempo_actions(&mut self, ctx: &egui::Context, actions: Vec<TempoAction>) {
+    fn apply_tempo_actions(&mut self, ctx: &egui::Context, mut actions: Vec<TempoAction>) {
+        // Los BPM de una muestra oficial no se tocan (los controles ya vienen desactivados).
+        let touches_bpm = |a: &TempoAction| matches!(a, TempoAction::Set(SegKind::Bpm, ..) | TempoAction::Remove(SegKind::Bpm, _) | TempoAction::Move(SegKind::Bpm, ..));
+        if actions.iter().any(touches_bpm) && self.bpm_locked_notice() {
+            actions.retain(|a| !touches_bpm(a));
+        }
         if actions.is_empty() {
             if !ctx.input(|i| i.pointer.any_down()) && !text_input_active(ctx) {
                 self.tempo_edit_active = false;
@@ -418,6 +453,7 @@ impl App {
                     };
                     let sync = self.in_sync_mode();
                     let td = if sync { &song.timing } else { song.chart_timing(self.chart_idx) };
+                    let bpm_locked = Sample::from_song(song).is_some();
                     match song.charts.get(self.chart_idx).filter(|_| !sync) {
                         Some(chart) => {
                             ui.label(RichText::new(format!("Gimmicks y cambios de tempo de {}", chart.display_name())).strong());
@@ -444,10 +480,13 @@ impl App {
                     }
                     egui::Grid::new("tempo_at_cursor").num_columns(3).spacing([8.0, 4.0]).show(ui, |ui| {
                         for kind in SegKind::BASIC {
-                            tempo_seg_row(ui, td, kind, row, &mut actions, focus == Some(kind));
+                            tempo_seg_row(ui, td, kind, row, &mut actions, focus == Some(kind), bpm_locked && kind == SegKind::Bpm);
                         }
                     });
                     ui.small("Si cambias un valor donde no hay segmento, se crea uno en esa fila.");
+                    if bpm_locked {
+                        ui.small("El BPM es el de la muestra oficial UCS: está bloqueado. Para acomodar el audio, mueve el offset en el panel izquierdo.");
+                    }
                     ui.horizontal_wrapped(|ui| {
                         let has_sel = self.selection.is_some();
                         let tip = if has_sel {
@@ -455,7 +494,7 @@ impl App {
                         } else {
                             "Cambio de BPM con el mismo valor en el cursor: no altera la sincronía y sirve de límite para ajustar el tempo"
                         };
-                        if ui.small_button("BPM límite (Ctrl+B)").on_hover_text(tip).clicked() {
+                        if ui.add_enabled(!bpm_locked, egui::Button::new("BPM límite (Ctrl+B)").small()).on_hover_text(tip).on_disabled_hover_text(BPM_LOCKED_TIP).clicked() {
                             actions.push(TempoAction::ToolAt(TempoTool::BoundingBpm, row));
                         }
                         let stop_tip = "Un stop en el inicio de la selección que dura lo mismo que ella (lo que sigue se retrasa: luego suele borrarse esa zona)";
@@ -463,7 +502,8 @@ impl App {
                             actions.push(TempoAction::Tool(TempoTool::RegionStop));
                         }
                         let stutter_tip = "Gimmick: la mitad del tiempo de la selección es un stop y en la otra mitad pasan sus beats más rápido. No desfasa lo que sigue";
-                        if ui.add_enabled(has_sel, egui::Button::new("Selección → stutter").small()).on_hover_text(stutter_tip).clicked() {
+                        let stutter_off = if bpm_locked { BPM_LOCKED_TIP } else { "Selecciona un tramo primero" };
+                        if ui.add_enabled(has_sel && !bpm_locked, egui::Button::new("Selección → stutter").small()).on_hover_text(stutter_tip).on_disabled_hover_text(stutter_off).clicked() {
                             actions.push(TempoAction::Tool(TempoTool::RegionStutter));
                         }
                     });
@@ -477,7 +517,7 @@ impl App {
                         .show(ui, |ui| {
                             egui::Grid::new("tempo_sm5").num_columns(3).spacing([8.0, 4.0]).show(ui, |ui| {
                                 for kind in SegKind::SM5 {
-                                    tempo_seg_row(ui, td, kind, row, &mut actions, focus == Some(kind));
+                                    tempo_seg_row(ui, td, kind, row, &mut actions, focus == Some(kind), false);
                                 }
                             });
                         });
@@ -533,7 +573,7 @@ impl App {
                                         if ui.small_button("ir").clicked() {
                                             actions.push(TempoAction::Jump(r));
                                         }
-                                        let can = edit::seg_can_remove(td, kind, r);
+                                        let can = edit::seg_can_remove(td, kind, r) && !(bpm_locked && kind == SegKind::Bpm);
                                         if ui.add_enabled(can, egui::Button::new("✖").small()).clicked() {
                                             actions.push(TempoAction::Remove(kind, r));
                                         }
@@ -570,8 +610,9 @@ impl App {
                 } else {
                     (egui::Align2::LEFT_TOP, rect.left_bottom() + egui::vec2(0.0, 6.0))
                 };
-                // Sólo el primer BPM no se puede borrar ni mover.
-                let can_remove = edit::seg_can_remove(td, kind, row);
+                // Sólo el primer BPM no se puede borrar ni mover; en una muestra oficial, ningún BPM.
+                let locked = kind == SegKind::Bpm && self.ucs_sample().is_some();
+                let can_remove = edit::seg_can_remove(td, kind, row) && !locked;
                 egui::Area::new(egui::Id::new("tempo_box_editor"))
                     .order(egui::Order::Foreground)
                     .fixed_pos(pos)
@@ -580,11 +621,12 @@ impl App {
                     .show(ctx, |ui| {
                         egui::Frame::popup(ui.style()).show(ui, |ui| {
                             ui.horizontal(|ui| {
-                                ui.label(RichText::new(kind.name()).strong().color(super::theme::readable(notefield::seg_color(kind), ui.visuals()))).on_hover_text(kind.help());
-                                if let Some(v) = seg_value_editor(ui, kind, &value, false) {
+                                ui.label(RichText::new(kind.name()).strong().color(super::theme::readable(notefield::seg_color(kind), ui.visuals())))
+                                    .on_hover_text(if locked { BPM_LOCKED_TIP } else { kind.help() });
+                                if let Some(v) = ui.add_enabled_ui(!locked, |ui| seg_value_editor(ui, kind, &value, false)).inner {
                                     actions.push(TempoAction::Set(kind, row, v));
                                 }
-                                if matches!(kind, SegKind::Bpm | SegKind::Scroll) {
+                                if matches!(kind, SegKind::Bpm | SegKind::Scroll) && !locked {
                                     let v = value.num();
                                     if ui.small_button("×2").on_hover_text("Doblar").clicked() {
                                         actions.push(TempoAction::Set(kind, row, SegValue::Num(v * 2.0)));
@@ -598,14 +640,22 @@ impl App {
                                 ui.label("Beat");
                                 let mut beat = row_to_beat(row);
                                 let dv = egui::DragValue::new(&mut beat).speed(0.05).range(0.0..=100000.0).fixed_decimals(3);
-                                let tip = if can_remove { "Mover este cambio de tempo a otro beat" } else { "El primer BPM no se puede mover" };
+                                let tip = match (can_remove, locked) {
+                                    (true, _) => "Mover este cambio de tempo a otro beat",
+                                    (false, true) => BPM_LOCKED_TIP,
+                                    (false, false) => "El primer BPM no se puede mover",
+                                };
                                 if ui.add_enabled(can_remove, dv).on_hover_text(tip).on_disabled_hover_text(tip).changed() {
                                     actions.push(TempoAction::Move(kind, row, beat_to_row(beat)));
                                 }
                                 if ui.small_button("Ir").on_hover_text("Llevar el cursor a este beat").clicked() {
                                     actions.push(TempoAction::Jump(row));
                                 }
-                                let tip = if can_remove { "Borrar este cambio de tempo (Supr)" } else { "El primer BPM no se puede borrar" };
+                                let tip = match (can_remove, locked) {
+                                    (true, _) => "Borrar este cambio de tempo (Supr)",
+                                    (false, true) => BPM_LOCKED_TIP,
+                                    (false, false) => "El primer BPM no se puede borrar",
+                                };
                                 if ui.add_enabled(can_remove, egui::Button::new("Borrar").small()).on_hover_text(tip).on_disabled_hover_text(tip).clicked() {
                                     actions.push(TempoAction::Remove(kind, row));
                                 }

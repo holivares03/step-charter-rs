@@ -12,8 +12,8 @@ Todos los cambios importantes de Step Charter. El formato sigue
   originales (para XSanity sirve el `.ssc` de siempre). La ventana explica cómo hacer uno que
   quede sincronizado en la máquina: descargar la muestra oficial de la canción en ucs.piugame.com
   (con enlace a la página de muestras: `CS###.ucs` y `CS###.mp3`, con el BPM y el Delay de los
-  charts oficiales), abrirla aquí, chartear sin cambiar el offset ni el BPM, y subir el
-  `CS###.ucs` a la página para registrarlo en un Game SLOT. Tiene dos botones:
+  charts oficiales), abrirla aquí, chartear con el BPM de la muestra, y subir el `CS###.ucs` a
+  la página para registrarlo en un Game SLOT. Tiene dos botones:
   - *Abrir una muestra*: crea una canción nueva con el `.ucs` y el audio del mismo nombre (si no
     lo hay, lo pide). También pasa al abrir un `.ucs` con Ctrl+O o al arrastrarlo sin canción
     abierta.
@@ -27,6 +27,17 @@ Todos los cambios importantes de Step Charter. El formato sigue
     fila del editor (un Split de 32, por ejemplo) se corren a la más cercana y se avisa.
     Comparado con la conversión del propio XSanity (que carga los `.ucs` de la carpeta de la
     canción), las notas suenan en el mismo momento.
+  - En una canción abierta desde una muestra oficial (`CS###.ucs`), **el BPM queda bloqueado**
+    y **el offset se puede mover**: en la máquina suena el audio oficial, y hay muestras cuyo
+    mp3 viene corrido respecto de su propio Delay (el de *Do the Dance*, CS833, suena 174 ms
+    antes que la canción, casi medio beat). El offset sólo acomoda el audio con que se chartea:
+    al exportar se usará el Delay oficial, que queda guardado en el `.ssc` junto con el BPM
+    (`#UCSSAMPLE`). El panel izquierdo muestra el Delay oficial y cuánto se corrió el offset,
+    con un aviso si pasa de un cuarto de beat (el audio pudo haber calzado en otro beat). El
+    editor de tempo, *BPM límite*, el stutter, pegar tempo y borrar cajas no tocan los BPM;
+    insertar o borrar beats no corre un cambio de BPM; *Detectar BPM y offset* sólo cambia el
+    offset (con un candidato del BPM oficial) y el visual sync (B) mueve el offset en vez del
+    BPM. *Propiedades de la canción* muestra la muestra y permite desbloquearla.
 
 ## [0.8.0] - 2026-12-05
 

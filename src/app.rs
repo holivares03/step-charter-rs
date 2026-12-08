@@ -1439,6 +1439,7 @@ impl App {
         self.recovery_window(ctx);
         self.confirm_window(ctx);
         self.meta_end_frame(ctx);
+        self.enforce_ucs_bpm();
     }
 
     /// Después de un error en un cuadro: guarda la copia de los cambios sin guardar (aunque

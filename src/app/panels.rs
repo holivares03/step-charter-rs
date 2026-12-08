@@ -11,6 +11,7 @@ use crate::notefield::{self, FieldInput, Layout};
 use crate::noteskin;
 use crate::simfile::style::Game;
 use crate::simfile::timing::{beat_to_row, row_to_beat, ScrollMap, ROWS_PER_MEASURE};
+use crate::simfile::ucs::Sample;
 use crate::simfile::SimFormat;
 
 /// Olvida el ancho guardado de un panel: egui usa entonces su `default_width`, que es el mínimo.
@@ -157,12 +158,17 @@ impl App {
                     }
                 });
                 let bpm0 = song.timing.bpms.first().map(|b| b.bpm).unwrap_or(120.0);
+                let sample = Sample::from_song(song);
                 button_row(ui, &mut need, |ui| {
                     name(ui, "BPM");
                     let mut v = bpm0;
+                    let locked = sample.as_ref().map(|s| {
+                        format!("BPM oficial de la muestra {}: está bloqueado para que el chart funcione en la máquina. Para acomodar el audio, mueve el offset.", s.code)
+                    });
                     if ui
-                        .add(egui::DragValue::new(&mut v).speed(0.05).range(0.001..=100000.0).fixed_decimals(3))
+                        .add_enabled(locked.is_none(), egui::DragValue::new(&mut v).speed(0.05).range(0.001..=100000.0).fixed_decimals(3))
                         .on_hover_text("BPM inicial de la canción. También cambia en los charts que empezaban con el mismo BPM; los que usan otro (un gimmick) no se tocan.")
+                        .on_disabled_hover_text(locked.unwrap_or_default())
                         .changed()
                     {
                         new_bpm = Some(v);
@@ -187,6 +193,12 @@ impl App {
                         }
                     }
                 });
+                if let Some(s) = &sample {
+                    let (text, tip, far) = super::ucs::bpm_lock_offset_text(s, song.timing.offset);
+                    let pal = theme::palette(ui.visuals());
+                    let text = if far { RichText::new(format!("⚠ {}", text)).color(pal.warning) } else { RichText::new(text).weak() };
+                    ui.add(egui::Label::new(text.small()).wrap()).on_hover_text(tip);
+                }
                 let format = match song.format {
                     SimFormat::Ssc => format!("SSC {}", song.get_or("VERSION")),
                     SimFormat::Sm => "SM (se guardará como .ssc)".to_string(),

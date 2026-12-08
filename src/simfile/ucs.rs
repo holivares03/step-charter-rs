@@ -16,7 +16,8 @@
 //! fila (un `#DELAYS` de StepMania), como lo lee XSanity.
 
 use super::notes::{sort_notes, Note, NoteKind};
-use super::timing::{BpmSeg, StopSeg, TimeSigSeg, TimingData, ROWS_PER_BEAT};
+use super::timing::{self, row_to_beat, BpmSeg, StopSeg, TimeSigSeg, TimingData, ROWS_PER_BEAT};
+use super::Song;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
@@ -330,6 +331,68 @@ pub fn same_tempo(song: &TimingData, ucs: &TimingData) -> bool {
         && sigs(song) == sigs(ucs)
 }
 
+/// Tag del `.ssc` de una canción abierta desde una muestra oficial (`CS###.ucs`):
+/// `#UCSSAMPLE:CS833:45:0.000000=130.000000;` = código, Delay oficial en ms y BPM oficiales.
+/// Con él, el BPM queda bloqueado y al exportar se usa el Delay oficial: en la máquina suena el
+/// audio oficial, así que el offset del editor sólo acomoda el audio con que se chartea (hay
+/// muestras cuyo mp3 viene corrido respecto de su propio Delay).
+pub const SAMPLE_TAG: &str = "UCSSAMPLE";
+
+/// La muestra oficial de la que salió una canción (ver `SAMPLE_TAG`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Sample {
+    pub code: String,
+    pub delay_ms: f64,
+    pub bpms: Vec<BpmSeg>,
+}
+
+/// Un número sin ceros de más: 45, -120, 77.5.
+fn fmt_num(v: f64) -> String {
+    let s = format!("{:.3}", v);
+    let s = s.trim_end_matches('0').trim_end_matches('.');
+    if s == "-0" { "0".to_string() } else { s.to_string() }
+}
+
+impl Sample {
+    /// La muestra `code` (el nombre del archivo, `CS833`) con el tempo importado de su UCS.
+    pub fn new(code: &str, u: &Ucs, imported: &TimingData) -> Sample {
+        Sample { code: code.to_ascii_uppercase(), delay_ms: u.blocks.first().map_or(0.0, |b| b.delay_ms), bpms: imported.bpms.clone() }
+    }
+
+    pub fn from_song(song: &Song) -> Option<Sample> {
+        let tag = song.header.iter().rev().find(|t| t.key() == SAMPLE_TAG)?;
+        let code = tag.params.first()?.trim().to_string();
+        let delay_ms = tag.params.get(1)?.trim().parse::<f64>().ok().filter(|v| v.is_finite())?;
+        let bpms = timing::parse_bpms(tag.params.get(2)?);
+        (!code.is_empty() && !bpms.is_empty()).then_some(Sample { code, delay_ms, bpms })
+    }
+
+    /// Los parámetros del tag.
+    pub fn params(&self) -> Vec<String> {
+        let bpms: Vec<String> = self.bpms.iter().map(|b| format!("{:.6}={:.6}", row_to_beat(b.row), b.bpm)).collect();
+        vec![self.code.clone(), fmt_num(self.delay_ms), bpms.join(",")]
+    }
+
+    /// El `#OFFSET` que corresponde al Delay oficial.
+    pub fn offset(&self) -> f64 {
+        -self.delay_ms / 1000.0
+    }
+
+    /// ¿Son los BPM oficiales? (con la precisión con que se guardan).
+    pub fn same_bpms(&self, bpms: &[BpmSeg]) -> bool {
+        self.bpms.len() == bpms.len() && self.bpms.iter().zip(bpms).all(|(a, b)| a.row == b.row && (a.bpm - b.bpm).abs() < 1e-3)
+    }
+
+    /// El primer BPM oficial, sin ceros de más.
+    pub fn bpm_text(&self) -> String {
+        self.bpms.first().map_or_else(String::new, |b| fmt_num(b.bpm))
+    }
+
+    pub fn delay_text(&self) -> String {
+        fmt_num(self.delay_ms)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -501,5 +564,31 @@ mod tests {
         assert!(same_tempo(&song, &im.timing));
         song.offset += 0.01;
         assert!(!same_tempo(&song, &im.timing));
+    }
+
+    #[test]
+    fn muestra_oficial_en_el_ssc() {
+        let u = parse(":Format=1\n:Mode=Single\n:BPM=133.3333\n:Delay=-120.000\n:Beat=4\n:Split=2\nX....\n:BPM=66.5\n:Delay=0\n:Beat=4\n:Split=2\n.X...\n").unwrap();
+        let im = import(&u);
+        let sample = Sample::new("cs833", &u, &im.timing);
+        assert_eq!(sample.code, "CS833");
+        assert!((sample.offset() - 0.120).abs() < 1e-9);
+        let mut song = Song { timing: im.timing.clone(), ..Default::default() };
+        song.set_params(SAMPLE_TAG, sample.params());
+        assert_eq!(song.get(SAMPLE_TAG).as_deref(), Some("CS833:-120:0.000000=133.333300,0.500000=66.500000"));
+        // Se guarda y se vuelve a leer igual; los BPM, con la precisión del .ssc.
+        let back = super::super::ssc::load_str(&super::super::ssc::write_string(&song));
+        let read = Sample::from_song(&back).unwrap();
+        assert_eq!((read.code.as_str(), read.delay_text().as_str(), read.bpm_text().as_str()), ("CS833", "-120", "133.333"));
+        assert!(read.same_bpms(&back.timing.bpms));
+        assert!(read.same_bpms(&im.timing.bpms));
+        let mut other = im.timing.bpms.clone();
+        other[0].bpm = 133.5;
+        assert!(!read.same_bpms(&other));
+        assert!(!read.same_bpms(&im.timing.bpms[..1]));
+        // Sin el tag, o con el tag a medias, no es una muestra.
+        assert!(Sample::from_song(&Song::default()).is_none());
+        song.set_params(SAMPLE_TAG, vec!["CS833".into(), "x".into(), "0=130".into()]);
+        assert!(Sample::from_song(&song).is_none());
     }
 }

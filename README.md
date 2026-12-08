@@ -20,7 +20,9 @@ escrito en Rust y **basado profundamente en [ArrowVortex](https://github.com/uvc
   explica cómo hacer uno sincronizado a partir de la muestra oficial de la canción (`CS###.ucs` +
   `CS###.mp3`, con enlace a la página de muestras de ucs.piugame.com), abre una muestra como
   canción nueva o agrega un `.ucs` como chart de la canción abierta, con su propio tempo. Abrir
-  o arrastrar un `.ucs` también funciona.
+  o arrastrar un `.ucs` también funciona. En una canción abierta desde una muestra oficial, el
+  BPM queda bloqueado y el offset se puede mover para acomodar el audio (hay muestras cuyo mp3
+  viene corrido), porque al exportar se usará el Delay oficial, el de la máquina.
 - **Estilos**: `pump-single` (5), `pump-halfdouble` (6), `pump-double` (10), `pump-couple` y
   `pump-routine` (10, de StepMania 5: en Pump no se usan) y **Pump Co-op** (`pump-double-p` de StepF2, de 2 a 5 jugadores con
   `#PLAYERS`, que en la lista de charts se ven como CO-OP x2 … x5). Los Single y Double

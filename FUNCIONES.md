@@ -222,7 +222,12 @@ nuevas, y en la [sección 13](#13-hoja-de-ruta), la hoja de ruta de las próxima
   directivas que no son oficiales (`:Speed=`, `:Noteskin=`) se ignoran con aviso. Comparado con
   la conversión del propio XSanity, las notas suenan en el mismo momento. La ventana aclara que
   el UCS es para jugar en la máquina con las canciones originales (no para XSanity) y enlaza a
-  las muestras oficiales de ucs.piugame.com.
+  las muestras oficiales de ucs.piugame.com. Una canción abierta desde una muestra oficial
+  (`CS###.ucs`) guarda en el `.ssc` el BPM y el Delay oficiales (`#UCSSAMPLE`): el BPM queda
+  bloqueado (panel, editor de tempo, herramientas, detector y visual sync, que mueve el offset)
+  y el offset se puede mover para acomodar el audio, con un aviso si se corre más de un cuarto
+  de beat; al exportar se usará el Delay oficial. *Propiedades de la canción* permite
+  desbloquearla.
 - ✅ Opciones de línea de comandos: `--chart`, `--beat`, `--view`, `--select`, `--mirror`, `--tempo`, `--select-tempo`, `--minimap`, `--noteskin`, `--dialog`, `--snap`, `--player`, `--interfaz`, `--tema`.
 - ✅ Fuentes del sistema para títulos en coreano, japonés y chino.
 - ✅ Tamaño de la interfaz (*Vista → Tamaño de la interfaz*, de 100 % a 150 %): agranda los menús, las
@@ -383,10 +388,12 @@ difícil generalizar qué es un error o un aviso. Comparar dos charts también s
 
 - [x] Importar UCS (Andamiro): como chart nuevo de la canción abierta, con su propio tempo, o
   como canción nueva con el audio del mismo nombre (las muestras `CS###.ucs` + `CS###.mp3` de
-  ucs.piugame.com).
+  ucs.piugame.com). Desde una muestra oficial, el BPM queda bloqueado y el offset sólo acomoda
+  el audio (hay muestras cuyo mp3 viene corrido respecto de su Delay, como CS833).
 - [ ] Exportar UCS (Andamiro), para subirlo a ucs.piugame.com y jugarlo en la máquina: el
   archivo debe llamarse `CS###.ucs` (el número de la canción) y llevar el BPM y el Delay de la
-  muestra oficial de la canción.
+  muestra oficial de la canción (los guardados en `#UCSSAMPLE`, aunque se haya movido el
+  offset).
 - [ ] Guardar `.sm` y *Guardar como* `.sm`.
 - [ ] Simfile anterior / siguiente de la carpeta (Shift+F5/F6).
 - [ ] Editar los atributos StepF2 de cada nota (fake, hidden, sudden, vanish, jugador) y ver

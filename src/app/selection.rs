@@ -180,6 +180,14 @@ impl App {
     /// Borra las notas de `sel` (si `notes`) y los cambios de tempo `boxes`, en un solo paso de
     /// deshacer. Devuelve (notas borradas, cambios de tempo borrados).
     fn remove_selected(&mut self, sel: Option<&Selection>, boxes: &[SegRef], notes: bool) -> (usize, usize) {
+        // Los BPM de una muestra oficial no se borran.
+        let kept: Vec<SegRef>;
+        let boxes = if boxes.iter().any(|b| b.0 == SegKind::Bpm) && self.bpm_locked_notice() {
+            kept = boxes.iter().filter(|b| b.0 != SegKind::Bpm).copied().collect();
+            &kept[..]
+        } else {
+            boxes
+        };
         let timing = !boxes.is_empty();
         self.push_undo_for(notes, timing);
         let mut n_notes = 0;
@@ -249,6 +257,13 @@ impl App {
             self.msg("No hay nada copiado.");
             return;
         };
+        // En una muestra oficial se pega todo menos los BPM.
+        if clip.tempo.iter().any(|s| s.0 == SegKind::Bpm) && self.bpm_locked_notice() {
+            clip.tempo.retain(|s| s.0 != SegKind::Bpm);
+            if !clip.with_notes && clip.tempo.is_empty() {
+                return;
+            }
+        }
         let Some(chart) = self.chart() else { return };
         // Adaptar los jugadores al chart de destino.
         let (target_player, _, use_tokens) = self.new_note_target(chart);

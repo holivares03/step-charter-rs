@@ -61,6 +61,7 @@ fn is_known_song_key(key: &str) -> bool {
     SONG_TEXT.iter().any(|(k, _)| *k == key)
         || SONG_FILES.iter().any(|(k, _, _)| *k == key)
         || matches!(key, "DISPLAYBPM" | "SAMPLESTART" | "SAMPLELENGTH" | "VERSION")
+        || key == crate::simfile::ucs::SAMPLE_TAG
         || is_timing_key(key)
 }
 
@@ -591,6 +592,7 @@ impl App {
         let mut open = true;
         let mut sets: Vec<(String, Vec<String>)> = Vec::new();
         let mut preview_play = false;
+        let mut unlock_sample = false;
         let row_sel = self.selection.as_ref().map(|s| (s.r0, s.r1));
         let cursor_time = self.cursor_time;
         let table = &self.table;
@@ -675,6 +677,20 @@ impl App {
                     });
                     ui.end_row();
 
+                    // Muestra oficial UCS: el BPM bloqueado y el Delay que se usará al exportar.
+                    if let Some(s) = crate::simfile::ucs::Sample::from_song(song) {
+                        ui.label("Muestra UCS");
+                        ui.horizontal_wrapped(|ui| {
+                            ui.label(format!("{} · {} BPM (bloqueado) · Delay oficial {} ms", s.code, s.bpm_text(), s.delay_text()))
+                                .on_hover_text("Salió de la muestra oficial de ucs.piugame.com: para que el chart funcione en la máquina, el BPM no se cambia y al exportar se usa el Delay oficial.");
+                            let tip = "Dejar de tratarla como muestra oficial: el BPM se podrá cambiar y se olvidan el BPM y el Delay oficiales (Ctrl+Z lo deshace)";
+                            if ui.small_button("Desbloquear").on_hover_text(tip).clicked() {
+                                unlock_sample = true;
+                            }
+                        });
+                        ui.end_row();
+                    }
+
                     // Preview
                     let start: f64 = song.get_or("SAMPLESTART").parse().unwrap_or(0.0);
                     let len: f64 = song.get_or("SAMPLELENGTH").parse().unwrap_or(0.0);
@@ -747,6 +763,9 @@ impl App {
 
         if preview_play {
             self.play_preview();
+        }
+        if unlock_sample {
+            self.unlock_ucs_sample();
         }
         if sets.is_empty() {
             return;
