@@ -8,7 +8,8 @@
 //!   sumo un beat a cada lado): lo de antes y lo de después queda donde estaba.
 //! - **Alt+B, destructivo**: cambia el BPM del cambio de BPM anterior, así que corre todo lo
 //!   que sigue.
-//! - En el beat 0 mueve el offset.
+//! - En el beat 0 mueve el offset. En una muestra oficial UCS (el BPM bloqueado), en cualquier
+//!   beat.
 //!
 //! Sólo en la vista por tiempo, como en ArrowVortex: el waveform queda quieto y la línea se
 //! acomoda sobre el golpe. A diferencia de ArrowVortex, la cuenta incluye los stops y delays
@@ -146,7 +147,8 @@ pub(super) fn shifted_timing(base: &TimingData, mode: SyncMode, target: i32, lef
             edit::seg_set(&mut td, SegKind::Bpm, target, SegValue::Num(bpm_r));
             edit::seg_set(&mut td, SegKind::Bpm, right, SegValue::Num(after));
         }
-        SyncMode::Offset => td.offset = -t,
+        // Corre todo lo mismo: en el beat 0, el offset queda en −t.
+        SyncMode::Offset => td.offset = base.offset + table.time_at_row(target) - t,
     }
     Ok(td)
 }
@@ -204,7 +206,9 @@ impl App {
         }
         let Some(base) = self.timing().cloned() else { return };
         let target = self.anchor_row(self.sync_anchor);
-        let (mode, left, right) = if target <= 0 {
+        // En una muestra oficial UCS el BPM está bloqueado: siempre se mueve el offset.
+        let locked = self.ucs_sample().is_some();
+        let (mode, left, right) = if target <= 0 || locked {
             (SyncMode::Offset, 0, 0)
         } else if destructive {
             (SyncMode::Destructive, previous_bpm_row(&base, target), 0)
@@ -230,6 +234,7 @@ impl App {
             self.push_undo_timing();
         }
         let what = match mode {
+            SyncMode::Offset if target > 0 => format!("el beat {:.3} moviendo el offset (el BPM de la muestra oficial está bloqueado)", row_to_beat(target)),
             SyncMode::Offset => "el beat 0 (el offset)".to_string(),
             _ => format!("el beat {:.3}", row_to_beat(target)),
         };
@@ -304,7 +309,7 @@ impl App {
 mod tests {
     use super::*;
     use crate::simfile::notes::NoteKind;
-    use crate::simfile::timing::StopSeg;
+    use crate::simfile::timing::{BpmSeg, StopSeg};
 
     const B: i32 = ROWS_PER_BEAT;
 
@@ -363,6 +368,19 @@ mod tests {
     fn offset_en_el_beat_0() {
         let td = shifted_timing(&TimingData::default(), SyncMode::Offset, 0, 0, 0, 0.25).unwrap();
         assert!((td.build_table().time_at_row(0) - 0.25).abs() < 1e-9);
+    }
+
+    #[test]
+    fn offset_desde_otro_beat() {
+        // Muestra UCS (BPM bloqueado): llevar el beat 4 0,174 s más tarde corre sólo el offset.
+        let mut base = TimingData { offset: -0.045, bpms: vec![BpmSeg { row: 0, bpm: 130.0 }], ..Default::default() };
+        base.stops.push(StopSeg { row: B, seconds: 0.1 });
+        let before = base.build_table().time_at_row(4 * B);
+        let td = shifted_timing(&base, SyncMode::Offset, 4 * B, 0, 0, before + 0.174).unwrap();
+        let table = td.build_table();
+        assert!((table.time_at_row(4 * B) - (before + 0.174)).abs() < 1e-9);
+        assert!((td.offset - (-0.045 - 0.174)).abs() < 1e-9);
+        assert_eq!(td.bpms, base.bpms, "el BPM no cambia");
     }
 
     #[test]

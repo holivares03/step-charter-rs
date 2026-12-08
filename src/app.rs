@@ -46,6 +46,7 @@ mod selection;
 mod skins_import;
 mod tempo;
 mod theme;
+mod ucs;
 mod updates;
 mod visual_sync;
 mod waveform_ui;
@@ -89,6 +90,10 @@ enum Pending {
     Open(PathBuf),
     OpenDialog,
     NewFromAudio,
+    /// Elegir un `.ucs` y agregarlo como chart de la canción abierta.
+    ImportUcs,
+    /// Elegir un `.ucs` (una muestra `CS###.ucs`) y abrirlo como canción nueva.
+    OpenUcs,
     Close,
     Quit,
     /// Recuperar la copia automática de esa carpeta (ver `autosave`).
@@ -143,7 +148,7 @@ pub struct StartOptions {
     pub minimap: Option<String>,
     /// `--noteskin <nombre>`: noteskin importado o del simulador a usar ("" = integrado).
     pub noteskin: Option<String>,
-    /// `--dialog cancion|chart|nuevo|importar|acerca|registro|atajos|tema|waveform|actualizar`: abre ese diálogo al iniciar.
+    /// `--dialog cancion|chart|nuevo|importar|acerca|registro|atajos|tema|waveform|actualizar|ucs`: abre ese diálogo al iniciar.
     pub dialog: Option<String>,
     /// `--player N`: en un chart co-op, ver sólo al jugador N (y ponerle las notas nuevas).
     pub player: Option<u8>,
@@ -393,6 +398,8 @@ pub struct App {
     log: Vec<(Instant, String)>,
     show_log: bool,
     show_about: bool,
+    /// Ventana *UCS de Andamiro* (ver `ucs`).
+    show_ucs: bool,
     about_icon: Option<egui::TextureHandle>,
     /// Actualizador (ver `updates`).
     update_state: updates::UpdateState,
@@ -675,6 +682,7 @@ impl App {
             log: Vec::new(),
             show_log: false,
             show_about: false,
+            show_ucs: false,
             about_icon: None,
             update_state: updates::UpdateState::Idle,
             update_manual: false,
@@ -782,6 +790,7 @@ impl App {
             Some("nuevo") | Some("new") => app.open_new_chart(),
             Some("importar") | Some("import") => app.open_import_skins(),
             Some("acerca") | Some("about") => app.show_about = true,
+            Some("ucs") => app.show_ucs = true,
             Some("registro") | Some("log") => app.show_log = true,
             Some("atajos") | Some("shortcuts") => app.show_shortcuts = true,
             Some("tema") | Some("theme") => app.show_theme_colors = true,
@@ -1350,10 +1359,15 @@ impl App {
         if let Some(p) = dropped.into_iter().find(|p| {
             p.extension()
                 .and_then(|e| e.to_str())
-                .map(|e| matches!(e.to_ascii_lowercase().as_str(), "ssc" | "sm" | "ogg" | "mp3" | "wav" | "flac"))
+                .map(|e| matches!(e.to_ascii_lowercase().as_str(), "ssc" | "sm" | "ucs" | "ogg" | "mp3" | "wav" | "flac"))
                 .unwrap_or(false)
         }) {
-            self.request(Pending::Open(p));
+            // Un UCS arrastrado se agrega a la canción abierta (no hay nada que perder).
+            if ucs::is_ucs(&p) && self.song.is_some() {
+                self.import_ucs(&p);
+            } else {
+                self.request(Pending::Open(p));
+            }
         }
 
         // Cierre con cambios sin guardar.
@@ -1420,10 +1434,12 @@ impl App {
         self.detect_window(ctx);
         self.log_window(ctx);
         self.about_window(ctx);
+        self.ucs_window(ctx);
         self.update_window(ctx);
         self.recovery_window(ctx);
         self.confirm_window(ctx);
         self.meta_end_frame(ctx);
+        self.enforce_ucs_bpm();
     }
 
     /// Después de un error en un cuadro: guarda la copia de los cambios sin guardar (aunque

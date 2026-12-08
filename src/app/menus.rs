@@ -24,6 +24,14 @@ impl App {
                         ui.close_menu();
                         self.request(Pending::NewFromAudio);
                     }
+                    if ui
+                        .button("UCS de Andamiro (para jugar en la máquina)...")
+                        .on_hover_text("Charts para el canal U.C.S de las máquinas de Pump It Up, con las canciones originales: cómo hacerlos, la página de las muestras oficiales y abrir o agregar un .ucs.")
+                        .clicked()
+                    {
+                        ui.close_menu();
+                        self.show_ucs = true;
+                    }
                     ui.menu_button("Recientes", |ui| {
                         if self.recent.is_empty() {
                             ui.label("(vacío)");

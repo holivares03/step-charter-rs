@@ -15,6 +15,14 @@ escrito en Rust y **basado profundamente en [ArrowVortex](https://github.com/uvc
 
 - **Lectura de `.ssc` y `.sm`**, incluido el split timing (timing propio por chart), que usan
   5706 de los 7113 charts de la biblioteca de prueba.
+- **UCS de Andamiro** (*Archivo → UCS de Andamiro (para jugar en la máquina)…*), para el canal
+  U.C.S de las máquinas, con las canciones originales (para XSanity sirve el `.ssc`): la ventana
+  explica cómo hacer uno sincronizado a partir de la muestra oficial de la canción (`CS###.ucs` +
+  `CS###.mp3`, con enlace a la página de muestras de ucs.piugame.com), abre una muestra como
+  canción nueva o agrega un `.ucs` como chart de la canción abierta, con su propio tempo. Abrir
+  o arrastrar un `.ucs` también funciona. En una canción abierta desde una muestra oficial, el
+  BPM queda bloqueado y el offset se puede mover para acomodar el audio (hay muestras cuyo mp3
+  viene corrido), porque al exportar se usará el Delay oficial, el de la máquina.
 - **Estilos**: `pump-single` (5), `pump-halfdouble` (6), `pump-double` (10), `pump-couple` y
   `pump-routine` (10, de StepMania 5: en Pump no se usan) y **Pump Co-op** (`pump-double-p` de StepF2, de 2 a 5 jugadores con
   `#PLAYERS`, que en la lista de charts se ven como CO-OP x2 … x5). Los Single y Double
@@ -132,7 +140,7 @@ target\release\step-charter.exe --actualizar     (busca e instala la última ver
 ```
 
 También puedes abrir archivos con Ctrl+O, desde *Archivo → Recientes* o arrastrándolos a la
-ventana.
+ventana. Un `.ucs` arrastrado con una canción abierta se le agrega como chart nuevo.
 
 ## Atajos (F1 dentro del programa)
 
@@ -181,7 +189,7 @@ ventana.
 ## Estructura
 
 - `src/simfile/`: modelo y formatos (`msd.rs` tokenizador, `ssc.rs`/`sm.rs` carga y escritura,
-  `notes.rs`, `timing.rs` conversión beat↔tiempo, `style.rs` estilos).
+  `ucs.rs` UCS de Andamiro, `notes.rs`, `timing.rs` conversión beat↔tiempo, `style.rs` estilos).
 - `src/audio.rs`: decodificación (symphonia) y salida (cpal).
 - `src/notefield.rs` y `src/minimap.rs`: dibujo del notefield y del minimapa.
 - `src/noteskin.rs`: noteskin integrado, carga de noteskins de StepMania/XSanity, búsqueda de

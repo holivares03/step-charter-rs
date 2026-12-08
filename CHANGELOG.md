@@ -6,6 +6,41 @@ Todos los cambios importantes de Step Charter. El formato sigue
 
 ## [Sin publicar]
 
+### Agregado
+- *Archivo → UCS de Andamiro (para jugar en la máquina)…*: el UCS (*User Custom Step*) es el
+  formato del canal U.C.S de las máquinas de Pump It Up, para jugar tus charts con las canciones
+  originales (para XSanity sirve el `.ssc` de siempre). La ventana explica cómo hacer uno que
+  quede sincronizado en la máquina: descargar la muestra oficial de la canción en ucs.piugame.com
+  (con enlace a la página de muestras: `CS###.ucs` y `CS###.mp3`, con el BPM y el Delay de los
+  charts oficiales), abrirla aquí, chartear con el BPM de la muestra, y subir el `CS###.ucs` a
+  la página para registrarlo en un Game SLOT. Tiene dos botones:
+  - *Abrir una muestra*: crea una canción nueva con el `.ucs` y el audio del mismo nombre (si no
+    lo hay, lo pide). También pasa al abrir un `.ucs` con Ctrl+O o al arrastrarlo sin canción
+    abierta.
+  - *Agregar un .ucs a esta canción*: chart nuevo de la canción abierta (también al arrastrar un
+    `.ucs` sobre ella), con su propio tempo: el primer Delay del UCS es el offset, cada bloque
+    con otro BPM es un cambio de BPM y los Delay de los demás bloques son delays. Si ese tempo es
+    igual al de la canción, usa el de la canción.
+  - Single y Double pasan a Pump Single y Pump Double; S-Performance y D-Performance, a Single
+    y Double Performance. El chart queda en Edit, con el nombre del archivo como descripción y
+    el nivel estimado como punto de partida (el UCS no trae nivel). Las notas que no caen en una
+    fila del editor (un Split de 32, por ejemplo) se corren a la más cercana y se avisa.
+    Comparado con la conversión del propio XSanity (que carga los `.ucs` de la carpeta de la
+    canción), las notas suenan en el mismo momento.
+  - En una canción abierta desde una muestra oficial (`CS###.ucs`), **el BPM queda bloqueado**
+    y **el offset se puede mover**: en la máquina suena el audio oficial, y hay muestras cuyo
+    mp3 viene corrido respecto de su propio Delay (el de *Do the Dance*, CS833, suena 174 ms
+    antes que la canción, casi medio beat). El offset sólo acomoda el audio con que se chartea:
+    al exportar se usará el Delay oficial, que queda guardado en el `.ssc` junto con el BPM
+    (`#UCSSAMPLE`). El panel izquierdo muestra el Delay oficial y cuánto se corrió el offset,
+    con un aviso si pasa de un cuarto de beat (el audio pudo haber calzado en otro beat). El
+    editor de tempo, *BPM límite*, el stutter, pegar tempo y borrar cajas no tocan los BPM;
+    insertar o borrar beats no corre un cambio de BPM; *Detectar BPM y offset* sólo cambia el
+    offset, con un candidato del BPM oficial y si no se corre más de un cuarto de beat (con
+    CS833 no se aplica: no se puede saber en qué beat calza), y el visual sync (B) mueve el
+    offset en vez del BPM. *Propiedades de la canción* muestra la muestra y permite
+    desbloquearla.
+
 ## [0.8.0] - 2026-12-05
 
 Analizar el chart. *Propiedades del chart* (Shift+C) trae, como ArrowVortex, el conteo de
